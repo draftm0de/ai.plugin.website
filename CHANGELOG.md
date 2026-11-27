@@ -9,7 +9,7 @@ No release version and no publication date have been chosen. Host acceptance is 
 - Plugin **Website Manager** (`website-manager`) with five skills: `setup` (create, adopt, plan, verify), `preview` (local dev-server control and separate page inspection), `optimize` (SEO/accessibility audit, reports, work list, decisions, apply), `edit` (start page `src/pages/index.astro` only) and `publish` (placeholder; publishing is not available).
 - Shared runtime and manifest schema under `skills/_shared/` (`website.schema.json`).
 - German and English documentation (README, `docs/de`, `docs/en`).
-- Deterministic tests (unit, integration, contracts) on fictional fixtures with a fake npm; separately released real-npm tests under `tests/external/` (not run).
+- Deterministic tests (unit, integration, contracts) on fictional fixtures with a fake npm; separately released real-npm tests under `tests/native/` (not run).
 
 ### Changed
 

@@ -1,4 +1,4 @@
-"""Static create: S1 (offline part), S3, S5-S10, S12, S14. Real npm lives in tests/external/setup/test_real_npm.py (separate runner)."""
+"""Static create: S1 (offline part), S3, S5-S10, S12, S14. Real npm lives in tests/native/setup/test_real_npm.py (separate runner)."""
 import io
 import json
 import re

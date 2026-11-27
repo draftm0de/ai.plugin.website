@@ -8,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / "scripts" / "run_tests.py"
-POISONED = {**os.environ, "WEBSITE_MANAGER_REAL_NPM": "1", "WEBSITE_MANAGER_EXTERNAL": "1", "AI_PLUGIN_TEST_EXTERNAL": "1"}
+POISONED = {**os.environ, "WEBSITE_MANAGER_REAL_NPM": "1", "WEBSITE_MANAGER_EXTERNAL": "1", "AI_PLUGIN_TEST_EXTERNAL": "1", "AI_PLUGIN_TEST_NATIVE": "1"}
 
 
 class DefaultRunExcludesRealNpm(unittest.TestCase):
@@ -18,20 +18,20 @@ class DefaultRunExcludesRealNpm(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
         return proc.stdout.splitlines()
 
-    def test_no_default_layer_collects_the_external_tests_even_with_inherited_variables(self):
+    def test_no_default_layer_collects_the_native_tests_even_with_inherited_variables(self):
         for kind in ("deterministic", "integration", "unit", "contracts"):
             ids = self.collected(kind)
             self.assertGreater(len(ids), 1, kind)
-            self.assertFalse([i for i in ids if "tests.external" in i or "real_npm" in i.lower()], kind)
+            self.assertFalse([i for i in ids if "tests.native" in i or "real_npm" in i.lower()], kind)
 
-    def test_external_tests_are_skipped_without_starting_anything_even_with_inherited_variables(self):
-        import tests.external as external
-        self.assertFalse(external.ENABLED)
+    def test_native_npm_tests_are_skipped_without_starting_anything_even_with_inherited_variables(self):
+        import tests.native as native
+        self.assertFalse(native.ENABLED)
         started = []
         marker = lambda *a, **k: started.append(a) or (_ for _ in ()).throw(AssertionError("real process started"))   # noqa: E731
-        with mock.patch.dict(os.environ, {"WEBSITE_MANAGER_REAL_NPM": "1"}), mock.patch("subprocess.run", marker), \
+        with mock.patch.dict(os.environ, {"WEBSITE_MANAGER_REAL_NPM": "1", "AI_PLUGIN_TEST_NATIVE": "1"}), mock.patch("subprocess.run", marker), \
                 mock.patch("subprocess.Popen", marker):
-            suite = unittest.TestLoader().discover(str(ROOT / "tests" / "external"), pattern="test_*.py", top_level_dir=str(ROOT))
+            suite = unittest.TestLoader().discover(str(ROOT / "tests" / "native"), pattern="test_*.py", top_level_dir=str(ROOT))
             result = unittest.TestResult()
             suite.run(result)
         self.assertEqual(started, [])

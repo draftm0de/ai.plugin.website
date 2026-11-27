@@ -1,21 +1,35 @@
 """REAL npm tests (network, downloads, starts the real tool). NOT part of any default layer; NOT RUN in development stages.
 
 Run only through `python3 -B scripts/run_external_tests.py --approved` after a separate release. Enablement is a module flag set by
-that runner (`tests.external.ENABLED`), never an environment variable. Skipped tests are never counted as passed.
+that runner (`tests.native.ENABLED`), never an environment variable. Skipped tests are never counted as passed.
 S1 and S16 with the real template, real `npm install`, real build and `npm run check`; plus real npm exit codes on a
 dependency-free package. Everything happens in temporary repositories.
 """
+import os
+import tempfile
 import unittest
+from unittest import mock
 
-import tests.external as external
+import tests.native as native
+from tests.support import npm_profile
 
 from tests.support import setup_helpers as h
 import static_setup
 
 
+class IsolatedProfileCase(unittest.TestCase):
+    """Every real npm process of a test inherits an own HOME, npm cache and npm configuration."""
 
-@unittest.skipUnless(external.ENABLED, "external real-npm tests: only via scripts/run_external_tests.py --approved")
-class RealNpmTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="website npm profile ")
+        self.addCleanup(temporary.cleanup)
+        environment = mock.patch.dict(os.environ, npm_profile.isolated_environment(temporary.name, os.environ), clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+
+
+@unittest.skipUnless(native.ENABLED, "native real-npm tests: only via scripts/run_external_tests.py --approved")
+class RealNpmTests(IsolatedProfileCase):
     def steps(self, result):
         return {n: (s["ran"], s["exit"]) for n, s in result["verification"].items()}
 
@@ -63,11 +77,12 @@ class RealNpmTests(unittest.TestCase):
         self.assertIn("setup verify", " ".join(conflict["problems"]))
 
 
-@unittest.skipUnless(external.ENABLED, "external real-npm tests: only via scripts/run_external_tests.py --approved")
-class RealNpmProcessTests(unittest.TestCase):
+@unittest.skipUnless(native.ENABLED, "native real-npm tests: only via scripts/run_external_tests.py --approved")
+class RealNpmProcessTests(IsolatedProfileCase):
     """Moved from the adopt tests: real npm on a package without dependencies. Not part of the default run."""
 
     def setUp(self):
+        super().setUp()
         self.root = h.repo()
 
     def test_real_npm_exit_codes_without_network(self):

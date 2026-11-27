@@ -20,9 +20,9 @@ def main():
     if not args.approved:
         print("NOT RUN: real npm tests need --approved (separate release).")
         return 2
-    import tests.external as external
-    external.ENABLED = True
-    suite = unittest.TestLoader().discover(str(ROOT / "tests" / "external"), pattern="test_*.py", top_level_dir=str(ROOT))
+    import tests.native as native
+    native.ENABLED = True
+    suite = unittest.TestLoader().discover(str(ROOT / "tests" / "native"), pattern="test_*.py", top_level_dir=str(ROOT))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     return 0 if result.wasSuccessful() and not result.skipped else 1
 

@@ -1,7 +1,8 @@
 """REAL npm/Node/Astro end-to-end run of setup -> optimize -> edit -> preview on a fictional site (demo.example).
 
 NOT part of any default layer; NOT RUN unless started through `python3 -B scripts/run_external_tests.py --approved`
-(module flag `tests.external.ENABLED`, never an environment variable). Network: the npm registry (site dependencies).
+(module flag `tests.native.ENABLED`, never an environment variable). Network: the npm registry (site dependencies).
+Own HOME, npm cache and npm configuration (tests/support/npm_profile.py).
 Everything lives in a temporary folder with a space in its path: a copy of the shipped payload (skills/ only), a fictional git
 repository and a private TMPDIR for process/backup state. The preview dev server binds 127.0.0.1 on a free port and is checked and
 stopped only through the preview controller (ownership proof); nothing is signalled by port or guessed PID. Cleanup is registered
@@ -19,8 +20,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import tests.external as external
+import tests.native as native
 from tests.support import external_cleanup as cleanup
+from tests.support import npm_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 DOMAIN = "demo.example"
@@ -35,7 +37,7 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-@unittest.skipUnless(external.ENABLED, "external real-tool tests: only via scripts/run_external_tests.py --approved")
+@unittest.skipUnless(native.ENABLED, "native real-tool tests: only via scripts/run_external_tests.py --approved")
 class RealToolchainTests(unittest.TestCase):
     def setUp(self):
         cls = type(self)
@@ -48,7 +50,8 @@ class RealToolchainTests(unittest.TestCase):
         cls.site.mkdir()
         cls.state = cls.base / "state tmp"
         cls.state.mkdir()
-        cls.env = {**os.environ, "TMPDIR": str(cls.state), "PYTHONDONTWRITEBYTECODE": "1"}
+        cls.env = {**npm_profile.isolated_environment(cls.base / "profile", os.environ),
+                   "TMPDIR": str(cls.state), "PYTHONDONTWRITEBYTECODE": "1"}
         for name in ("PYTHONPATH", "WEBSITE_MANAGER_STATE_DIR"):
             cls.env.pop(name, None)
         cls.port = free_port()

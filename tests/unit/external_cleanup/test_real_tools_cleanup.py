@@ -1,4 +1,4 @@
-"""Deterministic regression tests for the cleanup of tests/external/website/test_real_tools.py (fake controller, no npm, no network,
+"""Deterministic regression tests for the cleanup of tests/native/website/test_real_tools.py (fake controller, no npm, no network,
 no process is started). They prove the error paths: start timeout with a leftover own server, TimeoutExpired / unreadable output,
 failing inspect/stop, unclear ownership (nothing is signalled) and that the fixture survives anything but a clean, confirmed end."""
 import io
@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from tests.support import external_cleanup as cleanup
-from tests.external.website import test_real_tools as real
+from tests.native.website import test_real_tools as real
 
 SOURCE = Path(real.__file__).read_text(encoding="utf-8")
 
