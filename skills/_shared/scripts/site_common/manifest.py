@@ -58,7 +58,8 @@ def invalid(file: Path, errors: list) -> Failure:
     """The failure of a manifest with violations: it names the most telling one (a removed type first)."""
     order = ("type", "unknown", "version", "missing", "taken", "value")
     first = min(errors, key=lambda e: order.index(getattr(e, "kind", "value")))
-    kind, facts = getattr(first, "kind", "value"), {"path": str(file), "name": getattr(first, "name", None), "value": getattr(first, "value", None)}
+    kind, facts = getattr(first, "kind", "value"), {"path": str(file), "name": getattr(first, "name", None), "value": getattr(first, "value", None),
+                                                    "detail": "\n".join(errors)}
     if kind == "type":
         return Failure('SITE_LIST_KIND', **facts)
     if kind == "unknown":

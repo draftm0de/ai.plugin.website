@@ -38,11 +38,11 @@ class EntryPointTests(unittest.TestCase):
         before = h.snapshot(self.root)
         code, out = run(SETUP, "create", "n.example", "--type", "astro", "--root", str(self.root))
         self.assertEqual(code, 1)
-        self.assertIn("Unsupported type 'astro'", out)
+        self.assertIn("the type 'astro' is not supported", out)
         for option in (["--legacy-docker"], ["--serve", "behind-proxy"], ["--network", "public"], ["--host", "a.example"], ["--email", "a@b.example"]):
             code, out = run(SETUP, "create", "n.example", "--type", "astro-static", *option, "--root", str(self.root))
-            self.assertNotEqual(code, 0, option)
-            self.assertIn("unrecognized arguments", out, option)
+            self.assertEqual(code, 1, option)
+            self.assertIn("contains an unknown option", out, option)
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_not_available_functions_are_refused_without_writing(self):
@@ -52,7 +52,7 @@ class EntryPointTests(unittest.TestCase):
                      ["create", "n.example", "--type", "astro-static", "--regenerate", "x"]):
             code, out = run(SETUP, *argv, "--root", str(self.root)) if argv[0] != "update" else run(SETUP, *argv)
             self.assertEqual(code, 1, argv)
-            self.assertIn("STOP:", out, argv)
+            self.assertIn("The setup action could not be completed, because ", out, argv)
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_shared_resolver_resolves_a_setup_produced_site_by_name_alias_and_working_directory(self):

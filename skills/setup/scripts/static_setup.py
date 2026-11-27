@@ -24,7 +24,7 @@ import ownership
 import scratch
 import validate
 from clone import TPL, render, unresolved
-from errors import Ask, Stop
+from errors import Ask
 from site_common import consistency
 from site_common import manifest as shared_manifest
 from site_common import schema as schemalib  # noqa: F401  (shared validator; used via manifest)
@@ -70,6 +70,8 @@ class Options:
     environment: str = None
     build: bool = False
     domain: str = None                   # public domain, only when explicitly given
+    language: str = "en"                 # language of questions and messages (the operator language)
+    plugin: str = None                   # plugin name named in a message
 
 
 @dataclass
@@ -84,7 +86,9 @@ class Write:
 class Plan:
     operation: str
     site: str
-    problems: list = field(default_factory=list)     # [(level, text)] level: ask | invalid | conflict
+    problems: list = field(default_factory=list)     # [(level, Failure | Ask)] level: ask | invalid | conflict
+    language: str = "en"
+    plugin: str = None
     changes: list = field(default_factory=list)      # [{"path", "action", "reason"}]
     findings: list = field(default_factory=list)     # [{"level": blocking|warning, "text"}]
     notes: list = field(default_factory=list)
@@ -99,8 +103,8 @@ class Plan:
     manifest_file: Path = None
     templates_rendered: dict = field(default_factory=dict)   # site-relative path -> bytes (create)
 
-    def add(self, level, text):
-        self.problems.append((level, text))
+    def add(self, level, problem):
+        self.problems.append((level, problem))
 
     def change(self, path, action, reason=""):
         self.changes.append({"path": path, "action": action, "reason": reason})
@@ -136,15 +140,17 @@ def tree_hash(folder: Path) -> str:
 
 
 def check_rel_dir(value, label) -> str:
+    def invalid(why):
+        return Failure('SITES_DIR_INVALID', value=value, detail=f"{label} {why}")
     if not isinstance(value, str) or not value:
-        raise Stop(f"{label} must be a relative folder path inside the repository")
+        raise invalid("must be a relative folder path inside the repository")
     if value.startswith("/") or "\\" in value or re.match(r"^[A-Za-z]:", value):
-        raise Stop(f"{label} '{value}' is an absolute path; it must be relative to the repository root")
+        raise invalid("is an absolute path; it must be relative to the repository root")
     for part in value.split("/"):
         if part in ("", ".", ".."):
-            raise Stop(f"{label} '{value}' contains '{part or 'an empty segment'}'; no '..' or empty segments allowed")
+            raise invalid(f"contains '{part or 'an empty segment'}'; no '..' or empty segments allowed")
         if not SEGMENT_RE.match(part):
-            raise Stop(f"{label} '{value}' contains characters outside A-Z a-z 0-9 . _ -")
+            raise invalid("contains characters outside A-Z a-z 0-9 . _ -")
     return value
 
 
@@ -153,7 +159,7 @@ def check_no_symlink(root: Path, parts, label):
     for part in parts:
         current = current / part
         if current.is_symlink():
-            raise Stop(f"{label}: '{current.relative_to(root).as_posix()}' is a symlink; setup does not write through symlinks")
+            raise Failure('PATH_IS_LINK', path=str(current), detail=label)
         if not current.exists():
             break
 
@@ -161,13 +167,13 @@ def check_no_symlink(root: Path, parts, label):
 def check_root(value) -> Path:
     root = Path(value).resolve() if value else Path.cwd().resolve()
     if not root.is_dir():
-        raise Stop(f"--root {root} is not a folder")
+        raise Failure('ROOT_NOT_FOLDER', path=str(root))
     return root
 
 
 def load_schema_bytes() -> bytes:
     if not manifest.PLUGIN_SCHEMA.is_file():
-        raise Stop(f"{manifest.PLUGIN_SCHEMA} is missing: the plugin installation is incomplete. Nothing was written.")
+        raise Failure('PLUGIN_INCOMPLETE', path=str(manifest.PLUGIN_SCHEMA))
     return manifest.PLUGIN_SCHEMA.read_bytes()   # the one schema of the plugin (skills/_shared/resources)
 
 
@@ -175,7 +181,7 @@ def template_files(type_cfg: dict, values: dict) -> dict:
     """site-relative path -> rendered bytes, from the one complete template folder of the type."""
     layer = RES / type_cfg["template"]
     if not layer.is_dir():
-        raise Stop(f"Template folder missing: {layer}")
+        raise Failure('PLUGIN_INCOMPLETE', path=str(layer))
     chosen = {}
     for src in sorted(p for p in layer.rglob("*") if p.is_file()):
         rel = src.relative_to(layer)
@@ -186,28 +192,30 @@ def template_files(type_cfg: dict, values: dict) -> dict:
     rendered = {}
     for rel, (src, is_tpl) in sorted(chosen.items()):
         if ".." in Path(rel).parts or Path(rel).is_absolute():
-            raise Stop(f"Template path escapes the site folder: {rel}")
+            raise Failure('PLUGIN_INCOMPLETE', path=str(src), detail=f"template path escapes the site folder: {rel}")
         if is_tpl:
             text = render(src.read_text(encoding="utf-8"), values)
             left = unresolved(text)
             if left:
-                raise Stop(f"Unresolved placeholders {left} in template {src.relative_to(RES)}")
+                raise Failure('VALUE_HAS_PLACEHOLDER', value=", ".join(left), detail=f"unresolved placeholders in {src}")
             rendered[rel] = text.encode("utf-8")
         else:
             rendered[rel] = src.read_bytes()
     return rendered
 
 
-def conformance(root: Path, target: Path, type_cfg: dict, rel_site: str) -> list:
-    """Read-only findings of an existing site folder (adopt). Never repairs anything."""
-    findings = []
+def conformance(root: Path, target: Path, type_cfg: dict, rel_site: str) -> tuple:
+    """Read-only findings of an existing site folder (adopt) and the failures of the blocking ones. Never repairs anything."""
+    findings, blocking = [], []
 
-    def add(level, text):
+    def add(level, text, failure=None):
         findings.append({"level": level, "text": text})
+        if failure:
+            blocking.append(failure)
     package = target / "package.json"
     scripts = {}
     if not package.is_file():
-        add("blocking", f"{rel_site}/package.json is missing")
+        add("blocking", f"{rel_site}/package.json is missing", Failure('PACKAGE_MISSING', path=str(package)))
     else:
         try:
             data = json.loads(package.read_text(encoding="utf-8"))
@@ -215,15 +223,16 @@ def conformance(root: Path, target: Path, type_cfg: dict, rel_site: str) -> list
             if not isinstance(scripts, dict):
                 scripts = {}
         except (json.JSONDecodeError, UnicodeDecodeError):
-            add("blocking", f"{rel_site}/package.json is not valid JSON")
+            add("blocking", f"{rel_site}/package.json is not valid JSON", Failure('FILE_NOT_JSON', path=str(package)))
         else:
             if "build" not in scripts:
-                add("blocking", f"{rel_site}/package.json has no 'build' script")
+                add("blocking", f"{rel_site}/package.json has no 'build' script", Failure('PACKAGE_NO_BUILD', path=str(package)))
             if "check" not in scripts:
                 add("warning", "no 'check' script (SEO/accessibility audit); --build will report failed-check. Remedy: add the audit scripts of the astro-static template")
     for rel in type_cfg.get("ignored", []):
         if not project_files.is_ignored(root, f"{rel_site}/{rel}"):
-            add("blocking", f"build output path not git-ignored: {rel_site}/{rel}")
+            add("blocking", f"build output path not git-ignored: {rel_site}/{rel}",
+                Failure('OUTPUT_NOT_IGNORED', path=f"{rel_site}/{rel}"))
     if not (target / LOCKFILE).is_file():
         add("warning", f"no {LOCKFILE}: installs are not reproducible. Remedy: run npm install and keep the lockfile in the project")
     for rel in ("rules/accessibility.md", "rules/seo.md"):
@@ -239,7 +248,7 @@ def conformance(root: Path, target: Path, type_cfg: dict, rel_site: str) -> list
             continue
         if re.search(r"\badapter\s*:", text) or re.search(r"\boutput\s*:\s*['\"](server|hybrid)['\"]", text):
             add("warning", f"{config.name} suggests a non-static build (adapter or server output); heuristic, not verified")
-    return findings
+    return findings, blocking
 
 
 # ---------------------------------------------------------------- planning
@@ -252,19 +261,19 @@ def _validate_inputs(opts, config):
     else:
         site_type = opts.site_type or "astro-static"
         if site_type not in config["types"]:
-            raise Stop(f"Unsupported type '{site_type}'. Supported: {', '.join(sorted(config['types']))}.")
+            raise Failure('TYPE_UNSUPPORTED', value=site_type, types=", ".join(sorted(config["types"])))
     cfg = config["types"][site_type]
     validate.check_port(opts.port)
     if opts.title is not None and not opts.title.strip():
-        raise Stop("--title must not be empty")
+        raise Failure('TITLE_EMPTY')
     aliases = list(opts.aliases)
     for alias in aliases:
         if not alias.strip() or alias != alias.strip() or "\n" in alias:
-            raise Stop(f"--alias '{alias}' is empty or has surrounding whitespace")
+            raise Failure('ALIAS_INVALID', value=alias)
     if len({a.lower() for a in aliases}) != len(aliases):
-        raise Stop("--alias values must be unique")
+        raise Failure('ALIAS_DUPLICATE')
     if opts.environment is not None and not ENV_RE.match(opts.environment):
-        raise Stop(f"--environment '{opts.environment}' is not valid (A-Z a-z 0-9 . _ -)")
+        raise Failure('ENVIRONMENT_INVALID', value=opts.environment)
     return site, domain, site_type, cfg, aliases
 
 
@@ -287,12 +296,11 @@ def _schema_plan(plan, root, schema_file, record, new_bytes):
             if recorded["sha256"] == cur_sha:
                 action, reason = "modify", f"managed file, unmodified (recorded hash {cur_sha[:12]} equals current): replaced by the current plugin schema"
             else:
-                plan.add("conflict", f"{rel} was modified after setup wrote it (recorded {recorded['sha256'][:12]}, current {cur_sha[:12]}); "
-                                     "not extended. Compare it with the plugin schema or restore the recorded version.")
+                plan.add("conflict", Failure('SCHEMA_COPY_MODIFIED', path=str(schema_file),
+                                             detail=f"recorded {recorded['sha256'][:12]}, current {cur_sha[:12]}"))
         else:
-            plan.add("conflict", f"{rel} has no ownership record and differs from the plugin schema (current {cur_sha[:12]}, plugin {new_sha[:12]}); "
-                                 "an unknown or modified schema is never replaced automatically. "
-                                 "Compare it with the plugin schema (skills/_shared/resources/website.schema.json).")
+            plan.add("conflict", Failure('SCHEMA_COPY_FOREIGN', path=str(schema_file),
+                                         detail=f"current {cur_sha[:12]}, plugin {new_sha[:12]} (skills/_shared/resources/website.schema.json)"))
         if action is None:
             plan.change(rel, "conflict", "schema copy is custom, unknown or modified")
             return new_schema, None
@@ -307,52 +315,50 @@ def _existing_differences(existing, expected):
 
 def _plan_registered(plan, opts, record, existing, expected, target, schema_action):
     """The domain is registered: identical repetition = unchanged, anything else = conflict (never a write)."""
-    domain, reasons = opts.site, []   # `domain` here is the site ID (ownership key)
+    domain = opts.site   # the site ID (ownership key)
     # Preconditions are re-checked on every repetition: "unchanged" only describes a site that still qualifies.
     if not target.is_dir():
-        plan.add("invalid", f"{plan.rel_site} is registered but the folder is missing (or not a folder); nothing was written. "
-                            "Restore the folder or fix the registration by hand; setup does not repair it.")
+        plan.add("invalid", Failure('REGISTERED_FOLDER_MISSING', path=str(target)))
         return
     if opts.operation == "adopt":
-        plan.findings = conformance(plan.root, target, plan.type_cfg, plan.rel_site)
-        blocking = [f["text"] for f in plan.findings if f["level"] == "blocking"]
+        plan.findings, blocking = conformance(plan.root, target, plan.type_cfg, plan.rel_site)
         if blocking:
-            for text in blocking:
-                plan.add("invalid", "blocking finding: " + text)
+            for failure in blocking:
+                plan.add("invalid", failure)
             return
     found = consistency.check(plan.root, existing)
-    for text in found["conflicts"]:
-        plan.add("invalid", "manifest and site configuration contradict each other: " + text)
+    for conflict in found["conflicts"]:
+        plan.add("invalid", shared_manifest.contradiction(plan.root, existing, conflict))
     for text in found["unverifiable"]:
         plan.findings.append({"level": "warning", "text": text})
     if found["conflicts"]:
         return
-    diff = _existing_differences(existing, expected)
-    if diff:
-        reasons.append("registered with different values (" + "; ".join(diff) + ")")
+    failures = []
     entry = record["sites"].get(domain)
     want_mode = "created" if opts.operation == "create" else "adopted"
     if entry is None:
-        reasons.append("registered without an ownership record (not created by this setup protocol)")
+        failures.append(Failure('REGISTERED_NO_RECORD', site=domain))
     elif entry["mode"] != want_mode:
-        reasons.append(f"registered with mode '{entry['mode']}', this call is '{opts.operation}'")
+        failures.append(Failure('REGISTERED_OTHER_MODE', site=domain, value=entry["mode"]))
     elif entry["type"] != expected["type"]:
-        reasons.append(f"recorded type '{entry['type']}' differs from '{expected['type']}'")
+        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, what="type"))
     else:
+        files = []
         for rel, recorded in sorted(entry["files"].items()):
             path = target / rel
-            if not path.is_file():
-                reasons.append(f"managed file missing: {plan.rel_site}/{rel}")
-            elif sha_file(path) != recorded:
-                reasons.append(f"managed file modified: {plan.rel_site}/{rel}")
+            if not path.is_file() or sha_file(path) != recorded:
+                files.append(f"{plan.rel_site}/{rel}")
+        if files:
+            failures.append(Failure('REGISTERED_FILES_CHANGED', site=domain, what=", ".join(files)))
+    diff = _existing_differences(existing, expected)
+    different = sorted({line.split(":", 1)[0] for line in diff})
     if schema_action is not None:
-        reasons.append("the project's manifest schema copy would have to change")
-    if reasons:
-        way = ("`setup verify` re-runs install/build/check on repaired files (it never regenerates); "
-               "`setup update` and `--regenerate` are planned, not available. ") if opts.operation == "create" else ""
-        hint = " use `adopt` to register an existing folder." if entry is None and opts.operation == "create" else ""
-        plan.add("conflict", f"'{domain}' is already registered and this {opts.operation} is not an identical repetition: "
-                             + "; ".join(reasons) + ". " + way + hint)
+        different.append("website.schema.json")
+    if different:
+        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, what=", ".join(different), detail="\n".join(diff)))
+    if failures:
+        for failure in failures:
+            plan.add("conflict", failure)
         return
     plan.unchanged = True
     plan.change(f".project/specs/website.json", "keep", "entry equals the requested values")
@@ -370,7 +376,7 @@ def _plan(opts, plan):
     check_no_symlink(root, [".project", "specs"], ".project/specs")
     for leaf in (".gitignore", defaults["tmp_dir"]):
         if (root / leaf).is_symlink():
-            raise Stop(f"{leaf} is a symlink; setup does not write through symlinks")
+            raise Failure('PATH_IS_LINK', path=str(root / leaf))
     rel_site = f"{sites_dir}/{site}"
     # Validate existing local ignore syntax before any planned write.
     project_files.IgnoreRules(root).ignored(f"{rel_site}/dist/index.html")
@@ -387,13 +393,13 @@ def _plan(opts, plan):
     if manifest_file.exists():
         data = manifest.load(manifest_file)
         if not isinstance(data, dict):
-            raise Stop(f"{manifest_file} is not a JSON object")
+            raise Failure('FILE_WRONG_CONTENT', path=str(manifest_file))
     else:
         data = json.loads(render((RES / "_manifest" / "static" / "website.json.tpl").read_text(encoding="utf-8"), {}))
     schema_dict, schema_write = _schema_plan(plan, root, schema_file, record, new_bytes)
     errors = manifest.problems(data, schema_dict, type_names)
     if errors:
-        raise Stop("existing manifest is invalid:\n  " + "\n  ".join(errors))
+        raise shared_manifest.invalid(manifest_file, errors)
 
     components = data["components"]
     existing = next((c for c in components if c["name"] == site), None)
@@ -414,7 +420,7 @@ def _plan(opts, plan):
     fragment = render((RES / "_manifest" / "component-static.json.tpl").read_text(encoding="utf-8"), values)
     left = unresolved(fragment)
     if left:
-        raise Stop(f"Unresolved placeholders {left} in the manifest fragment")
+        raise Failure('VALUE_HAS_PLACEHOLDER', value=", ".join(left), detail="unresolved placeholders in the manifest fragment")
     expected = json.loads(fragment)
     if domain:
         expected["domain"] = domain
@@ -427,31 +433,27 @@ def _plan(opts, plan):
         return
 
     # ---- not registered
-    findings = []
     if opts.operation == "create":
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
-            plan.add("conflict", f"{rel_site} exists and is not registered: create never writes into an existing folder. "
-                                 "Use `adopt` to register it.")
+            plan.add("conflict", Failure('FOLDER_OCCUPIED', path=str(target)))
             raise _Halt
         plan.templates_rendered = template_files(cfg, values)
         planned = consistency.check_texts(domain, plan.templates_rendered[consistency.CONFIG].decode("utf-8"),
                                           plan.templates_rendered[consistency.LIB].decode("utf-8"))
-        for text in planned["conflicts"] + planned["unverifiable"]:
-            plan.add("invalid", "planned state is inconsistent (nothing was written): " + text)
+        if planned["conflicts"] or planned["unverifiable"]:
+            plan.add("invalid", Failure('PLANNED_INCONSISTENT', site=site, detail="\n".join(planned["conflicts"] + planned["unverifiable"])))
         if plan.problems:
             raise _Halt
     else:
         if not target.is_dir():
-            plan.add("invalid", f"{rel_site} does not exist (adopt needs an existing folder)")
+            plan.add("invalid", Failure('ADOPT_FOLDER_MISSING', path=str(target)))
             raise _Halt
-        findings = conformance(root, target, cfg, rel_site)
-        plan.findings = findings
-        for finding in findings:
-            if finding["level"] == "blocking":
-                plan.add("invalid", "blocking finding: " + finding["text"])
+        plan.findings, blocking = conformance(root, target, cfg, rel_site)
+        for failure in blocking:
+            plan.add("invalid", failure)
         found = consistency.check(root, expected)
-        for text in found["conflicts"]:
-            plan.add("invalid", "the existing folder contradicts the requested domain: " + text)
+        for conflict in found["conflicts"]:
+            plan.add("invalid", shared_manifest.contradiction(root, expected, conflict))
         for text in found["unverifiable"]:
             plan.findings.append({"level": "warning", "text": text})
         plan.tree_before = tree_hash(target)
@@ -461,19 +463,19 @@ def _plan(opts, plan):
     for other in components:
         for key in [other["name"], other.get("domain", ""), *other.get("aliases", [])]:
             if key and key.lower() in own_keys:
-                plan.add("conflict", f"'{key}' is already a name or alias of site '{other['name']}'")
+                plan.add("conflict", Failure('NAME_TAKEN', value=key, site=other["name"]))
     if opts.port:
         for other, effective in zip(components, manifest.effective_ports(components)):
             if effective == opts.port:
-                plan.add("conflict", f"port {opts.port} is already used by site '{other['name']}'"
-                         + ("" if "port" in other else " (effective port derived from its position, the entry has no explicit port)"))
+                plan.add("conflict", Failure('PORT_TAKEN', value=opts.port, site=other["name"],
+                                             detail="" if "port" in other else "effective port derived from its position, the entry has no explicit port"))
     if plan.problems:
         raise _Halt
     after = copy.deepcopy(data)
     after["components"].append(expected)
     errors = manifest.problems(after, schema_dict, type_names)
     if errors:
-        plan.add("invalid", "resulting manifest would be invalid:\n  " + "\n  ".join(errors))
+        plan.add("invalid", shared_manifest.invalid(manifest_file, errors))
         raise _Halt
 
     # ---- writes (order: site files, scratch, schema, ownership record, manifest last)
@@ -517,50 +519,52 @@ def _plan_set_domain(opts, plan):
     config = validate.load_config(RES)
     site = validate.check_site_id(opts.site)
     if not opts.domain:
-        raise Ask("Which domain should the site use (e.g. example.com)?")
+        raise Ask('ASK_DOMAIN')
     domain = validate.check_domain(opts.domain)
     root = check_root(opts.root)
     plan.root = root
     manifest_file, schema_file = manifest.files(root)
     plan.manifest_file = manifest_file
     if not manifest_file.is_file():
-        raise Stop(f"{manifest_file} not found; '{site}' is not registered")
+        raise Failure('NOT_REGISTERED', site=site, path=str(manifest_file))
     data = manifest.load(manifest_file)
     errors = manifest.problems(data, schema_file, list(config["types"]))
     if errors:
-        raise Stop("manifest is invalid:\n  " + "\n  ".join(errors))
+        raise shared_manifest.invalid(manifest_file, errors)
     components = data["components"]
     component = next((c for c in components if c["name"] == site), None)
     if component is None:
-        raise Stop(f"'{site}' is not registered in the manifest")
+        raise Failure('NOT_REGISTERED', site=site, path=str(manifest_file))
     check_no_symlink(root, component["path"].split("/"), "site path")
     plan.rel_site, plan.site_dir = component["path"], root / component["path"]
     plan.type_cfg = config["types"][component["type"]]
     if component.get("domain") == domain:
         found = consistency.check(root, component)
         if found["conflicts"]:
-            plan.add("invalid", "manifest and site configuration contradict each other: " + "; ".join(found["conflicts"]))
+            plan.add("invalid", shared_manifest.contradiction(root, component, found["conflicts"][0]))
             return
         plan.unchanged = True
         plan.change(".project/specs/website.json", "keep", f"domain is already {domain}")
         return
     if "domain" in component:
-        plan.add("conflict", f"'{site}' already has the domain '{component['domain']}'; changing a decided domain is not available.")
+        plan.add("conflict", Failure('DOMAIN_ALREADY_SET', site=site, value=component["domain"]))
         return
     other = next((c["name"] for c in components if c.get("domain") == domain or domain in c.get("aliases", [])), None)
     if other:
-        plan.add("conflict", f"'{domain}' already belongs to site '{other}'")
+        plan.add("conflict", Failure('DOMAIN_TAKEN', value=domain, site=other))
         return
     before = consistency.check(root, component)
     if before["conflicts"] or before["unverifiable"]:
-        plan.add("invalid", "the current configuration cannot be changed safely: " + "; ".join(before["conflicts"] + before["unverifiable"]))
+        if before["conflicts"]:
+            plan.add("invalid", shared_manifest.contradiction(root, component, before["conflicts"][0]))
+        else:
+            plan.add("invalid", Failure('ADDRESS_UNCHECKABLE', site=site, detail="\n".join(before["unverifiable"])))
         return
     record = ownership.load(root / ownership.MANAGED)
     entry = record["sites"].get(site)
     managed = (entry or {}).get("files", {})
     if not entry or entry["mode"] != "created":
-        plan.add("conflict", f"'{site}' was not created by setup, so its address configuration is not managed here: set `site` in "
-                             f"{component['path']}/astro.config.mjs and SITE in {component['path']}/src/lib/site.ts yourself, then add `domain` to the manifest.")
+        plan.add("conflict", Failure('ADDRESS_NOT_MANAGED', site=site, path=component["path"]))
         return
     index = components.index(component)
     values = {"name": site, "site": site, "type": component["type"], "path": component["path"], "title": component.get("title", site),
@@ -575,8 +579,7 @@ def _plan_set_domain(opts, plan):
     for rel in (consistency.CONFIG, consistency.LIB):
         path = plan.site_dir / rel
         if rel not in managed or not path.is_file() or path.is_symlink() or sha_file(path) != managed[rel]:
-            plan.add("conflict", f"{component['path']}/{rel} was changed after setup wrote it (or is missing); it is not replaced. "
-                                 "Set the address there yourself, then add `domain` to the manifest.")
+            plan.add("conflict", Failure('ADDRESS_FILE_CHANGED', path=f"{component['path']}/{rel}"))
             continue
         writes.append(Write(path, rendered[rel], "file", "address of the site"))
         new_record["sites"][site]["files"][rel] = ownership.sha256(rendered[rel])
@@ -592,11 +595,11 @@ def _plan_set_domain(opts, plan):
     after["components"][index] = expected
     errors = manifest.problems(after, schema_file, list(config["types"]))
     if errors:
-        plan.add("invalid", "resulting manifest would be invalid:\n  " + "\n  ".join(errors))
+        plan.add("invalid", shared_manifest.invalid(manifest_file, errors))
         return
     planned = consistency.check_texts(domain, rendered[consistency.CONFIG].decode("utf-8"), rendered[consistency.LIB].decode("utf-8"))
     if planned["conflicts"] or planned["unverifiable"]:
-        plan.add("invalid", "planned state is inconsistent (nothing was written): " + "; ".join(planned["conflicts"] + planned["unverifiable"]))
+        plan.add("invalid", Failure('PLANNED_INCONSISTENT', site=site, detail="\n".join(planned["conflicts"] + planned["unverifiable"])))
         return
     writes.append(Write(root / ownership.MANAGED, ownership.dumps(new_record), "file", "ownership record"))
     plan.change(ownership.MANAGED, "modify", "hashes of the two changed files")
@@ -606,7 +609,7 @@ def _plan_set_domain(opts, plan):
 
 
 def make_plan(opts) -> Plan:
-    plan = Plan(opts.operation, opts.site)
+    plan = Plan(opts.operation, opts.site, language=opts.language, plugin=opts.plugin)
     try:
         if opts.operation == "set-domain":
             _plan_set_domain(opts, plan)
@@ -615,15 +618,20 @@ def make_plan(opts) -> Plan:
     except _Halt:
         pass
     except Ask as question:
-        plan.add("ask", str(question))
+        plan.add("ask", question)
     except Failure as failure:
-        plan.add("invalid", website_messages.cause(failure, "en"))
-    except Stop as stop:
-        plan.add("invalid", str(stop))
+        plan.add("invalid", failure)
     return plan
 
 
 # ---------------------------------------------------------------- writing
+
+def _technical(error) -> str:
+    """The technical text of an error, kept beside the message for a diagnosis."""
+    if isinstance(error, Failure):
+        return error.facts.get("detail") or " ".join([error.code, str(error.facts.get("path", ""))])
+    return str(error)
+
 
 def verify_written(plan: Plan) -> list:
     """Checks after the renames, before any build. Returns problems."""
@@ -652,8 +660,8 @@ def verify_written(plan: Plan) -> list:
         stored = next((c for c in data["components"] if c["name"] == plan.site), None)
         if stored != plan.component:
             problems.append(f"'{plan.site}' is not registered as planned in {plan.manifest_file}")
-    except (Stop, Failure, KeyError, TypeError) as error:
-        problems.append(f"manifest unreadable after writing: {error}")
+    except (Failure, KeyError, TypeError) as error:
+        problems.append(f"manifest unreadable after writing: {_technical(error)}")
     for rel in plan.type_cfg.get("ignored", []):
         if not project_files.is_ignored(plan.root, f"{plan.rel_site}/{rel}"):
             problems.append(f"not git-ignored: {plan.rel_site}/{rel}")
@@ -717,7 +725,7 @@ def apply(plan: Plan) -> dict:
             done.append(w.path)
         problems = verify_written(plan)
         if problems:
-            raise Stop("verification failed:\n  " + "\n  ".join(problems))
+            raise Failure('WRITE_FAILED', site=plan.site, detail="verification failed:\n  " + "\n  ".join(problems))
         return {"ok": True}
     except Exception as error:   # noqa: BLE001 - every failure before the build is rolled back
         return _rollback(snapshots, created_dirs, staged, done, error)
@@ -754,7 +762,10 @@ def _rollback(snapshots, created_dirs, staged, done, error) -> dict:
     remaining += [f"{t} (temporary file)" for t in staged if t.exists()]
     remaining += [f"{d}/ (folder created by this run, still present)" for d in created_dirs if d.exists()]
     state = "failed-partial" if remaining else "failed-rolled-back"
-    return {"ok": False, "state": state, "error": str(error), "remaining": remaining, "rollback_errors": failures}
+    return {"ok": False, "state": state, "error": _technical(error), "remaining": remaining, "rollback_errors": failures,
+            "unrestored": [str(path) for path, previous in snapshots.items()
+                           if (path.read_bytes() if path.is_file() else None) != (previous[0] if previous else None)]
+                          + [str(t) for t in staged if t.exists()] + [str(d) for d in created_dirs if d.exists()]}
 
 
 # ---------------------------------------------------------------- install / build / check
@@ -810,8 +821,36 @@ def _result(operation, domain, state, plan=None, **extra):
     return result
 
 
+def _report(result, plan_or_opts, failures):
+    """Add the codes, the causes (data) and the finished message of the first failure to a refusal result."""
+    language, plugin = plan_or_opts.language, plan_or_opts.plugin
+    result["codes"] = [f.code for f in failures]
+    result["problems"] = [website_messages.cause(f, language, plugin) for f in failures]
+    result["message"] = website_messages.message(failures[0], language, plugin, "setup")
+    details = [f.facts["detail"] for f in failures if f.facts.get("detail")]
+    if details:
+        result["details"] = details
+    return result
+
+
 def _problem_result(plan, state):
-    return _result(plan.operation, plan.site, state, plan, problems=[text for _, text in plan.problems])
+    result = _result(plan.operation, plan.site, state, plan)
+    level = {"needs-input": "ask", "invalid": "invalid", "conflict": "conflict"}[state]
+    ordered = sorted(plan.problems, key=lambda p: p[0] != level)       # the problems that decide the state come first
+    if state == "needs-input":
+        question = ordered[0][1]
+        result["ask"] = website_messages.question(question.code, plan.language, question.facts)
+        result["codes"], result["problems"] = [question.code], [result["ask"]]
+        return result
+    return _report(result, plan, [problem for _, problem in ordered])
+
+
+def _write_failure(plan, outcome):
+    result = _result(plan.operation, plan.site, outcome["state"], plan, error=outcome["error"],
+                     remaining=outcome["remaining"], rollback_errors=outcome["rollback_errors"])
+    key, paths = ("not_restored", ", ".join(outcome["unrestored"])) if outcome["state"] == "failed-partial" else ("restored", "")
+    failure = Failure('WRITE_FAILED', site=plan.site, changed=website_messages.changed(key, plan.language, paths=paths), detail=outcome["error"])
+    return _report(result, plan, [failure])
 
 
 def plan_only(opts) -> dict:
@@ -823,7 +862,7 @@ def plan_only(opts) -> dict:
     return _problem_result(plan, plan.state)
 
 
-def _attach_build(result, outcome, success_state):
+def _attach_build(result, outcome, success_state, plan, site_dir):
     verification = {name: {"command": s["command"], "ran": s["ran"], "exit": s["exit"]} for name, s in outcome["steps"].items()}
     result["verification"] = verification
     result["lockfile"], result["local_output"] = outcome["lockfile"], outcome["local_output"]
@@ -832,6 +871,19 @@ def _attach_build(result, outcome, success_state):
         result["state"] = "failed-check" if outcome["failed"] == "check" else "failed-build"
         result["failed_step"], result["output_tail"], result["exit"] = outcome["failed"], outcome["tail"], 1
         result["notes"].append("generated files and registration stay; restart with `setup verify " + result["site"] + "`")
+        step = outcome["failed"]
+        written = success_state in ("created", "adopted")
+        facts = {"site": result["site"], "path": str(site_dir),
+                 "changed": website_messages.changed("registration_kept" if written else "site_files_kept", plan.language)}
+        if not outcome["steps"][step]["ran"]:
+            failure = Failure('TOOL_NOT_STARTED', command=outcome["steps"][step]["command"], **facts)
+        elif step == "install":
+            failure = Failure('INSTALL_FAILED', **facts)
+        elif step == "build":
+            failure = Failure('BUILD_FAILED', **facts)
+        else:
+            failure = Failure('CHECK_FAILED', **facts)
+        _report(result, plan, [failure])
     else:
         result["state"], result["exit"] = success_state, 0
 
@@ -844,16 +896,15 @@ def execute(opts, runner=None) -> dict:
     if plan.unchanged:
         result = _result(opts.operation, opts.site, "unchanged", plan)
         if opts.build:
-            _attach_build(result, run_steps(plan.site_dir, plan.type_cfg, runner), "unchanged")
+            _attach_build(result, run_steps(plan.site_dir, plan.type_cfg, runner), "unchanged", plan, plan.site_dir)
         return result
     outcome = apply(plan)
     if not outcome["ok"]:
-        return _result(opts.operation, opts.site, outcome["state"], plan, error=outcome["error"],
-                       remaining=outcome["remaining"], rollback_errors=outcome["rollback_errors"])
+        return _write_failure(plan, outcome)
     final = "created" if opts.operation == "create" else "adopted"
     result = _result(opts.operation, opts.site, final, plan)
     if opts.build:
-        _attach_build(result, run_steps(plan.site_dir, plan.type_cfg, runner), final)
+        _attach_build(result, run_steps(plan.site_dir, plan.type_cfg, runner), final, plan, plan.site_dir)
     return result
 
 
@@ -868,36 +919,35 @@ def set_domain(opts, plan_only_mode=False) -> dict:
         return _result("set-domain", opts.site, "planned", plan)
     outcome = apply(plan)
     if not outcome["ok"]:
-        return _result("set-domain", opts.site, outcome["state"], plan, error=outcome["error"],
-                       remaining=outcome["remaining"], rollback_errors=outcome["rollback_errors"])
+        return _write_failure(plan, outcome)
     return _result("set-domain", opts.site, "updated", plan)
 
 
 def verify(opts, runner=None) -> dict:
     """Re-run install/build/check on the current content of a registered static site. Writes no site file."""
-    plan = Plan("verify", opts.site)
+    plan = Plan("verify", opts.site, language=opts.language, plugin=opts.plugin)
     try:
         config = validate.load_config(RES)
         domain = validate.check_site_id(opts.site)    # the site ID (the manifest name)
         root = check_root(opts.root)
         manifest_file, schema_file = manifest.files(root)
         if not manifest_file.is_file():
-            raise Stop(f"{manifest_file} not found; '{domain}' is not registered")
+            raise Failure('NOT_REGISTERED', site=domain, path=str(manifest_file))
         data = manifest.load(manifest_file)
         errors = manifest.problems(data, schema_file, list(config["types"]))
         if errors:
-            raise Stop("manifest is invalid:\n  " + "\n  ".join(errors))
+            raise shared_manifest.invalid(manifest_file, errors)
         component = next((c for c in data["components"] if c["name"] == domain), None)
         if component is None:
-            raise Stop(f"'{domain}' is not registered in the manifest")
+            raise Failure('NOT_REGISTERED', site=domain, path=str(manifest_file))
         plan.notes.extend(shared_manifest.require_consistent(root, component))   # contradictions stop before install/build
         cfg = config["types"][component["type"]]
         site_dir = root / component["path"]
         check_no_symlink(root, component["path"].split("/"), "site path")
         if not site_dir.is_dir():
-            raise Stop(f"site folder missing: {component['path']}")
+            raise Failure('SITE_FOLDER_MISSING', path=str(site_dir))
         if not (site_dir / "package.json").is_file():
-            raise Stop(f"{component['path']}/package.json is missing")
+            raise Failure('PACKAGE_MISSING', path=str(site_dir / "package.json"))
         record = ownership.load(root / ownership.MANAGED)
         entry = record["sites"].get(domain)
         if entry is None:
@@ -909,16 +959,13 @@ def verify(opts, runner=None) -> dict:
             elif sha_file(path) != recorded:
                 plan.change(f"{component['path']}/{rel}", "keep", "modified (kept)")
     except Ask as question:
-        plan.add("ask", str(question))
+        plan.add("ask", question)
         return _problem_result(plan, "needs-input")
     except Failure as failure:
-        plan.add("invalid", website_messages.cause(failure, "en"))
-        return _problem_result(plan, "invalid")
-    except Stop as stop:
-        plan.add("invalid", str(stop))
+        plan.add("invalid", failure)
         return _problem_result(plan, "invalid")
     result = _result("verify", domain, "verified", plan)
-    _attach_build(result, run_steps(site_dir, cfg, runner), "verified")
+    _attach_build(result, run_steps(site_dir, cfg, runner), "verified", plan, site_dir)
     return result
 
 

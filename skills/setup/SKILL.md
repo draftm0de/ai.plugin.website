@@ -44,11 +44,11 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" create <site-id> --type astro-static [--domain D] [--path sites] [--title T] [--alias A]... [--port N] [--environment E] [--root R] [--json] [--build]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" create <site-id> --type astro-static [--domain D] [--path sites] [--title T] [--alias A]... [--port N] [--environment E] [--root R] [--json] [--build] --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" adopt <site-id> [same options]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" plan create|adopt <site-id> [same options]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" set-domain <site-id> <domain> [--plan] [--root R] [--json]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" verify <site-id> [--root R] [--json]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" set-domain <site-id> <domain> [--plan] [--root R] [--json] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" verify <site-id> [--root R] [--json] --language <operator language>
 ```
 
 Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/scripts/site_setup.py"` (Codex: the same check with the absolute script path).
@@ -60,7 +60,7 @@ The positional argument is the **site ID**: a short internal lowercase name (let
 ## Steps
 
 1. Name the operation and the site. If the person is unsure what would change, run `plan create|adopt <site-id> ...` first: it writes, installs and builds nothing and lists the operation, changes, findings and conflicts (it does not promise that a later write or build succeeds).
-2. Run the real command. Exit codes: `0` ok (`created`, `adopted`, `verified`, `unchanged`, `planned`), `2` input missing (`needs-input`: ask exactly that question, then run again), `1` refused or failed (show the message; states `conflict`, `invalid`, `failed-rolled-back`, `failed-partial`, `failed-build`, `failed-check`). Never work around a refusal.
+2. Run the real command. Exit codes: `0` ok (`created`, `adopted`, `verified`, `unchanged`, `planned`), `2` input missing (`needs-input`: ask exactly the question in `ask`, then run again), `1` refused or failed (states `conflict`, `invalid`, `failed-rolled-back`, `failed-partial`, `failed-build`, `failed-check`, `not-available`). A refusal carries the finished message (field `message` with `--json`, else on stderr): write it unchanged; the other lines are the report and a diagnosis. Never work around a refusal.
 3. Report the state and, with `--build`, the three real exit codes (install, build, check; `not run` means not run, never passed). A new or changed `package-lock.json` is a versioned file: tell the person to review it; no commit required for local work.
 4. After `failed-build`/`failed-check` the files and the registration stay. The person (or a separately ordered edit) repairs the file; then run `verify <site-id>`. Do **not** repeat `create` (it reports a conflict for a repaired generated file) and never regenerate or revert a repaired file. `verify` keeps modified generated files (`modified (kept)`).
 5. Do not commit or push; that needs the owner's go-ahead.

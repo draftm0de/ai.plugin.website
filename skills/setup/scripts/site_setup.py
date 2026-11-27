@@ -7,7 +7,9 @@
     site_setup.py set-domain <site-id> <domain> [--plan]   # later domain assignment; ID, folder and assignments stay
     site_setup.py verify <site-id> [--root R] [--json]       # install + build + check of the current content
 
-Exit codes: 0 ok (created, adopted, verified, unchanged, planned), 1 refused or failed, 2 input missing (needs-input).
+Every command takes `--language <tag>`, the language of questions and messages (default English).
+Exit codes: 0 ok (created, adopted, verified, unchanged, planned), 1 refused or failed (the finished message is the field
+`message` of a JSON result, else it goes to stderr), 2 input missing (needs-input).
 Only the type `astro-static` exists. `update`, `--add-missing`, `--regenerate`, `--adopt-edits` and `plan` without an
 operation are NOT available; any other option (including the options of the removed Docker/Caddy path) is an argument error.
 """
@@ -21,16 +23,13 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (schema validator)
 
 import static_setup  # noqa: E402
+import website_messages  # noqa: E402
+from messages_base import Failure, language_in, plugin_name_from  # noqa: E402
 
-NOT_AVAILABLE = {
-    "update": "setup update is not available (not implemented; the registered site stays as it is)",
-    "--add-missing": "--add-missing is not available (not implemented)",
-    "--regenerate": "--regenerate is not available (not implemented)",
-    "--adopt-edits": "--adopt-edits is not available (not implemented)",
-}
+NOT_AVAILABLE = ("update", "--add-missing", "--regenerate", "--adopt-edits")
 
 
-def build_parser():
+def build_parser(p=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--type", dest="site_type")
     common.add_argument("--path", dest="sites_dir", help="sites folder, relative to the project root (default: sites)")
@@ -42,7 +41,8 @@ def build_parser():
     common.add_argument("--root", help="selected project folder (default: working directory)")
     common.add_argument("--json", action="store_true")
     common.add_argument("--build", action="store_true", help="npm install, npm run build, npm run check; real exit codes are reported")
-    p = argparse.ArgumentParser(prog="site_setup.py")
+    common.add_argument("--language", default=argparse.SUPPRESS)
+    p = p or argparse.ArgumentParser(prog="site_setup.py")
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("create", "adopt"):
         s = sub.add_parser(name, parents=[common])
@@ -54,53 +54,71 @@ def build_parser():
     s.add_argument("site", nargs="?")
     s.add_argument("--root")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--language", default=argparse.SUPPRESS)
     s = sub.add_parser("set-domain")
     s.add_argument("site", nargs="?")
     s.add_argument("domain", nargs="?")
     s.add_argument("--root")
     s.add_argument("--json", action="store_true")
     s.add_argument("--plan", action="store_true", help="show what would change, write nothing")
-    s = sub.add_parser("update")
-    s.add_argument("rest", nargs="*")
+    s.add_argument("--language", default=argparse.SUPPRESS)
     return p
 
 
-def options_from(args, operation) -> static_setup.Options:
+def options_from(args, operation, language, plugin) -> static_setup.Options:
     return static_setup.Options(operation=operation, site=args.site, domain=getattr(args, "domain", None), root=args.root, site_type=getattr(args, "site_type", None),
                                 sites_dir=getattr(args, "sites_dir", None), title=getattr(args, "title", None),
                                 aliases=tuple(getattr(args, "alias", []) or ()), port=getattr(args, "port", None),
-                                environment=getattr(args, "environment", None), build=getattr(args, "build", False))
+                                environment=getattr(args, "environment", None), build=getattr(args, "build", False),
+                                language=language, plugin=plugin)
 
 
-def refuse(message, as_json):
+def refuse(failure, language, plugin, as_json, out, err) -> int:
+    """A command that does not exist: nothing is read or written."""
+    text = website_messages.message(failure, language, plugin, "setup")
     if as_json:
-        print(json.dumps({"state": "not-available", "exit": 1, "problems": [message]}, indent=2))
+        out.write(json.dumps({"state": "not-available", "exit": 1, "problems": [website_messages.cause(failure, language, plugin)],
+                              "codes": [failure.code], "message": text}, indent=2, ensure_ascii=False) + "\n")
     else:
-        print(f"STOP: {message}")
+        err.write(text + "\n")
     return 1
 
 
-def main(argv=None, runner=None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    for flag, message in NOT_AVAILABLE.items():
-        if flag in argv:
-            return refuse(message, "--json" in argv)
-    args = build_parser().parse_args(argv)
-    if args.command == "update":
-        return refuse(NOT_AVAILABLE["update"], False)
+def run(args, language, plugin, runner=None) -> dict:
     if args.command == "plan":
-        if args.target not in ("create", "adopt"):
-            return refuse("`setup plan` needs the operation: `plan create <site-id>` or `plan adopt <site-id>` "
-                          "(automatic detection of the operation is not available)", args.json)
-        result = static_setup.plan_only(options_from(args, args.target))
-    elif args.command == "set-domain":
-        result = static_setup.set_domain(static_setup.Options("set-domain", args.site, root=args.root, domain=args.domain), plan_only_mode=args.plan)
-    elif args.command == "verify":
-        result = static_setup.verify(static_setup.Options("verify", args.site, root=args.root), runner)
-    else:
-        result = static_setup.execute(options_from(args, args.command), runner)
-    print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else static_setup.render_text(result))
-    return result["exit"]
+        return static_setup.plan_only(options_from(args, args.target, language, plugin))
+    if args.command == "set-domain":
+        return static_setup.set_domain(static_setup.Options("set-domain", args.site, root=args.root, domain=args.domain,
+                                                            language=language, plugin=plugin), plan_only_mode=args.plan)
+    if args.command == "verify":
+        return static_setup.verify(static_setup.Options("verify", args.site, root=args.root, language=language, plugin=plugin), runner)
+    return static_setup.execute(options_from(args, args.command, language, plugin), runner)
+
+
+def main(argv=None, runner=None, out=None, err=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    out, err = out or sys.stdout, err or sys.stderr
+    plugin = plugin_name_from(__file__)
+    unavailable = next((word for word in NOT_AVAILABLE if word in (argv[:1] if word == "update" else argv)), None)
+    if unavailable:
+        failure = Failure('NOT_AVAILABLE', value="setup update" if unavailable == "update" else unavailable)
+        return refuse(failure, language_in(argv), plugin, "--json" in argv, out, err)
+
+    def body(args, language, stream):
+        if args.command == "plan" and args.target not in ("create", "adopt"):
+            return refuse(Failure('PLAN_NEEDS_OPERATION'), language, plugin, args.json, stream, err)
+        try:
+            result = run(args, language, plugin, runner)
+        except Failure:
+            raise
+        except Exception as error:        # a command that writes: whether anything changed is not known
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+        stream.write((json.dumps(result, indent=2, ensure_ascii=False) if args.json else static_setup.render_text(result)) + "\n")
+        if result.get("message") and not args.json:
+            err.write(result["message"] + "\n")
+        return result["exit"]
+
+    return website_messages.run_command("setup", argv, plugin, build_parser, body, out, err)
 
 
 if __name__ == "__main__":

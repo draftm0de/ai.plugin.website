@@ -125,7 +125,7 @@ class PortSelectionTests(unittest.TestCase):
         before = h.snapshot(root)
         result = create(root, "b.example")
         self.assertEqual(result["state"], "invalid", result)
-        self.assertIn("--port", " ".join(result["problems"]))
+        self.assertIn("--port", result["message"])
         self.assertEqual(h.snapshot(root), before)
         self.assertEqual(create(root, "b.example", port=4321)["state"], "created")      # an explicit choice still works
 

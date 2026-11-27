@@ -32,7 +32,7 @@ import json
 import re
 from pathlib import Path
 
-from errors import Stop
+from messages_base import Failure
 
 MANAGED = ".project/specs/website.managed.json"
 
@@ -123,11 +123,11 @@ def load(file: Path) -> dict:
     try:
         data = json.loads(file.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError, OSError) as error:
-        raise Stop(f"ownership record {file} is not valid JSON ({error}); not overwritten")
+        raise Failure('RECORD_UNREADABLE', path=str(file), detail=f"not valid JSON ({error})") from error
     problems = validate(data)
     if problems:
         shown = "\n  ".join(problems[:10]) + (f"\n  ... and {len(problems) - 10} more" if len(problems) > 10 else "")
-        raise Stop(f"{file} is not a valid ownership record (version 1); not overwritten:\n  {shown}")
+        raise Failure('RECORD_UNREADABLE', path=str(file), detail=f"not a valid ownership record (version 1):\n  {shown}")
     return data
 
 

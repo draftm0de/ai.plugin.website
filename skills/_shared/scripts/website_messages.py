@@ -102,9 +102,174 @@ CATALOGUE = {
     'PROJECT_UNREADABLE': _entry(
         "the files of the project {path} cannot be read", "die Dateien des Projekts {path} nicht gelesen werden können",
         "Please check that you may read the whole project folder", "Bitte prüfe, dass du den ganzen Projektordner lesen darfst"),
+    # ---- setup
+    'SITE_ID_INVALID': _entry(
+        "{value} is not a valid site ID (lowercase letters, digits, '-' and '.', starting and ending with a letter or digit)",
+        "{value} keine gültige Site-ID ist (Kleinbuchstaben, Ziffern, '-' und '.', Anfang und Ende Buchstabe oder Ziffer)",
+        "Please choose another site ID", "Bitte wähle eine andere Site-ID"),
+    'DOMAIN_INVALID': _entry(
+        "{value} is not a valid domain", "{value} keine gültige Domain ist",
+        "Please name the domain in lowercase with a dot, for example example.com",
+        "Bitte nenne die Domain in Kleinbuchstaben mit Punkt, zum Beispiel example.com"),
+    'TYPE_UNSUPPORTED': _entry(
+        "the type '{value}' is not supported: only {types} exists", "der Typ '{value}' nicht unterstützt wird: es gibt nur {types}",
+        "Please use the type {types}", "Bitte verwende den Typ {types}"),
+    'PORT_RANGE': _entry(
+        "the port {value} is not between 1024 and 65535", "der Port {value} nicht zwischen 1024 und 65535 liegt",
+        "Please choose a port in that range", "Bitte wähle einen Port in diesem Bereich"),
+    'PORT_EXHAUSTED': _entry(
+        "no automatic port is left above {value}", "oberhalb von {value} kein automatischer Port mehr frei ist",
+        "Please choose a port yourself with --port", "Bitte wähle selbst einen Port mit --port"),
+    'VALUE_HAS_PLACEHOLDER': _entry(
+        "a value such as the title contains the placeholder name {value} in double curly braces",
+        "ein Wert wie der Titel den Platzhalternamen {value} in doppelten geschweiften Klammern enthält",
+        "Please choose a value without double curly braces", "Bitte wähle einen Wert ohne doppelte geschweifte Klammern"),
+    'TITLE_EMPTY': _entry(
+        "the title is empty", "der Titel leer ist", "Please name a title or leave it out", "Bitte nenne einen Titel oder lass ihn weg"),
+    'ALIAS_INVALID': _entry(
+        "the alias '{value}' is empty or has surrounding spaces", "der Alias '{value}' leer ist oder Leerzeichen am Rand hat",
+        "Please name the alias without surrounding spaces", "Bitte nenne den Alias ohne Leerzeichen am Rand"),
+    'ALIAS_DUPLICATE': _entry(
+        "an alias is named more than once", "ein Alias mehrfach genannt ist",
+        "Please name every alias only once", "Bitte nenne jeden Alias nur einmal"),
+    'ENVIRONMENT_INVALID': _entry(
+        "the environment '{value}' contains characters other than letters, digits, '.', '_' and '-'",
+        "die Umgebung '{value}' andere Zeichen als Buchstaben, Ziffern, '.', '_' und '-' enthält",
+        "Please choose another name for the environment", "Bitte wähle einen anderen Namen für die Umgebung"),
+    'SITES_DIR_INVALID': _entry(
+        "the sites folder '{value}' is not a plain folder path inside the project",
+        "der Sites-Ordner '{value}' kein einfacher Ordnerpfad innerhalb des Projekts ist",
+        "Please name a folder relative to the project, with letters, digits, '.', '_' and '-' only",
+        "Bitte nenne einen Ordner relativ zum Projekt, nur mit Buchstaben, Ziffern, '.', '_' und '-'"),
+    'PATH_IS_LINK': _entry(
+        "{path} is a symbolic link, and setup does not write through links",
+        "{path} ein symbolischer Link ist und setup nicht durch Links schreibt",
+        "Please replace that link by a real folder or file yourself", "Bitte ersetze diesen Link selbst durch einen echten Ordner oder eine echte Datei"),
+    'ROOT_NOT_FOLDER': _entry(
+        "the project folder {path} does not exist", "der Projektordner {path} nicht existiert",
+        "Please name an existing project folder", "Bitte nenne einen vorhandenen Projektordner"),
+    'RECORD_UNREADABLE': _entry(
+        "the file {path}, which records what setup wrote, is damaged; it is not overwritten",
+        "die Datei {path}, die festhält, was setup geschrieben hat, beschädigt ist; sie wird nicht überschrieben",
+        "Please restore that file from your own copy", "Bitte stelle diese Datei aus deiner eigenen Kopie wieder her"),
+    'SCHEMA_COPY_MODIFIED': _entry(
+        "{path} was changed after setup wrote it", "{path} nach dem Schreiben durch setup geändert wurde",
+        "Please restore the version setup wrote or the one that belongs to the plugin",
+        "Bitte stelle die Fassung wieder her, die setup geschrieben hat oder die zum Plugin gehört"),
+    'SCHEMA_COPY_FOREIGN': _entry(
+        "{path} differs from the one of the plugin and setup did not write it; it is never replaced automatically",
+        "{path} von der Fassung des Plugins abweicht und nicht von setup stammt; sie wird nie automatisch ersetzt",
+        "Please move that file away yourself if you no longer need it", "Bitte verschiebe diese Datei selbst, wenn du sie nicht mehr brauchst"),
+    'ADOPT_FOLDER_MISSING': _entry(
+        "the folder {path} does not exist, and adopt needs an existing folder",
+        "der Ordner {path} nicht existiert und adopt einen vorhandenen Ordner braucht",
+        "Please either name an existing website folder or create a new website",
+        "Bitte nenne entweder einen vorhandenen Website-Ordner oder lege eine neue Website an"),
+    'PACKAGE_MISSING': _entry(
+        "{path} is missing", "{path} fehlt", "Please add that file to the website folder", "Bitte lege diese Datei im Website-Ordner an"),
+    'PACKAGE_NO_BUILD': _entry(
+        "{path} declares no build command", "{path} keinen Build-Befehl nennt",
+        "Please add a build command to that file", "Bitte trage in dieser Datei einen Build-Befehl ein"),
+    'OUTPUT_NOT_IGNORED': _entry(
+        "the build output {path} is not excluded by a .gitignore file", "die Build-Ausgabe {path} durch keine .gitignore-Datei ausgeschlossen ist",
+        "Please add that folder to the .gitignore file of the website", "Bitte trage diesen Ordner in die .gitignore-Datei der Website ein"),
+    'FOLDER_OCCUPIED': _entry(
+        "{path} already exists, is not registered, and create never writes into an existing folder",
+        "{path} schon existiert, nicht eingetragen ist und create nie in einen vorhandenen Ordner schreibt",
+        "Please either use adopt to register that folder or choose another site ID",
+        "Bitte nimm den Ordner entweder mit adopt auf oder wähle eine andere Site-ID"),
+    'REGISTERED_FOLDER_MISSING': _entry(
+        "{path} is registered but the folder is missing", "{path} eingetragen ist, der Ordner aber fehlt",
+        "Please restore the folder or correct the website list by hand; setup does not repair it",
+        "Bitte stelle den Ordner wieder her oder korrigiere die Website-Liste von Hand; setup repariert das nicht"),
+    'REGISTERED_DIFFERENTLY': _entry(
+        "{site} is already registered and differs from this call: {what}", "{site} schon eingetragen ist und von diesem Aufruf abweicht: {what}",
+        "Please either repeat the call with the stored values or run setup verify to check the website; update is not available",
+        "Bitte wiederhole den Aufruf entweder mit den gespeicherten Werten oder prüfe die Website mit setup verify; update gibt es nicht"),
+    'REGISTERED_FILES_CHANGED': _entry(
+        "{site} is already registered and generated files were changed or removed: {what}",
+        "{site} schon eingetragen ist und erzeugte Dateien geändert oder entfernt wurden: {what}",
+        "Please run setup verify to check the website; setup never regenerates a file",
+        "Bitte prüfe die Website mit setup verify; setup erzeugt keine Datei neu"),
+    'REGISTERED_OTHER_MODE': _entry(
+        "{site} was registered as {value}, which this call does not repeat", "{site} als {value} eingetragen ist, was dieser Aufruf nicht wiederholt",
+        "Please either repeat the original call or run setup verify to check the website",
+        "Bitte wiederhole entweder den ursprünglichen Aufruf oder prüfe die Website mit setup verify"),
+    'REGISTERED_NO_RECORD': _entry(
+        "{site} is registered, but setup has no record of creating it",
+        "{site} eingetragen ist, setup aber keinen Nachweis hat, sie angelegt zu haben",
+        "Please use adopt to register the existing folder or choose another site ID",
+        "Bitte nimm den vorhandenen Ordner mit adopt auf oder wähle eine andere Site-ID"),
+    'NAME_TAKEN': _entry(
+        "'{value}' is already a name or alias of the website {site}", "'{value}' schon Name oder Alias der Website {site} ist",
+        "Please choose another name", "Bitte wähle einen anderen Namen"),
+    'PORT_TAKEN': _entry(
+        "the port {value} is already used by the website {site}", "der Port {value} schon von der Website {site} verwendet wird",
+        "Please choose another port or leave it out", "Bitte wähle einen anderen Port oder lass ihn weg"),
+    'NOT_REGISTERED': _entry(
+        "the website {site} is not registered in {path}", "die Website {site} nicht in {path} eingetragen ist",
+        "Please name a registered website or register it first", "Bitte nenne eine eingetragene Website oder trage sie zuerst ein"),
+    'DOMAIN_ALREADY_SET': _entry(
+        "{site} already has the domain {value}, and changing a decided domain is not available",
+        "{site} schon die Domain {value} hat und eine festgelegte Domain nicht geändert werden kann",
+        "Please keep that domain", "Bitte behalte diese Domain"),
+    'DOMAIN_TAKEN': _entry(
+        "the domain {value} already belongs to the website {site}", "die Domain {value} schon zur Website {site} gehört",
+        "Please name another domain", "Bitte nenne eine andere Domain"),
+    'ADDRESS_UNCHECKABLE': _entry(
+        "the address settings of the website {site} cannot be read reliably, so they cannot be changed safely",
+        "die Adress-Einstellungen der Website {site} nicht zuverlässig gelesen und darum nicht sicher geändert werden können",
+        "Please set the address in the website files yourself", "Bitte trage die Adresse selbst in den Website-Dateien ein"),
+    'ADDRESS_NOT_MANAGED': _entry(
+        "setup did not create the website {site}, so it does not manage its address",
+        "setup die Website {site} nicht angelegt hat und ihre Adresse deshalb nicht verwaltet",
+        "Please set the address in {path}/astro.config.mjs and {path}/src/lib/site.ts yourself and add the domain to the website list",
+        "Bitte trage die Adresse selbst in {path}/astro.config.mjs und {path}/src/lib/site.ts ein und ergänze die Domain in der Website-Liste"),
+    'ADDRESS_FILE_CHANGED': _entry(
+        "{path} was changed after setup wrote it or is missing; it is not replaced",
+        "{path} nach dem Schreiben durch setup geändert wurde oder fehlt; sie wird nicht ersetzt",
+        "Please set the address there yourself and add the domain to the website list",
+        "Bitte trage die Adresse selbst dort ein und ergänze die Domain in der Website-Liste"),
+    'PLANNED_INCONSISTENT': _entry(
+        "the files setup would write for {site} do not agree with each other",
+        "die Dateien, die setup für {site} schreiben würde, nicht zueinander passen",
+        "Please reinstall the {plugin} plugin", "Bitte installiere das Plugin {plugin} neu"),
+    'NOT_AVAILABLE': _entry(
+        "{value} is not available (not implemented)", "{value} nicht verfügbar ist (nicht umgesetzt)",
+        "Please use create, adopt, plan, set-domain or verify", "Bitte verwende create, adopt, plan, set-domain oder verify"),
+    'PLAN_NEEDS_OPERATION': _entry(
+        "plan needs the operation: plan create or plan adopt", "plan die Operation braucht: plan create oder plan adopt",
+        "Please name create or adopt after plan", "Bitte nenne create oder adopt nach plan"),
+    'WRITE_FAILED': _entry(
+        "writing the files of the website {site} failed", "das Schreiben der Dateien der Website {site} fehlgeschlagen ist",
+        "Please check that the project folder is writable and has free space",
+        "Bitte prüfe, ob der Projektordner beschreibbar ist und genug Platz hat"),
+    'INSTALL_FAILED': _entry(
+        "installing the packages of the website {site} failed", "das Installieren der Pakete der Website {site} fehlgeschlagen ist",
+        "Please resolve the reported problem in {path} and then run setup verify",
+        "Bitte behebe das gemeldete Problem in {path} und prüfe dann mit setup verify"),
+    'BUILD_FAILED': _entry(
+        "the build of the website {site} failed", "der Build der Website {site} fehlgeschlagen ist",
+        "Please repair the reported error in {path} and then run setup verify",
+        "Bitte behebe den gemeldeten Fehler in {path} und prüfe dann mit setup verify"),
+    'CHECK_FAILED': _entry(
+        "the checks of the website {site} failed", "die Prüfungen der Website {site} fehlgeschlagen sind",
+        "Please repair the reported findings in {path} and then run setup verify",
+        "Bitte behebe die gemeldeten Befunde in {path} und prüfe dann mit setup verify"),
+    'TOOL_NOT_STARTED': _entry(
+        "the command '{command}' could not be started", "der Befehl '{command}' nicht gestartet werden konnte",
+        "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
+    'FILE_OPERATION_FAILED': _entry(
+        "a file or process operation failed", "eine Datei- oder Prozessoperation fehlgeschlagen ist",
+        "Please check that the project folder is readable and writable", "Bitte prüfe, ob der Projektordner lesbar und beschreibbar ist"),
 }
 
 QUESTIONS = {
+    'ASK_SITE_ID': {"en": "Which site ID should the project use (lowercase letters, digits, '-' and '.', for example physio-wien)?",
+                    "de": "Welche Site-ID soll das Projekt verwenden (Kleinbuchstaben, Ziffern, '-' und '.', zum Beispiel physio-wien)?"},
+    'ASK_DOMAIN': {"en": "Which domain should the site have (for example example.com)?",
+                   "de": "Welche Domain soll die Website haben (zum Beispiel example.com)?"},
+    'ASK_TYPE': {"en": "Which --type? Supported: {types}.", "de": "Welcher --type? Unterstützt: {types}."},
     'SITE_WHICH': {"en": "Which website do you mean?", "de": "Welche Website meinst du?"},
     'SITE_CONFIRM_LAST_STATUS': {"en": "{site} was used last in this conversation. Is that the website whose preview you want to see the state of?",
                                  "de": "{site} wurde in diesem Gespräch zuletzt verwendet. Willst du den Stand der Vorschau dieser Website sehen?"},
@@ -117,6 +282,12 @@ QUESTIONS = {
 # What was already changed, for failures where the answer is not "nothing". `unsure` comes from the managed layout.
 CHANGED = {
     'unsure': {language: LAYOUT[language]['unsure'] for language in LAYOUT},
+    'restored': {"en": "Every file was restored, so nothing was changed.", "de": "Alle Dateien wurden wiederhergestellt, es wurde also nichts geändert."},
+    'not_restored': {"en": "These could not be restored: {paths}.", "de": "Folgendes konnte nicht wiederhergestellt werden: {paths}."},
+    'registration_kept': {"en": "The written files and the entry in the website list stay.",
+                          "de": "Die geschriebenen Dateien und der Eintrag in der Website-Liste bleiben erhalten."},
+    'site_files_kept': {"en": "No website file was changed; installed packages and build output may have been created.",
+                        "de": "Keine Website-Datei wurde geändert; installierte Pakete und Build-Ausgaben können entstanden sein."},
 }
 
 

@@ -2,7 +2,8 @@ import unittest
 
 from tests.support import setup_paths as helpers  # noqa: F401  (sets up sys.path first)
 import validate
-from errors import Ask, Stop
+from errors import Ask
+from messages_base import Failure
 
 CONFIG = {"types": {"astro-static": {}}}
 
@@ -18,7 +19,7 @@ class DomainTests(unittest.TestCase):
 
     def test_invalid_stops(self):
         for d in ["Alpha.example", "nodot", "a b.example", "../x.example", "-a.example", "a..example"]:
-            with self.assertRaises(Stop, msg=d):
+            with self.assertRaises(Failure, msg=d):
                 validate.check_domain(d)
 
 
@@ -32,7 +33,7 @@ class TypeTests(unittest.TestCase):
 
     def test_unsupported_stops(self):
         for name in ("hugo", "astro"):          # "astro" is the removed Docker/Caddy type: rejected, not translated
-            with self.assertRaises(Stop, msg=name):
+            with self.assertRaises(Failure, msg=name):
                 validate.check_type(name, CONFIG)
 
 

@@ -3,7 +3,7 @@ import io
 import json
 import re
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -22,7 +22,7 @@ def create(root, domain="example.com", runner=None, **kw):
 
 def cli(root, *argv, runner=None):
     out = io.StringIO()
-    with redirect_stdout(out):
+    with redirect_stdout(out), redirect_stderr(out):
         code = site_setup.main([*argv, "--root", str(root)] if "--root" not in argv else list(argv), runner=runner or h.FakeRunner())
     return code, out.getvalue()
 
@@ -138,7 +138,7 @@ class ConflictTests(unittest.TestCase):                                       # 
     def test_registered_domain_with_different_values(self):
         create(self.root, title="One")
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root, title="Two"), "different values", "title")
+        self.assert_conflict(create(self.root, title="Two"), "differs from this call: title")
         self.assert_conflict(create(self.root, port=4999), "port")
         self.assert_conflict(create(self.root, aliases=("x",)), "aliases")
         self.assert_conflict(create(self.root, title="One", environment="production"), "environment")
@@ -149,7 +149,9 @@ class ConflictTests(unittest.TestCase):                                       # 
         site.mkdir(parents=True)
         (site / "mine.txt").write_text("keep")
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root), "adopt")
+        result = create(self.root)
+        self.assert_conflict(result, "create never writes into an existing folder")
+        self.assertIn("adopt", result["message"])
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_empty_existing_folder_is_allowed_and_survives_rollback(self):
@@ -159,9 +161,9 @@ class ConflictTests(unittest.TestCase):                                       # 
     def test_alias_name_and_port_collisions(self):
         create(self.root, "a.example", aliases=("shared",))
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root, "b.example", aliases=("SHARED",)), "already a name or alias of site 'a.example'")
+        self.assert_conflict(create(self.root, "b.example", aliases=("SHARED",)), "already a name or alias of the website a.example")
         self.assert_conflict(create(self.root, "b.example", aliases=("a.example",)), "a.example")
-        self.assert_conflict(create(self.root, "b.example", port=4321), "port 4321")
+        self.assert_conflict(create(self.root, "b.example", port=4321), "the port 4321 is already used")
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_modified_generated_file_makes_a_repeat_a_conflict_naming_verify(self):
@@ -170,21 +172,24 @@ class ConflictTests(unittest.TestCase):                                       # 
         page.write_text("repaired\n")
         before = h.snapshot(self.root)
         result = create(self.root)
-        self.assert_conflict(result, "managed file modified", "index.astro", "setup verify", "not available")
+        self.assert_conflict(result, "generated files were changed or removed", "index.astro")
+        self.assertIn("setup verify", result["message"])
         self.assertEqual(h.snapshot(self.root), before)
         self.assertEqual(page.read_text(), "repaired\n")
 
     def test_missing_generated_file_is_a_conflict_not_a_silent_recreate(self):
         create(self.root)
         (self.root / "sites/example.com/tsconfig.json").unlink()
-        self.assert_conflict(create(self.root), "managed file missing")
+        self.assert_conflict(create(self.root), "changed or removed", "tsconfig.json")
         self.assertFalse((self.root / "sites/example.com/tsconfig.json").exists())
 
     def test_site_without_ownership_record_is_not_taken_over_by_create(self):
         create(self.root)
         (self.root / ".project/specs/website.managed.json").unlink()
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root), "without an ownership record", "adopt")
+        result = create(self.root)
+        self.assert_conflict(result, "has no record of creating it")
+        self.assertIn("adopt", result["message"])
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_a_manifest_with_the_removed_type_is_rejected_and_left_untouched(self):
@@ -199,7 +204,7 @@ class ConflictTests(unittest.TestCase):                                       # 
         before = h.snapshot(root)
         result = create(root)
         self.assertEqual((result["state"], result["exit"]), ("invalid", 1), result)
-        self.assertIn("existing manifest is invalid", " ".join(result["problems"]))
+        self.assertIn("uses the website type astro", " ".join(result["problems"]))
         self.assertEqual(h.snapshot(root), before)
 
     def test_other_site_content_is_never_touched(self):
@@ -215,7 +220,7 @@ class ConflictTests(unittest.TestCase):                                       # 
         (specs / "website.schema.json").write_text('{"type": "object", "custom": true}\n')
         before = h.snapshot(self.root)
         result = create(self.root)
-        self.assert_conflict(result, "no ownership record", "never replaced automatically")
+        self.assert_conflict(result, "setup did not write it", "never replaced automatically")
         self.assertEqual(h.snapshot(self.root), before)
         plan = static_setup.plan_only(h.opts("create", root=self.root))
         self.assertIn({"path": ".project/specs/website.schema.json", "action": "conflict",
@@ -226,7 +231,7 @@ class ConflictTests(unittest.TestCase):                                       # 
         schema = self.root / ".project/specs/website.schema.json"
         schema.write_text(schema.read_text() + "\n")
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root, "b.example"), "modified after setup wrote it")
+        self.assert_conflict(create(self.root, "b.example"), "changed after setup wrote it")
         self.assertEqual(h.snapshot(self.root), before)
 
 
@@ -234,16 +239,16 @@ class InvalidTests(unittest.TestCase):                                        # 
     def setUp(self):
         self.root = h.repo()
 
-    def assert_invalid_and_untouched(self, result, text=None):
+    def assert_invalid_and_untouched(self, result, code=None):
         self.assertEqual((result["state"], result["exit"]), ("invalid", 1), result)
-        if text:
-            self.assertIn(text, " ".join(result["problems"]))
+        if code:
+            self.assertEqual(result["codes"][0], code, result)
 
     def test_bad_inputs_write_nothing(self):
         before = h.snapshot(self.root)
-        cases = [({"domain": "Not A Domain"}, "not a valid site ID"), ({"port": 80}, "--port"), ({"title": "  "}, "--title"),
-                 ({"aliases": ("a b ",)}, "--alias"), ({"aliases": ("x", "X")}, "unique"), ({"environment": "a b"}, "--environment"),
-                 ({"site_type": "nope"}, "Unsupported type")]
+        cases = [({"domain": "Not A Domain"}, "SITE_ID_INVALID"), ({"port": 80}, "PORT_RANGE"), ({"title": "  "}, "TITLE_EMPTY"),
+                 ({"aliases": ("a b ",)}, "ALIAS_INVALID"), ({"aliases": ("x", "X")}, "ALIAS_DUPLICATE"), ({"environment": "a b"}, "ENVIRONMENT_INVALID"),
+                 ({"site_type": "nope"}, "TYPE_UNSUPPORTED")]
         for kw, text in cases:
             kw = dict(kw)
             domain = kw.pop("domain", "example.com")
@@ -258,14 +263,14 @@ class InvalidTests(unittest.TestCase):                                        # 
         outside = h.repo()
         for bad in ("../x", "/abs/path", "a/../b", "a//b", "./sites", "sites/", "..", "C:\\x", "a b"):
             before = h.snapshot(self.root)
-            self.assert_invalid_and_untouched(create(self.root, sites_dir=bad), "--path")
+            self.assert_invalid_and_untouched(create(self.root, sites_dir=bad), "SITES_DIR_INVALID")
             self.assertEqual(h.snapshot(self.root), before, bad)
         self.assertEqual(h.snapshot(outside), {})
 
     def test_symlinked_sites_folder_is_not_written_through(self):
         outside = h.repo()
         (self.root / "sites").symlink_to(outside)
-        self.assert_invalid_and_untouched(create(self.root), "symlink")
+        self.assert_invalid_and_untouched(create(self.root), "PATH_IS_LINK")
         self.assertEqual(h.snapshot(outside), {})
         self.assertEqual(h.snapshot(self.root), {"sites": "link:" + str(outside)})
 
@@ -273,14 +278,14 @@ class InvalidTests(unittest.TestCase):                                        # 
         outside = h.repo()
         (self.root / "sites").mkdir()
         (self.root / "sites" / "example.com").symlink_to(outside)
-        self.assert_invalid_and_untouched(create(self.root), "symlink")
+        self.assert_invalid_and_untouched(create(self.root), "PATH_IS_LINK")
         (self.root / "sites" / "example.com").unlink()
         (self.root / ".project").mkdir()
         (self.root / ".project" / "specs").symlink_to(outside)
-        self.assert_invalid_and_untouched(create(self.root), "symlink")
+        self.assert_invalid_and_untouched(create(self.root), "PATH_IS_LINK")
         (self.root / ".project" / "specs").unlink()
         (self.root / ".gitignore").symlink_to(outside / "target")
-        self.assert_invalid_and_untouched(create(self.root), "symlink")
+        self.assert_invalid_and_untouched(create(self.root), "PATH_IS_LINK")
         self.assertEqual(h.snapshot(outside), {})
 
     def test_selected_folder_works_without_git_and_inside_a_parent_repository(self):
@@ -298,27 +303,27 @@ class InvalidTests(unittest.TestCase):                                        # 
         specs = self.root / ".project" / "specs"
         specs.mkdir(parents=True)
         manifest = specs / "website.json"
-        for text, word in (("{not json", "not valid JSON"), ('{"version": 1, "components": []}', "version"),
-                           ('{"version": 2, "components": [{"name": "x.at", "path": "../x", "type": "astro-static"}]}', "path"),
-                           ('{"version": 2, "components": [{"name": "x.at", "path": "sites/x.at", "type": "astro-static", "serve": {"mode": "standalone"}}]}', "serve"),
-                           ('{"version": 2, "registry": "ghcr.io", "components": []}', "registry"),
-                           ('["a"]', "")):
+        for text, word in (("{not json", "FILE_NOT_JSON"), ('{"version": 1, "components": []}', "SITE_LIST_VERSION"),
+                           ('{"version": 2, "components": [{"name": "x.at", "path": "../x", "type": "astro-static"}]}', "SITE_LIST_BAD_VALUE"),
+                           ('{"version": 2, "components": [{"name": "x.at", "path": "sites/x.at", "type": "astro-static", "serve": {"mode": "standalone"}}]}', "SITE_LIST_UNKNOWN_SETTING"),
+                           ('{"version": 2, "registry": "ghcr.io", "components": []}', "SITE_LIST_UNKNOWN_SETTING"),
+                           ('["a"]', "FILE_WRONG_CONTENT")):
             manifest.write_text(text)
             before = h.snapshot(self.root)
-            self.assert_invalid_and_untouched(create(self.root), word or None)
+            self.assert_invalid_and_untouched(create(self.root), word)
             self.assertEqual(h.snapshot(self.root), before, text)
         manifest.write_text('{"version": 2, "components": []}')
         (specs / "website.managed.json").write_text("not json")
         before = h.snapshot(self.root)
-        self.assert_invalid_and_untouched(create(self.root), "not valid JSON")
+        self.assert_invalid_and_untouched(create(self.root), "RECORD_UNREADABLE")
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_unresolved_placeholder_in_the_title_is_invalid(self):
-        self.assert_invalid_and_untouched(create(self.root, title="Bad {{thing}}"), "Unresolved placeholders")
+        self.assert_invalid_and_untouched(create(self.root, title="Bad {{thing}}"), "VALUE_HAS_PLACEHOLDER")
         self.assertEqual(h.snapshot(self.root), {})
 
     def test_removed_type_is_rejected_and_not_translated(self):
-        self.assert_invalid_and_untouched(create(self.root, site_type="astro"), "Unsupported type 'astro'")
+        self.assert_invalid_and_untouched(create(self.root, site_type="astro"), "TYPE_UNSUPPORTED")
         self.assertEqual(h.snapshot(self.root), {})
 
 
@@ -537,7 +542,7 @@ class BuildFailureTests(unittest.TestCase):                                   # 
                             for k in changed), changed)
         again = create(self.root)                                    # create afterwards: conflict naming verify
         self.assertEqual(again["state"], "conflict")
-        self.assertIn("setup verify", " ".join(again["problems"]))
+        self.assertIn("setup verify", again["message"])
 
     def test_verify_reports_check_and_build_failures_with_real_codes(self):
         create(self.root)
@@ -555,7 +560,7 @@ class BuildFailureTests(unittest.TestCase):                                   # 
         self.assertEqual(static_setup.verify(h.opts("verify", root=self.root), h.NoRun())["state"], "invalid")
         import shutil
         shutil.rmtree(self.root / "sites/example.com")
-        self.assertIn("folder missing", " ".join(static_setup.verify(h.opts("verify", root=self.root), h.NoRun())["problems"]))
+        self.assertIn("does not exist", " ".join(static_setup.verify(h.opts("verify", root=self.root), h.NoRun())["problems"]))
 
 
 class CliTests(unittest.TestCase):                                            # S12, S14, S11
@@ -592,7 +597,7 @@ class CliTests(unittest.TestCase):                                            # 
                            (("update", "example.com", "--regenerate", "package.json"), "--regenerate is not available")):
             code, out = cli(self.root, *argv)
             self.assertEqual(code, 1, argv)
-            self.assertIn("STOP:", out)
+            self.assertIn("The setup action could not be completed, because ", out)
             self.assertIn(word, out) if "--regenerate" not in argv else self.assertIn("is not available", out)
         self.assertEqual(h.snapshot(self.root), {})
 
@@ -605,17 +610,16 @@ class CliTests(unittest.TestCase):                                            # 
 
     def test_options_of_the_removed_docker_path_are_argument_errors_and_write_nothing(self):
         for option in (["--legacy-docker"], ["--serve", "behind-proxy"], ["--network", "public"], ["--host", "a.example"], ["--email", "a@b.example"]):
-            with self.assertRaises(SystemExit) as raised:
-                with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
-                    site_setup.main(["create", "example.com", "--type", "astro-static", *option, "--root", str(self.root)])
-            self.assertEqual(raised.exception.code, 2, option)
+            code, out = cli(self.root, "create", "example.com", "--type", "astro-static", *option)
+            self.assertEqual(code, 1, option)                 # a bad call is a stop; exit 2 is reserved for questions (R7)
+            self.assertIn("contains an unknown option", out, option)
             self.assertEqual(h.snapshot(self.root), {}, option)
 
     def test_removed_type_is_rejected_by_create_and_plan_and_writes_nothing(self):
         for argv in (("create", "example.com", "--type", "astro"), ("plan", "create", "example.com", "--type", "astro")):
             code, out = cli(self.root, *argv)
             self.assertEqual(code, 1, argv)
-            self.assertIn("Unsupported type 'astro'", out)
+            self.assertIn("the type 'astro' is not supported", out)
             self.assertEqual(h.snapshot(self.root), {})
 
     def test_two_sites_of_the_one_type_share_one_manifest(self):

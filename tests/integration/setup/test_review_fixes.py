@@ -173,13 +173,13 @@ class AdoptRepetitionTests(unittest.TestCase):
     def test_deleted_site_folder(self):
         import shutil
         shutil.rmtree(self.site)
-        self.refused("sites/adopted.example", "folder is missing")
+        self.refused("sites/adopted.example", "the folder is missing")
 
     def test_site_path_replaced_by_a_file(self):
         import shutil
         shutil.rmtree(self.site)
         self.site.write_text("not a folder\n")
-        self.refused("folder is missing")
+        self.refused("the folder is missing")
 
     def test_package_json_removed(self):
         (self.site / "package.json").unlink()
@@ -187,15 +187,15 @@ class AdoptRepetitionTests(unittest.TestCase):
 
     def test_build_script_removed(self):
         (self.site / "package.json").write_text(json.dumps({"name": "x", "scripts": {"check": "echo"}}))
-        self.refused("no 'build' script")
+        self.refused("declares no build command")
 
     def test_package_json_corrupted(self):
         (self.site / "package.json").write_text("{nope")
-        self.refused("not valid JSON")
+        self.refused("package.json is damaged and cannot be read")
 
     def test_gitignore_of_build_output_removed(self):
         (self.site / ".gitignore").write_text("# nothing\n")
-        self.refused("not git-ignored")
+        self.refused("is not excluded by a .gitignore file")
 
     def test_build_flag_never_runs_after_a_refused_repetition(self):
         (self.site / "package.json").unlink()
@@ -248,16 +248,16 @@ class OwnershipRecordTests(unittest.TestCase):
                 where = f"{label}: {' '.join(argv)}"
                 self.assertEqual(code, 1, (where, out, err))
                 self.assertNotIn("Traceback", out + err, where)
-                self.assertEqual(err, "", where)
                 if as_json:
                     data = json.loads(out)
-                    self.assertEqual((data["state"], data["exit"]), ("invalid", 1), where)
-                    text = "\n".join(data["problems"])
+                    self.assertEqual((data["state"], data["exit"], data["codes"], err), ("invalid", 1, ["RECORD_UNREADABLE"], ""), where)
+                    message, detail = data["message"], "\n".join(data["details"])      # the technical line stays beside the message
+                    for needle in needles:
+                        self.assertIn(needle, detail, where)
                 else:
-                    text = out
-                self.assertIn("ownership record", text, where)
-                for needle in needles:
-                    self.assertIn(needle, text, where)
+                    message = err
+                self.assertTrue(message.startswith("The setup action could not be completed, because the file "), (where, message))
+                self.assertIn("which records what setup wrote, is damaged", message, where)
         self.assertEqual(h.snapshot(self.root), before, label)
         self.assertEqual(self.file.read_bytes(), raw, label)
 

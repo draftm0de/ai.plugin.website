@@ -111,8 +111,8 @@ class SetupAndSharedValidatorTests(unittest.TestCase):
         self.assertEqual(manifest.effective_ports(components), [4321, 4400, 4323])
         self.assertEqual(manifest.next_port(components), 4401)
         self.assertEqual(manifest.next_port([]), 4321)
-        from errors import Stop
-        with self.assertRaises(Stop):
+        from messages_base import Failure
+        with self.assertRaisesRegex(Failure, "PORT_EXHAUSTED"):
             manifest.next_port([{"name": "x", "port": 65535}])
 
 

@@ -194,14 +194,13 @@ class VersionOneTests(unittest.TestCase):
         for name, call in ENTRIES.items():
             code, out = call(root, state)
             self.assertEqual(code, 1, (name, out))
-            # setup still reports the technical line until its messages are converted
-            self.assertTrue("$.version" in out or "has a format this version does not read" in out, (name, out))
+            self.assertIn("has a format this version does not read", out, name)
             self.assertEqual(h.snapshot(root), before, name)
         self.assertFalse(state.exists())
         for args in (("create", "other", "--type", "astro-static"), ("adopt", "physio-wien"), ("set-domain", "physio-wien", "demo-a.com")):
             code, out = run(SETUP, *args, "--root", str(root))
             self.assertEqual(code, 1, (args, out))
-            self.assertIn("$.version", out)
+            self.assertIn("has a format this version does not read", out)
             self.assertEqual(h.snapshot(root), before, args)
 
     def test_no_value_is_taken_over_from_the_site_files(self):

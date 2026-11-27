@@ -99,7 +99,7 @@ class AdoptTests(unittest.TestCase):
         before = h.snapshot(self.root)
         result = adopt(self.root)
         self.assertEqual(result["state"], "invalid")
-        self.assertIn("symlink", " ".join(result["problems"]))
+        self.assertIn("symbolic link", " ".join(result["problems"]))
         self.assertEqual(h.snapshot(self.root), before)
         self.assertEqual(adopt(self.root, sites_dir="../x")["state"], "invalid")
 
@@ -170,7 +170,7 @@ class SchemaProtectionTests(unittest.TestCase):
         result = static_setup.execute(h.opts("create", "new.example", root), h.FakeRunner())
         self.assertEqual(result["state"], "conflict")
         text = " ".join(result["problems"])
-        self.assertIn("no ownership record", text)
+        self.assertIn("setup did not write it", text)
         self.assertIn("never replaced automatically", text)
         self.assertEqual(h.snapshot(root), before)
 
@@ -224,7 +224,7 @@ class SchemaProtectionTests(unittest.TestCase):
         before = h.snapshot(root)
         result = static_setup.execute(h.opts("create", "new.example", root), h.FakeRunner())
         self.assertIn(result["state"], ("invalid", "conflict"))
-        self.assertIn("existing manifest is invalid", " ".join(result["problems"]))
+        self.assertIn("uses the website type astro", " ".join(result["problems"]))
         self.assertEqual(h.snapshot(root), before)
 
     def test_static_only_project_validates_against_its_own_schema_copy(self):

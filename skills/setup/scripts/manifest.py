@@ -3,7 +3,7 @@ validates the type against types.json and derives effective ports). Constants an
 import json
 from pathlib import Path
 
-from errors import Stop
+from messages_base import Failure
 from site_common import manifest as shared
 from site_common import schema as schemalib
 from site_common.sites import BASE_PORT
@@ -18,8 +18,8 @@ def files(root: Path) -> tuple:
 def load(file: Path):
     try:
         return json.loads(file.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise Stop(f"{file} is not valid JSON: {error}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise Failure('FILE_NOT_JSON', path=str(file)) from None
 
 
 PLUGIN_SCHEMA = shared.PLUGIN_SCHEMA
@@ -28,16 +28,16 @@ PLUGIN_SCHEMA = shared.PLUGIN_SCHEMA
 def plugin_schema() -> dict:
     """The binding manifest contract: the plugin's own schema, never the copy a project happens to carry."""
     if not PLUGIN_SCHEMA.is_file():
-        raise Stop(f"{PLUGIN_SCHEMA} is missing: the plugin installation is incomplete.")
+        raise Failure('PLUGIN_INCOMPLETE', path=str(PLUGIN_SCHEMA))
     return load(PLUGIN_SCHEMA)
 
 
 def project_schema_copy(file: Path):
     """The project's schema copy must exist and be a JSON object; it is never used to relax the plugin contract."""
     if not file.is_file():
-        raise Stop(f"{file} is missing: run the `setup` skill of the Website plugin (it creates the project's schema copy). Nothing was started or written.")
+        raise Failure('SCHEMA_COPY_MISSING', path=str(file))
     if not isinstance(load(file), dict):
-        raise Stop(f"{file} is not a JSON object. Nothing was started or written.")
+        raise Failure('FILE_WRONG_CONTENT', path=str(file))
 
 
 def problems(data, schema_file, type_names=None) -> list:
@@ -50,7 +50,7 @@ def problems(data, schema_file, type_names=None) -> list:
         schema = plugin_schema()
     errors = schemalib.validate(data, schema)
     if not errors and type(data["version"]) is not int:       # 2.0 equals 2 in Python; the manifest version is the integer 2
-        errors.append("$.version: must be the integer 2 (not a float or boolean)")
+        errors.append(schemalib.Problem("$.version: must be the integer 2 (not a float or boolean)", "version", "version"))
     if errors:
         return errors
     seen_domains = {}
@@ -58,22 +58,22 @@ def problems(data, schema_file, type_names=None) -> list:
     for index, c in enumerate(data["components"]):
         where = f"$.components[{index}]"
         if c["name"] in seen_names:
-            errors.append(f"{where}: duplicate name '{c['name']}'")
+            errors.append(schemalib.Problem(f"{where}: duplicate name '{c['name']}'", "taken", "name", c["name"]))
         seen_names.add(c["name"])
         if "port" in c:
             if c["port"] in seen_ports:
-                errors.append(f"{where}: port {c['port']} already used by '{seen_ports[c['port']]}'")
+                errors.append(schemalib.Problem(f"{where}: port {c['port']} already used by '{seen_ports[c['port']]}'", "taken", "port", c["port"]))
             seen_ports[c["port"]] = c["name"]
         if type_names is not None and c["type"] not in type_names:
-            errors.append(f"{where}: unsupported type '{c['type']}' (supported: {', '.join(sorted(type_names))})")
+            errors.append(schemalib.Problem(f"{where}: unsupported type '{c['type']}' (supported: {', '.join(sorted(type_names))})", "type", "type", c["type"]))
         if "domain" in c:
             owner = seen_domains.setdefault(c["domain"], c["name"])
             if owner != c["name"]:
-                errors.append(f"{where}: domain '{c['domain']}' already belongs to '{owner}'")
+                errors.append(schemalib.Problem(f"{where}: domain '{c['domain']}' already belongs to '{owner}'", "taken", "domain", c["domain"]))
         for key in [c["name"], *c.get("aliases", [])]:
             owner = keys.setdefault(key.lower(), c["name"])
             if owner != c["name"]:
-                errors.append(f"{where}: '{key}' is already a name or alias of '{owner}'")
+                errors.append(schemalib.Problem(f"{where}: '{key}' is already a name or alias of '{owner}'", "taken", "name", key))
     return errors
 
 
@@ -88,6 +88,5 @@ def next_port(components) -> int:
     ports = effective_ports(components)
     port = max(ports) + 1 if ports else BASE_PORT
     if port > 65535:
-        raise Stop(f"No automatic port available: the highest effective port is {max(ports)} and the next one would leave the valid range "
-                   "(1024-65535). Choose one with --port.")
+        raise Failure('PORT_EXHAUSTED', value=max(ports))
     return port
