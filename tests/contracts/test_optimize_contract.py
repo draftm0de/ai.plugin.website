@@ -40,7 +40,7 @@ class IdentityTests(unittest.TestCase):
 
 class RuntimeHygieneTests(unittest.TestCase):
     def test_scripts_import_only_standard_library_the_skill_modules_and_the_shared_package(self):
-        local = {"findings", "store", "worklist", "site_common"}
+        local = {"findings", "store", "worklist", "site_common", "messages_base", "website_messages"}
         for path in (SKILL / "scripts").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []

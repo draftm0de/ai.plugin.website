@@ -48,7 +48,7 @@ class RuntimeHygieneTests(unittest.TestCase):
         for node in ast.walk(ast.parse(RUNTIME.read_text())):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
             for name in names:
-                self.assertIn(name.split(".")[0], sys.stdlib_module_names | {"site_common"}, name)
+                self.assertIn(name.split(".")[0], sys.stdlib_module_names | {"site_common", "messages_base", "website_messages"}, name)
 
     def test_the_runtime_never_installs_and_uses_only_read_git_commands(self):
         text = RUNTIME.read_text()

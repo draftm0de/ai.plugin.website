@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import stat
 
-from .errors import Stop
+from messages_base import Failure
 
 PRIVATE = {'.git', '.aws', '.ssh', '.local', '.tmp', '.idea', '__pycache__'}
 
@@ -34,10 +34,10 @@ def read_regular(path, *, root=None):
         fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=directory)
         with os.fdopen(fd, 'rb') as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                raise Stop(f"not a regular project file: {path}")
+                raise Failure('FILE_NOT_REGULAR', path=str(path))
             return stream.read()
     except OSError as error:
-        raise Stop(f"cannot safely read project file {path}: {error}") from error
+        raise Failure('FILE_UNREADABLE', path=str(path)) from error
     finally:
         if directory is not None:
             os.close(directory)
@@ -46,7 +46,7 @@ def read_regular(path, *, root=None):
 def pattern_regex(pattern):
     """Local wildmatch: * and ? stay within a component, ** spans components."""
     if any(token in pattern for token in ('[[:', '[[=', '[[.')):
-        raise Stop(f"unsupported locale-dependent character class in .gitignore: {pattern}")
+        raise Failure('IGNORE_UNSUPPORTED', pattern=pattern)
     result = ''
     i = 0
     while i < len(pattern):
@@ -84,7 +84,7 @@ def pattern_regex(pattern):
     try:
         return re.compile('^' + result + '$')
     except re.error as error:
-        raise Stop(f"unsupported .gitignore pattern {pattern!r}: {error}") from error
+        raise Failure('IGNORE_UNSUPPORTED', pattern=pattern) from error
 
 
 class IgnoreRules:
@@ -97,12 +97,12 @@ class IgnoreRules:
             path = self.root / directory / '.gitignore'
             rules = []
             if path.is_symlink():
-                raise Stop(f"ignore rules must not be a symbolic link: {path}")
+                raise Failure('IGNORE_LINK', path=str(path))
             if path.exists():
                 try:
                     text = read_regular(path, root=self.root).decode('utf-8')
                 except UnicodeError as error:
-                    raise Stop(f"ignore rules are not UTF-8: {path}") from error
+                    raise Failure('IGNORE_NOT_UTF8', path=str(path)) from error
                 for line in text.splitlines():
                     # Unescaped trailing spaces have no meaning in gitignore.
                     line = re.sub(r'(?<!\\) +$', '', line)
@@ -123,7 +123,7 @@ class IgnoreRules:
     def ignored(self, relative, is_dir=False):
         parts = Path(relative).parts
         if Path(relative).is_absolute() or '..' in parts:
-            raise Stop('ignore check requires a project-relative path')
+            raise Failure('PATH_NOT_IN_PROJECT', path=str(relative))
         # A negated child cannot re-include a path inside an excluded parent.
         for depth in range(1, len(parts)+1):
             directory = depth < len(parts) or is_dir
@@ -173,7 +173,7 @@ def snapshot(root, exclude=()):
                     mode = stat.S_IMODE(entry.stat(follow_symlinks=False).st_mode)
                     result[rel] = f'FILE:{mode:o}:' + hashlib.sha256(read_regular(root / rel, root=root)).hexdigest()
                 else:
-                    raise Stop(f"unsupported source file type: {rel}")
+                    raise Failure('SOURCE_TYPE_UNSUPPORTED', path=rel)
     try:
         directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
@@ -181,7 +181,7 @@ def snapshot(root, exclude=()):
         finally:
             os.close(directory)
     except OSError as error:
-        raise Stop(f"cannot snapshot project sources: {error}") from error
+        raise Failure('PROJECT_UNREADABLE', path=str(root)) from error
     return result
 
 

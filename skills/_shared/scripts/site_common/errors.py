@@ -1,17 +1,20 @@
-"""Exit codes and the exceptions used for every controlled stop."""
+"""Exit codes and the question of a script. A controlled stop is a `messages_base.Failure` with a catalogue code
+(website_messages.py); `Ask` carries the code of a question and the choices."""
 
 EXIT_OK = 0
-EXIT_STOP = 1   # precondition failed: print "STOP: ..." and end
+EXIT_STOP = 1   # precondition failed: the finished message goes to stderr
 EXIT_ASK = 2    # input missing or ambiguous: ask the user
 
 
 class Stop(Exception):
-    """A precondition failed. The message says what to do."""
+    """A precondition failed (scripts of skills that do not raise `Failure` yet)."""
 
 
 class Ask(Exception):
-    """Input is missing or ambiguous. The message is the question; options are attached."""
+    """Input is missing or ambiguous. `code` names the question, `facts` fill it, `options` are the choices."""
 
-    def __init__(self, message, options=None):
-        super().__init__(message)
+    def __init__(self, code, options=None, **facts):
+        super().__init__(code)
+        self.code = code
         self.options = options or []
+        self.facts = facts

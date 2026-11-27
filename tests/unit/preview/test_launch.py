@@ -1,7 +1,7 @@
 import io
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import preview_helpers as helpers
 import preview
@@ -9,7 +9,7 @@ import preview
 
 def call(root, *argv):
     out = io.StringIO()
-    with redirect_stdout(out):
+    with redirect_stdout(out), redirect_stderr(out):
         code = preview.main(["--root", str(root), *argv])
     return code, out.getvalue()
 
@@ -54,7 +54,7 @@ class PreviewTests(unittest.TestCase):
     def test_unknown_site_stops(self):
         code, out = call(self.root, "nope")
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP"))
+        self.assertTrue(out.startswith("The preview action could not be completed, because no website matches nope;"), out)
 
     def test_invalid_manifest_stops_with_reason(self):
         root = helpers.make_repo({**helpers.ONE_SITE, "components": [{**helpers.ONE_SITE["components"][0], "port": 80}]}, ("alpha.example",))
@@ -66,7 +66,7 @@ class PreviewTests(unittest.TestCase):
         root = helpers.make_repo({"version": 2, "components": [helpers._removed_type_site("alpha.example")]}, ("alpha.example",))
         code, out = call(root)
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP"))
+        self.assertTrue(out.startswith("The preview action could not be completed, because the website list "), out)
         self.assertIn("astro-static", out)
         self.assertFalse((root / ".claude" / "launch.json").exists())
 

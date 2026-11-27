@@ -7,7 +7,7 @@ from tests.support import projects as P
 
 P.use_shared_scripts()
 from site_common import manifest, schema  # noqa: E402
-from site_common.errors import Stop  # noqa: E402
+from messages_base import Failure  # noqa: E402
 
 SCHEMA = json.loads(P.SCHEMA_FILE.read_text())
 GOOD = {"version": 2, "components": [P.component("a.example")]}
@@ -87,15 +87,16 @@ class ProblemsTests(unittest.TestCase):
         for label, text in (("missing", None), ("not json", "{nope"), ("not an object", "[]\n")):
             root = P.make_project(GOOD, ("a.example",), schema_text=text)
             target = root / ".project/specs/website.schema.json"
-            with self.assertRaises(Stop, msg=label) as ctx:
+            with self.assertRaises(Failure, msg=label) as ctx:
                 manifest.problems(GOOD, target)
-            self.assertIn("website.schema.json", str(ctx.exception), label)
+            self.assertEqual(ctx.exception.facts["path"], str(target), label)
 
     def test_invalid_json_manifest_is_a_stop(self):
         root = P.make_project(GOOD, ("a.example",))
         (root / ".project/specs/website.json").write_text("{broken")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure) as ctx:
             manifest.load(root / ".project/specs/website.json")
+        self.assertEqual(ctx.exception.code, "FILE_NOT_JSON")
 
 
 if __name__ == "__main__":

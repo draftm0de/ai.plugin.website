@@ -42,14 +42,14 @@ class SiteAndStops(EditCase):
         self.assertTrue(d["confirm"])
         code, d = self.preflight("nope.example")
         self.assertEqual(code, 1)
-        self.assertIn("No site matches", d["message"])
+        self.assertIn("no website matches nope.example", d["message"])
 
     def test_e6_only_site_and_wrong_root(self):
         code, d = self.preflight()
         self.assertEqual((code, d["site"], d["reason"]), (0, self.DOMAIN, "only site"))
         code, d = self.edit("preflight", "--root", str(self.tmpdir))                      # not a project root
         self.assertEqual(code, 1)
-        self.assertIn("not found", d["message"])
+        self.assertIn("website.json does not exist", d["message"])
 
     def test_e9_missing_rules_file_stops(self):
         (self.site / "rules" / "seo.md").unlink()

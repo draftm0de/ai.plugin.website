@@ -69,7 +69,7 @@ class DeveloperIndependenceTests(unittest.TestCase):
                 for module in modules:
                     top = module.split(".")[0]
                     # messages_base is the managed shipped sibling of operator_language.py (coding standard: shared code)
-                    self.assertTrue(top in stdlib or top in ("site_common", "messages_base"), f"{path.name}: {module}")
+                    self.assertTrue(top in stdlib or top in ("site_common", "messages_base", "website_messages"), f"{path.name}: {module}")
 
     def test_no_relative_import_reaches_outside_the_package(self):
         for path in (SHARED / "scripts" / "site_common").glob("*.py"):

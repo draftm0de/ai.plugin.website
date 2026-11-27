@@ -34,6 +34,8 @@ import findings as fx  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
 from site_common import manifest, sites, project_files  # noqa: E402
+import website_messages  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
 
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
@@ -561,8 +563,11 @@ def main(argv=None) -> int:
         print(sites.as_json(result))
         return result.get("exit_code", EXIT_OK)
     except Ask as q:
-        print(sites.as_json({"ask": str(q), "options": q.options}))
+        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
         return EXIT_ASK
+    except Failure as failure:
+        print(website_messages.message(failure, "en", None, "optimize"), file=sys.stderr)
+        return EXIT_STOP
     except Stop as s:
         print(f"STOP: {s}")
         return EXIT_STOP

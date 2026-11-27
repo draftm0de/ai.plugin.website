@@ -40,8 +40,9 @@ PLUGIN_ROOT = HERE.parents[2]                              # the installed plugi
 RESOLVER = HERE.parents[1] / "_shared" / "scripts" / "which_site.py"     # the shared resolver; no copy
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))
+import website_messages
+from messages_base import Failure
 from site_common import project_files
-from site_common.errors import Stop as ProjectFilesError
 
 SUPPORTED_TYPE = "astro-static"
 ALLOWED = ("src/pages/index.astro",)                       # first scope: the start page only
@@ -215,8 +216,8 @@ def save_state(folder, st):
 def source_snapshot(root):
     try:
         return project_files.snapshot(root)
-    except ProjectFilesError as error:
-        raise Refused("refused", str(error)) from error
+    except Failure as failure:
+        raise Refused("refused", website_messages.message(failure, "en", None, "edit")) from failure
 
 
 def bound_target(st) -> Path:

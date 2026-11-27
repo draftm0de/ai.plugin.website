@@ -194,7 +194,8 @@ class VersionOneTests(unittest.TestCase):
         for name, call in ENTRIES.items():
             code, out = call(root, state)
             self.assertEqual(code, 1, (name, out))
-            self.assertIn("$.version", out, name)
+            # setup still reports the technical line until its messages are converted
+            self.assertTrue("$.version" in out or "has a format this version does not read" in out, (name, out))
             self.assertEqual(h.snapshot(root), before, name)
         self.assertFalse(state.exists())
         for args in (("create", "other", "--type", "astro-static"), ("adopt", "physio-wien"), ("set-domain", "physio-wien", "demo-a.com")):
@@ -242,7 +243,7 @@ class ConsistencyAtEntryPointsTests(unittest.TestCase):
         file.write_text(json.dumps(data, indent=2) + "\n")
         code, out = run(PREVIEW, "--root", str(self.root))
         self.assertEqual(code, 1, out)
-        self.assertIn("no site URL", out)
+        self.assertIn("but no domain is recorded", out)
 
     def test_dynamic_configuration_is_reported_as_not_checkable_and_does_not_stop_reading(self):
         self.lib.write_text(self.lib.read_text().replace("\"https://demo-a.com\"", "process.env.PUBLIC_SITE"))

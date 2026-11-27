@@ -22,6 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import website_messages  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common import flowstate, sites  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
 
@@ -138,8 +140,13 @@ def main(argv=None) -> int:
         print(json.dumps(run(parse(argv)), indent=2, ensure_ascii=False))
         return EXIT_OK
     except Ask as question:
-        print(json.dumps({"state": "ask", "question": str(question), "options": question.options}, indent=2, ensure_ascii=False))
+        text = website_messages.question(question.code, "en", question.facts)
+        print(json.dumps({"state": "ask", "question": text, "options": question.options}, indent=2, ensure_ascii=False))
         return EXIT_ASK
+    except Failure as failure:
+        text = website_messages.message(failure, "en", None, "plugin-website")
+        print(json.dumps({"state": "stop", "message": text}, indent=2, ensure_ascii=False))
+        return EXIT_STOP
     except Stop as stop:
         print(json.dumps({"state": "stop", "message": f"STOP: {stop}"}, indent=2, ensure_ascii=False))
         return EXIT_STOP

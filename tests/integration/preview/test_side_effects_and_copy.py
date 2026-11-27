@@ -110,7 +110,7 @@ class NoUnintendedSideEffects(ControlBase):
         for verb in ("start", "status", "stop", "inspect"):
             code, out = run(root, verb)
             self.assertEqual(code, 1, (verb, out))
-            self.assertTrue(isinstance(out, str) and out.startswith("STOP"), (verb, out))
+            self.assertTrue(isinstance(out, str) and out.startswith("The preview action could not be completed, because "), (verb, out))
         self.assertEqual(self.spawned, [])
         self.assertFalse(self.state_exists())
         self.assertEqual(tree(root), before)

@@ -1,4 +1,4 @@
-"""Site selection: never guessed; unknown = STOP, ambiguous = ASK with options."""
+"""Site selection: never guessed; unknown = a stop with a catalogue code, ambiguous = ASK with options."""
 import unittest
 from pathlib import Path
 import tempfile
@@ -7,7 +7,9 @@ from tests.support import projects as P
 
 P.use_shared_scripts()
 from site_common import sites  # noqa: E402
-from site_common.errors import Ask, Stop  # noqa: E402
+import website_messages  # noqa: E402
+from messages_base import Failure  # noqa: E402
+from site_common.errors import Ask  # noqa: E402
 
 
 class ResolveTests(unittest.TestCase):
@@ -28,7 +30,7 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(self.name(query="beta"), "beta.example")
 
     def test_unknown_explicit_site_stops(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.name(query="nope")
 
     def test_ambiguous_explicit_site_asks_with_options(self):
@@ -58,30 +60,32 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual((result["component"]["name"], result["reason"], result["confirm"]), ("alpha.example", "only site", False))
 
     def test_missing_manifest_stops_and_names_the_setup_skill(self):
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             sites.load(Path(tempfile.mkdtemp()))
-        self.assertIn("setup", str(ctx.exception))
-        self.assertNotIn("zyris-website:", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "SITE_LIST_MISSING")
+        text = website_messages.message(ctx.exception, "en", "website-manager", "preview")
+        self.assertIn("/website-manager:setup", text)
+        self.assertNotIn("zyris-website:", text)
 
     def test_invalid_manifest_stops_before_any_selection(self):
         root = P.make_project({"version": 2, "components": [{**P.component("a.example"), "type": "astro"}]}, ("a.example",))
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             sites.load(root)
-        self.assertIn("invalid", str(ctx.exception))
+        self.assertEqual((ctx.exception.code, ctx.exception.facts["value"]), ("SITE_LIST_KIND", "astro"))
 
     def test_empty_component_list_stops(self):
         root = P.make_project({"version": 2, "components": []}, ())
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             sites.load(root)
 
 
 class ErrorClassTests(unittest.TestCase):
     def test_ask_carries_options_and_defaults_to_empty(self):
-        self.assertEqual(Ask("q").options, [])
-        self.assertEqual(Ask("q", [{"name": "x"}]).options, [{"name": "x"}])
+        self.assertEqual(Ask("SITE_WHICH").options, [])
+        self.assertEqual(Ask("SITE_WHICH", [{"name": "x"}]).options, [{"name": "x"}])
 
     def test_stop_and_ask_are_distinct_exceptions(self):
-        self.assertFalse(issubclass(Stop, Ask) or issubclass(Ask, Stop))
+        self.assertFalse(issubclass(Failure, Ask) or issubclass(Ask, Failure))
         from site_common import errors
         self.assertEqual((errors.EXIT_OK, errors.EXIT_STOP, errors.EXIT_ASK), (0, 1, 2))
 

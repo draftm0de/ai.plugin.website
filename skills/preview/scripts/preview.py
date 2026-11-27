@@ -17,6 +17,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (resolver, manifest validator, errors)
 
 from site_common import manifest, sites  # noqa: E402
+import website_messages  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
 
 SKILL_DIR = HERE.parent
@@ -126,8 +128,11 @@ def main(argv=None) -> int:
         print(sites.as_json(run(parse(argv))))
         return EXIT_OK
     except Ask as q:
-        print(sites.as_json({"ask": str(q), "options": q.options}))
+        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
         return EXIT_ASK
+    except Failure as failure:
+        print(website_messages.message(failure, "en", None, "preview"), file=sys.stderr)
+        return EXIT_STOP
     except Stop as s:
         print(f"STOP: {s}")
         return EXIT_STOP

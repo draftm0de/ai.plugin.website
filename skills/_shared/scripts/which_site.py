@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
 """Resolve which site of the repository is meant and print its paths as JSON.
 
-Exit codes: 0 resolved, 1 STOP, 2 ASK (ambiguous; options in the JSON).
+    which_site.py [site] [--cwd DIR] [--last ID] [--root DIR] [--skill NAME] [--language TAG]
+
+Exit codes: 0 resolved, 1 stopped (the finished message on stderr), 2 a question (`ask` and `options` in the JSON).
+`--skill` names the skill a message speaks about, `--language` the language of messages and questions.
 """
-import argparse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from messages_base import Failure, plugin_name_from  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
-from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
+from site_common.errors import Ask  # noqa: E402
+from website_messages import run_command  # noqa: E402
+
+CALLERS = ("optimize", "edit", "preview")      # the skills that run the resolver; the first is the default
 
 RULES_DIR = "rules"
 BRAND_DIR = ".project/brand"   # rules of the brand, valid for every channel
 
 
-def parse(argv):
-    p = argparse.ArgumentParser(prog="which_site.py")
+def configure(p):
     p.add_argument("site", nargs="?", help="domain, folder, title or alias")
     p.add_argument("--cwd", help="working directory of the conversation")
     p.add_argument("--last", help="site used last in this conversation")
     p.add_argument("--root", help="repository root (default: current directory)")
-    return p.parse_args(argv)
+    p.add_argument("--skill", choices=CALLERS)
 
 
 def run(args) -> dict:
@@ -31,7 +36,7 @@ def run(args) -> dict:
     component = result["component"]
     site_dir = root / component["path"]
     if not site_dir.is_dir():
-        raise Stop(f"Site folder missing: {site_dir}")
+        raise Failure('SITE_FOLDER_MISSING', path=str(site_dir))
     notes = manifest.require_consistent(root, component)   # contradictions stop here, before anything is written or started
     rules = site_dir / RULES_DIR
     brand = root / BRAND_DIR
@@ -47,16 +52,21 @@ def run(args) -> dict:
     }
 
 
-def main(argv=None) -> int:
-    try:
-        print(sites.as_json(run(parse(argv))))
-        return EXIT_OK
-    except Ask as q:
-        print(sites.as_json({"ask": str(q), "options": q.options}))
-        return EXIT_ASK
-    except Stop as s:
-        print(f"STOP: {s}")
-        return EXIT_STOP
+def body(args, language, out):
+    out.write(sites.as_json(run(args)) + "\n")
+
+
+def caller(argv) -> str:
+    """The skill named by --skill, read before the arguments are parsed so that a bad call is reported for it too."""
+    for flag, value in zip(argv, argv[1:]):
+        if flag == "--skill" and value in CALLERS:
+            return value
+    return CALLERS[0]
+
+
+def main(argv=None, out=None, err=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    return run_command(caller(argv), argv, plugin_name_from(__file__), configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

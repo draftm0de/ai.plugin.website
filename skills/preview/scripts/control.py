@@ -36,6 +36,8 @@ sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared pack
 
 import preview  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
+import website_messages  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
 
 READY_TIMEOUT = 60.0     # default seconds until the server must answer
@@ -862,8 +864,8 @@ def run(args) -> dict:
     components = sites.load(root)
     result = sites.resolve(components, root, args.site, args.cwd, args.last)
     if args.verb not in ("start", "inspect") and result["confirm"]:
-        raise Ask(f"'{result['component']['name']}' was used last in this conversation. Is that the site to {args.verb}?",
-                  [{"name": result["component"]["name"]}])
+        raise Ask('SITE_CONFIRM_LAST_STOP' if args.verb == "stop" else 'SITE_CONFIRM_LAST_STATUS',
+                  [{"name": result["component"]["name"]}], site=result["component"]["name"])
     component = result["component"]
     if not (root / component["path"]).is_dir():
         raise Stop(f"Site folder missing: {root / component['path']}")
@@ -901,8 +903,11 @@ def main(argv=None) -> int:
         print(sites.as_json(out))
         return EXIT_STOP if out["state"] in FAILURES else EXIT_OK
     except Ask as q:
-        print(sites.as_json({"ask": str(q), "options": q.options}))
+        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
         return EXIT_ASK
+    except Failure as failure:
+        print(website_messages.message(failure, "en", None, "preview"), file=sys.stderr)
+        return EXIT_STOP
     except Stop as s:
         print(f"STOP: {s}")
         return EXIT_STOP

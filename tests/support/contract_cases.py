@@ -18,7 +18,7 @@ BROKEN_SCHEMAS = (("project schema missing", None), ("project schema not JSON", 
 
 class ContractMixin:
     FORBIDDEN = ()             # paths that must not exist after a refusal (follow-up artefacts of the consumer)
-    START = "STOP"             # how a refusal message of this consumer begins
+    START = "The "             # how a refusal message of this consumer begins
 
     def setUp(self):
         self.sb = mc.Sandbox()

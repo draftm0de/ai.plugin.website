@@ -82,7 +82,7 @@ class IsolatedCopy(h.AuditCase):
         for argv in (("audit", "--root", str(self.root), "--npm", str(self.npm)), ("show", "--root", str(self.root))):
             code, out = self.call(*argv)
             self.assertEqual(code, 1, out)
-            self.assertTrue(out.startswith("STOP:"), out)
+            self.assertTrue(out.startswith("The optimize action could not be completed, because the plugin installation is incomplete: "), out)
             self.assertIn(str(self.copy / "skills" / "_shared" / "resources"), out)
             self.assertNotIn("Traceback", out)
         self.assertEqual(tree_snapshot(self.root), before)

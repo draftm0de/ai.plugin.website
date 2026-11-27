@@ -19,6 +19,16 @@ import os
 import re
 from pathlib import Path
 
+
+class Conflict(str):
+    """A reliably read value that differs from the manifest: the technical line plus the file (relative to the site folder),
+    the value read (`have`) and the value the manifest requires (`want`); None = no site address."""
+
+    def __new__(cls, text, file, have, want):
+        self = super().__new__(cls, text)
+        self.file, self.have, self.want = file, have, want
+        return self
+
 MAX_BYTES = 1024 * 1024
 CONFIG = "astro.config.mjs"
 LIB = "src/lib/site.ts"
@@ -253,7 +263,7 @@ def check_texts(domain, config_text, lib_text) -> dict:
     """Core comparison on already read texts (None = not available). Returns {"conflicts": [...], "unverifiable": [...]}."""
     expected = f"https://{domain}" if domain else None
     conflicts, unverifiable = [], []
-    for label, text, reader in ((CONFIG + " `site`", config_text, astro_site), (LIB + " `SITE`", lib_text, lib_site)):
+    for file, label, text, reader in ((CONFIG, CONFIG + " `site`", config_text, astro_site), (LIB, LIB + " `SITE`", lib_text, lib_site)):
         if text is None:
             continue
         kind, value = reader(text)
@@ -262,7 +272,7 @@ def check_texts(domain, config_text, lib_text) -> dict:
         elif value != expected:
             want = f"'{expected}'" if expected else "no site URL (the manifest has no `domain`)"
             have = f"'{value}'" if value else "no site URL"
-            conflicts.append(f"{label} is {have} but the manifest requires {want}")
+            conflicts.append(Conflict(f"{label} is {have} but the manifest requires {want}", file, value or None, expected))
     return {"conflicts": conflicts, "unverifiable": unverifiable}
 
 

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from tests.support import setup_helpers
 from site_common import project_files as pf
-from site_common.errors import Stop
+from messages_base import Failure
 
 
 class ProjectFiles(unittest.TestCase):
@@ -63,7 +63,7 @@ class ProjectFiles(unittest.TestCase):
 
     def test_linked_ignore_file_is_refused_without_reading_target(self):
         (self.root / '.gitignore').symlink_to('/not-a-real-fixture')
-        with self.assertRaisesRegex(Stop, 'symbolic link'):
+        with self.assertRaisesRegex(Failure, 'IGNORE_LINK'):
             pf.snapshot(self.root)
 
     def test_character_classes_and_escaped_spaces(self):
@@ -91,14 +91,14 @@ class ProjectFiles(unittest.TestCase):
                 (self.root / 'source').symlink_to(external)
             return original(path, flags, *args, **kwargs)
         with patch.object(pf.os, 'open', side_effect=swap):
-            with self.assertRaises(Stop):
+            with self.assertRaises(Failure):
                 pf.snapshot(self.root)
         self.assertTrue(swapped)
 
     def test_unsupported_locale_class_stops_before_reading_sources(self):
         self.put('.gitignore', '[[:digit:]].txt\n')
         self.put('1.txt', 'must not read')
-        with self.assertRaisesRegex(Stop, 'unsupported.*character class'):
+        with self.assertRaisesRegex(Failure, 'IGNORE_UNSUPPORTED'):
             pf.snapshot(self.root)
 
     def test_source_permission_change_is_visible(self):

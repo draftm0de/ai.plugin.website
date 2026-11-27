@@ -41,7 +41,7 @@ class SetupRuntimeContractTests(unittest.TestCase):
                           [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
                 for module in modules:
                     top = module.split(".")[0]
-                    self.assertTrue(top in stdlib or top in local or top == "site_common", f"{path.name}: {module}")
+                    self.assertTrue(top in stdlib or top in local or top in ("site_common", "messages_base", "website_messages"), f"{path.name}: {module}")
 
     def test_setup_does_not_depend_on_other_skills_or_the_repository_root(self):
         for path in (SKILL / "scripts").glob("*.py"):

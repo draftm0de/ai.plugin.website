@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -60,13 +60,14 @@ def manifest(port):
 
 def run(root, verb, *argv):
     out = io.StringIO()
-    with redirect_stdout(out):
+    err = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
         code = control.main([verb, "--root", str(root), *argv])
     text = out.getvalue()
     try:
         return code, json.loads(text)
     except ValueError:
-        return code, text
+        return code, text + err.getvalue()
 
 
 class ControlBase(unittest.TestCase):

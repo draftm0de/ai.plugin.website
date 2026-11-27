@@ -7,7 +7,7 @@ import os
 import signal
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from tests.support import preview_helpers as helpers
@@ -17,7 +17,7 @@ import preview
 
 def call(root, *argv):
     out = io.StringIO()
-    with redirect_stdout(out):
+    with redirect_stdout(out), redirect_stderr(out):
         code = preview.main(["--root", str(root), *argv])
     return code, out.getvalue()
 

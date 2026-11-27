@@ -33,7 +33,7 @@ class IsolatedCopyTests(unittest.TestCase):
         (self.shared / "resources" / "website.schema.json").unlink()
         code, out = run(self.entry, "first", "--root", str(self.project))
         self.assertEqual(code, 1, out)
-        self.assertTrue(out.startswith("STOP:"), out)
+        self.assertTrue(out.startswith("The optimize action could not be completed, because the plugin installation is incomplete: "), out)
         self.assertIn(str(self.shared / "resources"), out)
         self.assertIn("incomplete", out)
 
@@ -62,16 +62,16 @@ class IsolatedCopyTests(unittest.TestCase):
         self.assertEqual(len(json.loads(out)["options"]), 2)
         code, out = run(self.entry, "nope", "--root", str(self.project))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP:"))
+        self.assertTrue(out.startswith("The optimize action could not be completed, because no website matches nope;"), out)
         (self.project / "sites" / "alpha.example").rmdir()
         code, out = run(self.entry, "alpha", "--root", str(self.project))
-        self.assertEqual((code, "Site folder missing" in out), (1, True))
+        self.assertEqual((code, "the website folder" in out and "does not exist" in out), (1, True))
 
     def test_invalid_manifest_stops_before_reading_site_data(self):
         project = P.make_project({"version": 2, "components": [{**P.component("a.example"), "type": "astro"}]}, ("a.example",))
         code, out = run(self.entry, "--root", str(project))
         self.assertEqual(code, 1)
-        self.assertIn("is invalid", out)
+        self.assertIn("uses the website type astro", out)
 
     def test_rules_and_brand_files_are_listed(self):
         rules = self.project / "sites" / "alpha.example" / "rules"

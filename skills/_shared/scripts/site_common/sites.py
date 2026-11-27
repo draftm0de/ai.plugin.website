@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 
+from messages_base import Failure
+
 from . import manifest
-from .errors import Ask, Stop
+from .errors import Ask
 
 MANIFEST = manifest.SPECS / manifest.FILE
 BASE_PORT = 4321
@@ -12,14 +14,14 @@ BASE_PORT = 4321
 def load(root: Path) -> list:
     file = root / MANIFEST
     if not file.is_file():
-        raise Stop(f"{MANIFEST} not found - run the `setup` skill of the Website plugin first.")
+        raise Failure('SITE_LIST_MISSING', path=str(file))
     data = manifest.load(file)
     errors = manifest.problems(data, root / manifest.SPECS / manifest.SCHEMA)
     if errors:
-        raise Stop(f"{MANIFEST} is invalid:\n  " + "\n  ".join(errors))
+        raise manifest.invalid(file, errors)
     components = data["components"]
     if not components:
-        raise Stop(f"{MANIFEST} has no components - run the `setup` skill of the Website plugin first.")
+        raise Failure('SITE_LIST_EMPTY', path=str(file))
     for index, component in enumerate(components):
         component.setdefault("title", component["name"])
         component.setdefault("aliases", [])
@@ -51,8 +53,8 @@ def resolve(components: list, root: Path, query=None, cwd=None, last=None) -> di
         if len(found) == 1:
             return {"component": found[0], "reason": "named", "confirm": False}
         if not found:
-            raise Stop(f"No site matches '{query}'. Sites: {', '.join(c['name'] for c in components)}.")
-        raise Ask(f"'{query}' matches several sites. Which one?", [_label(c) for c in found])
+            raise Failure('SITE_UNKNOWN', query=query, sites=", ".join(c["name"] for c in components))
+        raise Ask('SITE_AMBIGUOUS', [_label(c) for c in found], query=query)
     if cwd:
         here = Path(cwd).resolve()
         for c in components:
@@ -65,7 +67,7 @@ def resolve(components: list, root: Path, query=None, cwd=None, last=None) -> di
         found = [c for c in components if c["name"] == last]
         if found:
             return {"component": found[0], "reason": "last used in this conversation", "confirm": True}
-    raise Ask("Which site?", [_label(c) for c in components])
+    raise Ask('SITE_WHICH', [_label(c) for c in components])
 
 
 def as_json(obj) -> str:

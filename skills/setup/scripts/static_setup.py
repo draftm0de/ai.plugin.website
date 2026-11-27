@@ -16,8 +16,9 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import website_messages
+from messages_base import Failure
 from site_common import project_files
-from site_common.errors import Stop as ProjectFilesError
 import manifest
 import ownership
 import scratch
@@ -615,7 +616,9 @@ def make_plan(opts) -> Plan:
         pass
     except Ask as question:
         plan.add("ask", str(question))
-    except (Stop, ProjectFilesError) as stop:
+    except Failure as failure:
+        plan.add("invalid", website_messages.cause(failure, "en"))
+    except Stop as stop:
         plan.add("invalid", str(stop))
     return plan
 
@@ -649,7 +652,7 @@ def verify_written(plan: Plan) -> list:
         stored = next((c for c in data["components"] if c["name"] == plan.site), None)
         if stored != plan.component:
             problems.append(f"'{plan.site}' is not registered as planned in {plan.manifest_file}")
-    except (Stop, KeyError, TypeError) as error:
+    except (Stop, Failure, KeyError, TypeError) as error:
         problems.append(f"manifest unreadable after writing: {error}")
     for rel in plan.type_cfg.get("ignored", []):
         if not project_files.is_ignored(plan.root, f"{plan.rel_site}/{rel}"):
@@ -908,7 +911,10 @@ def verify(opts, runner=None) -> dict:
     except Ask as question:
         plan.add("ask", str(question))
         return _problem_result(plan, "needs-input")
-    except (Stop, ProjectFilesError) as stop:
+    except Failure as failure:
+        plan.add("invalid", website_messages.cause(failure, "en"))
+        return _problem_result(plan, "invalid")
+    except Stop as stop:
         plan.add("invalid", str(stop))
         return _problem_result(plan, "invalid")
     result = _result("verify", domain, "verified", plan)
