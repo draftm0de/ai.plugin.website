@@ -74,7 +74,7 @@ class RealNpmTests(IsolatedProfileCase):
         self.assertEqual((root / ".project/specs/website.managed.json").read_bytes(), record)
         conflict = static_setup.execute(h.opts("create", "real.example", root))
         self.assertEqual(conflict["state"], "conflict")
-        self.assertIn("setup verify", " ".join(conflict["problems"]))
+        self.assertIn("setup verify", conflict["message"])
 
 
 @unittest.skipUnless(native.ENABLED, "native real-npm tests: only via scripts/run_external_tests.py --approved")
