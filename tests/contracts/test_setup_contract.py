@@ -158,9 +158,15 @@ class SkillTextTests(unittest.TestCase):
             self.assertNotIn(historical, ref, historical)
 
     def test_manifest_field_rules_are_documented(self):
-        for needle in ("`$schema` `./website.schema.json`", "`version` 1", "4321 in an empty project", "highest effective port",
-                       "`environment` only when given"):
+        for needle in ("`$schema` `./website.schema.json`", "`version` 2", "`name` = the site ID", "`domain` only when `--domain` is given",
+                       "`title` = `--title` or the site ID", "4321 in an empty project", "highest effective port", "`environment` only when given"):
             self.assertIn(needle, self.text, needle)
+        reference = (SKILL / "references/setup.md").read_text()
+        for needle in ("`version` 2 and the component list", "else the site ID"):
+            self.assertIn(needle, reference, needle)
+        for text in (self.text, reference):
+            for wrong in ("`version` 1", "`name` = the domain", "<sites folder>/<domain>", "<P>/<domain>", "sites/<domain>"):
+                self.assertNotIn(wrong, text, wrong)
 
 
 if __name__ == "__main__":

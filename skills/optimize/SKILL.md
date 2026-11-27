@@ -1,6 +1,6 @@
 ---
 name: optimize
-description: Audit SEO and accessibility of a website in this repository (sites folder per domain), keep dated reports and a running work list of findings, and implement only the proposals the person approved. Use when the user asks about SEO, search visibility, meta tags, sitemap, social cards, accessibility checks, or before publishing new or changed pages. GEO (generative engine optimization) is not available.
+description: Audit SEO and accessibility of a website in this repository (one folder per site under the sites folder), keep dated reports and a running work list of findings, and implement only the proposals the person approved. Use when the user asks about SEO, search visibility, meta tags, sitemap, social cards, accessibility checks, or before publishing new or changed pages. GEO (generative engine optimization) is not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" *)'
@@ -46,8 +46,8 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" [site] [--cwd <dir>] [--last <domain>] [--root <dir>]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" <audit|show> [--site <name>] [--editorial <file>] [--applied <ID> ...] [--cwd <dir>] [--last <domain>] [--root <dir>]
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" <audit|show> [--site <name>] [--editorial <file>] [--applied <ID> ...] [--cwd <dir>] [--last <site-id>] [--root <dir>]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" propose --proposals <file> [--site <name>] [--root <dir>]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" decide <ID> [<ID> ...] --status <proposed|approved|deferred|wont-do> [--reason "<text>"] [--change] [--site <name>] [--root <dir>]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" apply <ID> [<ID> ...] [--site <name>] [--root <dir>]

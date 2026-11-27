@@ -1,6 +1,6 @@
 ---
 name: edit
-description: Shape the minimal start page of an already set-up static website (sites folder per domain) on a concrete order, or change one named text or section of that start page. Only the start page (src/pages/index.astro) is covered; other pages, blog, new sites and publishing are not.
+description: Shape the minimal start page of an already set-up static website (one folder per site under the sites folder) on a concrete order, or change one named text or section of that start page. Only the start page (src/pages/index.astro) is covered; other pages, blog, new sites and publishing are not.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" *)'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)'
@@ -46,7 +46,7 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" preflight [site] [--cwd <dir>] [--last <domain>] [--root <dir>]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" preflight [site] [--cwd <dir>] [--last <site-id>] [--root <dir>]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" begin --root <project root> --site <exact name from preflight>
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" write --state <state_folder> --content-file <file>
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" replace --state <state_folder> --find <text occurring once> --replace <new text>

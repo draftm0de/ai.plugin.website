@@ -18,7 +18,7 @@ There are three separate places. **Nothing is stored in the installed plugin**; 
 
 ## Setup and configuration
 
-There is no plugin configuration for users. Site configuration lives in your project's manifest. `setup create` fills it like this: `$schema` = `./website.schema.json`, `version` = 2, per site `name` = the site ID (not necessarily a domain), `domain` only if you stated one (missing = not decided yet; never derived from the name), `path` = `sites/<site-id>`, `type` = `astro-static`, `title` (given or the domain), `aliases` (given or empty), `port` (given or automatic) and `environment` only on explicit request. Existing entries are never rewritten. Every operation that uses an existing project validates the manifest against the **plugin's** schema, never against a looser project copy.
+There is no plugin configuration for users. Site configuration lives in your project's manifest. `setup create` fills it like this: `$schema` = `./website.schema.json`, `version` = 2, per site `name` = the site ID (not necessarily a domain), `domain` only if you stated one (missing = not decided yet; never derived from the name), `path` = `sites/<site-id>`, `type` = `astro-static`, `title` (given or the site ID), `aliases` (given or empty), `port` (given or automatic) and `environment` only on explicit request. Existing entries are never rewritten. Every operation that uses an existing project validates the manifest against the **plugin's** schema, never against a looser project copy.
 
 Plugin developers additionally use the ignored file `.local/marketplace.json` for local marketplace associations; it is not committed ([Development](development.md)).
 

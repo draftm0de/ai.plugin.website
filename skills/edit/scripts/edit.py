@@ -161,7 +161,8 @@ def is_real_dir(path: Path) -> bool:
 
 def check_session_folder(folder: str) -> Path:
     """Before anything inside the session folder is read: it must be a real directory (no link) inside <TMPDIR>/website-manager/<12 hex>,
-    reached without a symbolic link below the temp folder."""
+    reached without a symbolic link below the temp folder. Returns the verified folder in its resolved spelling: the temp folder itself
+    may be reached through a link (macOS: /var -> /private/var), so both spellings name the same session."""
     path = Path(os.path.abspath(folder))
     area = path.parent
     base = Path(os.path.realpath(tempfile.gettempdir()))
@@ -173,7 +174,7 @@ def check_session_folder(folder: str) -> Path:
         cur = cur / part
         if not is_real_dir(cur):
             raise Refused("refused", "state folder is not ours (missing, or a symbolic link instead of a folder)")
-    return path
+    return cur
 
 
 def load_state(folder: str) -> dict:

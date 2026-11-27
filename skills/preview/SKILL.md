@@ -8,7 +8,7 @@ allowed-tools:
 
 # preview (Website plugin)
 
-Shows one site from `sites/<domain>/` locally. Only the controller `scripts/control.py` starts, reuses or stops a dev server; this skill never installs dependencies.
+Shows one site from `sites/<site-id>/` locally. Only the controller `scripts/control.py` starts, reuses or stops a dev server; this skill never installs dependencies.
 
 > **Script location (binding).** The script is `scripts/control.py` next to the **actually loaded** `SKILL.md`. Run it with the **website project** as working directory (or `--root`). Site configuration (`.project/`, `sites/`) always comes from that project; templates and the shared schema stay inside the plugin and are never written to.
 >
@@ -44,7 +44,7 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" <start|status|stop> [site] [--page /about.html] [--cwd <dir>] [--last <domain>] [--root <dir>] [--timeout 60]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" <start|status|stop> [site] [--page /about.html] [--cwd <dir>] [--last <site-id>] [--root <dir>] [--timeout 60]
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" inspect [site] [--page /] --expect <text the current page must show> [--expect ...] [--root <dir>]
 ```
 

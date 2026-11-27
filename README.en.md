@@ -14,7 +14,7 @@ License: MIT. See [licensing decision](docs/license.md).
 
 ## Who it is for
 
-For people who keep several small static websites in one local website project (`sites/<domain>/`) and want an assistant that changes files only within the agreed scope and reports only what actually ran as checked. You need no Astro knowledge, but Node and npm must be present on your machine to build and check ([prerequisites](docs/prerequisites.md)).
+For people who keep several small static websites in one local website project (`sites/<site-id>/`) and want an assistant that changes files only within the agreed scope and reports only what actually ran as checked. You need no Astro knowledge, but Node and npm must be present on your machine to build and check ([prerequisites](docs/prerequisites.md)).
 
 ## What it looks like
 

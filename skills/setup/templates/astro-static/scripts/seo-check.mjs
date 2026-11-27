@@ -65,6 +65,7 @@ for (const file of pages) {
   if (!/name="viewport"/.test(html)) err('missing viewport meta');
 
   for (const p of ['og:title', 'og:description', 'og:url', 'og:image', 'og:type']) {
+    if (!SITE && (p === 'og:url' || p === 'og:image')) continue;   // absolute addresses: the layout omits them without a domain
     if (!html.includes(`property="${p}"`)) err(`missing ${p}`);
   }
   if (!html.includes('name="twitter:card"')) err('missing twitter:card');

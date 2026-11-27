@@ -17,6 +17,12 @@ No release version and no publication date have been chosen. Host acceptance is 
 - Plugin description in `plugin.json` now states the actual scope (the earlier skeleton wording is removed); the host manifest is derived from it.
 - Project data formats (manifest `website.json`, ownership record `website.managed.json`, optimize markers) are unchanged.
 
+### Fixed
+
+- `setup` skill text and reference now describe the manifest as it is written: `version` 2, `name` = site ID, `domain` only when given, title defaulting to the site ID.
+- `edit` accepts its own state folder when the temp folder is reached through a link (macOS `/var` → `/private/var`), including backup folders created earlier.
+- The SEO check of newly created sites no longer requires `og:url` and `og:image` while no domain is configured. Existing sites keep their copy of the script.
+
 ### Fixed (protection corrections to inherited defects)
 
 Small, separately rejectable corrections with regression tests:

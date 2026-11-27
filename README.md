@@ -14,7 +14,7 @@ Lizenz: MIT. Siehe [Lizenzentscheidung](docs/license.md).
 
 ## Für wen ist das gedacht?
 
-Für Menschen, die mehrere kleine statische Websites in einem lokalen Websiteprojekt (`sites/<domain>/`) pflegen und dabei einen Assistenten einsetzen wollen, der Dateien nur im vereinbarten Rahmen ändert und nur das als geprüft meldet, was wirklich gelaufen ist. Du brauchst kein Wissen über Astro; für das Bauen und Prüfen müssen aber Node und npm auf deinem Rechner vorhanden sein ([Voraussetzungen](docs/prerequisites.md)).
+Für Menschen, die mehrere kleine statische Websites in einem lokalen Websiteprojekt (`sites/<site-id>/`) pflegen und dabei einen Assistenten einsetzen wollen, der Dateien nur im vereinbarten Rahmen ändert und nur das als geprüft meldet, was wirklich gelaufen ist. Du brauchst kein Wissen über Astro; für das Bauen und Prüfen müssen aber Node und npm auf deinem Rechner vorhanden sein ([Voraussetzungen](docs/prerequisites.md)).
 
 ## So sieht es aus
 
