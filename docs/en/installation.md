@@ -1,97 +1,113 @@
-# ⚡ Installation
+# Installation and updates
 
 [Deutsch](../de/installation.md) | **English**
 
-[Home](../../README.en.md) · [Installation](installation.md) · [Skills](skills.md) · [Concepts](concepts.md) · [Development](development.md) · [Shared files](files.md)
+[Home](../../README.en.md) · [Overview](README.md) · [Install](installation.md) · [Use](usage.md) · [Screens](screens.md) · [FAQ](faq.md)
 
-You add the marketplace once and install Website Manager from it. Account access, repository permissions and your organisation's policies apply. Menu labels are those of the app and may differ.
+## Choose your platform
 
-## Claude
+Target hosts are **Claude** (Claude Desktop including the Code tab, Claude Code in a terminal) and **Codex** (desktop and terminal). The plugin is called `website` (display name “Website Manager”). Like all plugins of this project it is installed through a **marketplace**: a catalog that points to the plugin repository. The catalog is **Draftmode AI Plugins** (`draftmode-ai-plugins`) at `https://github.com/draftm0de/ai.plugins`; the plugin repository is `https://github.com/draftm0de/ai.plugin.website`. There is no ZIP and no version or tag requirement. The marketplace itself is managed by the Plugin Manager (`/plugin-manager`); the Website plugin offers no function for it.
 
-### Claude Desktop App
+Important about the state:
 
-The labels below are those of the German interface of the desktop app.
+- The catalog entry `website` has been adjusted locally. That it was pushed, that the plugin repository is reachable and that a host accepts the import is **not evidenced** (no network access, no host run).
+- The steps below follow the installation contract of the Plugin Manager. The menu paths come from its documentation and user reports; they were **not** re-verified on a host for Website.
+- Account, repository and organization policies still apply. Host evidence is **NOT RUN**.
 
-1. Open **Einstellungen** (settings).
-2. Scroll to **Anpassungen** and select **Plugins**.
-3. Select **+ Hinzufügen → Marketplace hinzufügen**, then **Aus einem Repository hinzufügen**.
-4. Enter `https://github.com/draftm0de/ai.plugins` and select **Synchronisieren**.
-5. Select Website Manager in the marketplace and install it.
+Prerequisites for use (Python, Git, Node/npm, `ps`/`lsof`) are in the [prerequisites](../prerequisites.md). No skill installs tools; `preview`, `optimize` and `edit` never install dependencies.
 
-The `/plugin` commands only open the plugin settings in the desktop app, so use this path there.
+## Install
 
-### Claude CLI
+### Claude Desktop – including the Code tab
 
-In a terminal session started with `claude`:
+1. Open **Settings** (German interface: **Einstellungen**).
+2. Select **Customize** and then **Plugins** (German: **Anpassungen**, **Plugins**).
+3. Select **+ Add → Add marketplace** and **From a repository** (German: **+ Hinzufügen → Marketplace hinzufügen**, **Aus einem Repository hinzufügen**).
+4. Enter `https://github.com/draftm0de/ai.plugins` as the **URL** and select **Sync**.
+5. Select **Website Manager** in the marketplace and install it.
+6. Open a new conversation.
 
-```text
-/plugin marketplace add https://github.com/draftm0de/ai.plugins
-/plugin install website-manager@draftmode-ai-plugins
-```
+The labels follow the German interface as documented in the Manager contract; the English labels are translations and are not taken from a capture. In the Code tab, `/plugin …` commands only open the plugin settings according to the Manager documentation; use the settings path there.
 
-## Codex
+### Claude Code in a terminal – alternative
 
-### ChatGPT Desktop App
+The commands apply inside a session started with `claude`.
+
+1. Add the marketplace:
+
+   ```text
+   /plugin marketplace add https://github.com/draftm0de/ai.plugins
+   ```
+
+2. Install the plugin and choose an installation scope:
+
+   ```text
+   /plugin install website-manager@draftmode-ai-plugins
+   ```
+
+3. Open a new session. The skills are `setup`, `preview`, `optimize`, `edit` and `publish`; the exact invocation spelling depends on the host version and is not evidenced here by a host run.
+
+### Codex Desktop
 
 1. Open the **user icon** and select **Settings**.
 2. Select **Integration → Plugins**.
-3. Select **+ Add → A Marketplace** and enter `https://github.com/draftm0de/ai.plugins`.
-4. Select Website Manager and install it.
+3. Select **+ Add → A Marketplace**.
+4. Enter `https://github.com/draftm0de/ai.plugins` and confirm.
+5. Select **Website Manager** and install it.
 
-### Codex CLI
+### Codex in a terminal – alternative
 
-```sh
-codex plugin marketplace add https://github.com/draftm0de/ai.plugins
-codex plugin add website-manager@draftmode-ai-plugins
-```
+Run the commands directly in the shell.
 
-Then open a new chat.
+1. Add the marketplace:
 
-### ChatGPT Workspace
+   ```sh
+   codex plugin marketplace add https://github.com/draftm0de/ai.plugins
+   ```
 
-As a workspace administrator:
+2. Install the plugin:
 
-1. Open **Admin → Plugins**.
-2. Select **Add → Import marketplace**.
-3. Enter `https://github.com/draftm0de/ai.plugins` as the repository URL.
-4. Leave **Path** and **Branch/Tag/Commit** empty to use the repository root on the default branch.
-5. Start the import and review the result.
+   ```sh
+   codex plugin add website-manager@draftmode-ai-plugins
+   ```
 
-This admin path does not imply identical menus in every ChatGPT interface. No plugin ZIP is required.
+3. Open a new Codex chat and check that the skills are available.
+
+Whether both hosts install and reach the shared folder `skills/_shared/` and the sibling skill `skills/preview/` is **not evidenced** (NOT RUN). Without those files a skill stops with a message instead of guessing.
 
 ## Update
 
-Claude (terminal):
+Sync the marketplace in your host's plugin settings and open a new conversation. In a terminal:
 
-```sh
-claude plugin marketplace update draftmode-ai-plugins
-claude plugin update website-manager@draftmode-ai-plugins
+```text
+/plugin marketplace update draftmode-ai-plugins
+/plugin update website-manager@draftmode-ai-plugins
 ```
-
-Codex:
 
 ```sh
 codex plugin marketplace upgrade draftmode-ai-plugins
 ```
 
-In the desktop apps update in the plugin settings, then open a new chat.
+The manifests carry no version. A push alone does not prove that an installation has updated. A plugin update affects only the plugin's installation; it does not change your website projects. In authorized use, however, the skills do write data into the selected website project, each only within its contract ([Storage](storage.md)).
 
 ## Remove
 
-Claude (terminal):
+Remove **Website Manager** in the plugin settings, or in a terminal:
 
-```sh
-claude plugin uninstall website-manager@draftmode-ai-plugins
+```text
+/plugin uninstall website-manager@draftmode-ai-plugins
 ```
-
-Codex:
 
 ```sh
 codex plugin remove website-manager@draftmode-ai-plugins
 ```
 
-In the desktop apps remove the plugin in the plugin settings.
+Removing the plugin deletes no website projects, reports or backups. Do not remove the whole marketplace if you use other plugins from it.
 
-<hr>
+## Verify first use
 
-This page is created automatically by `/plugin-manager:docs`. Do not edit it by hand.
+In a Git project, open a new conversation and first ask for a preview of the changes: “Show me what creating the static website demo.example would change.” (`demo.example` is fictional; `plan` writes, installs and builds nothing.) Check that the assistant uses the `setup` skill and names the result. If the plugin is not offered, check repository access, marketplace sync and an app restart. A successful first use is an example, not host evidence of this repository.
+
+---
+
+Documentation prepared with Plugin Manager. Source-product ownership remains unchanged.

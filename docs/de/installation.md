@@ -1,95 +1,113 @@
-# ⚡ Installation
+# Installation und Updates
 
 **Deutsch** | [English](../en/installation.md)
 
-[Start](../../README.md) · [Installation](installation.md) · [Skills](skills.md) · [Begriffe](concepts.md) · [Entwicklung](development.md) · [Gemeinsame Dateien](files.md)
+[Start](../../README.md) · [Übersicht](README.md) · [Installation](installation.md) · [Nutzung](usage.md) · [Screens](screens.md) · [FAQ](faq.md)
 
-Du fügst den Marketplace einmal hinzu und installierst daraus Website Manager. Zugang, Repository-Berechtigungen und die Richtlinien deiner Organisation gelten. Die Menübezeichnungen entsprechen der jeweiligen App und können abweichen.
+## Plattform auswählen
 
-## Claude
+Zielhosts sind **Claude** (Claude Desktop einschließlich Reiter Code, Claude Code im Terminal) und **Codex** (Desktop und Terminal). Das Plugin heißt `website` (Anzeigename „Website Manager“). Es wird wie alle Plugins dieses Projekts über einen **Marketplace** installiert: einen Katalog, der auf das Plugin-Repository verweist. Der Katalog ist **Draftmode AI Plugins** (`draftmode-ai-plugins`) unter `https://github.com/draftm0de/ai.plugins`; das Plugin-Repository ist `https://github.com/draftm0de/ai.plugin.website`. Es gibt kein ZIP und keine Versions- oder Tag-Pflicht. Den Marketplace selbst verwaltet der Plugin Manager (`/plugin-manager`); das Website-Plugin bietet dafür keine Funktion.
 
-### Claude Desktop App
+Wichtig zum Stand:
+
+- Der Katalogeintrag `website` ist lokal angepasst. Dass er gepusht wurde, dass das Plugin-Repository erreichbar ist und dass ein Host den Import annimmt, ist **nicht belegt** (kein Netzwerkzugriff, kein Hostlauf).
+- Die Schritte unten folgen dem Installationsvertrag des Plugin Managers. Die Menüpfade stammen aus dessen Dokumentation und Nutzerberichten; sie wurden für Website **nicht** erneut an einem Host geprüft.
+- Konto-, Repository- und Organisationsrichtlinien gelten weiterhin. Die Hostnachweise sind **NOT RUN**.
+
+Voraussetzungen für die Nutzung (Python, Git, Node/npm, `ps`/`lsof`) stehen in den [Voraussetzungen](../prerequisites.md). Kein Skill installiert Werkzeuge; `preview`, `optimize` und `edit` installieren nie Abhängigkeiten.
+
+## Installieren
+
+### Claude Desktop – einschließlich Reiter Code
 
 1. Öffne **Einstellungen**.
-2. Scrolle zu **Anpassungen** und wähle **Plugins**.
-3. Wähle **+ Hinzufügen → Marketplace hinzufügen** und dann **Aus einem Repository hinzufügen**.
-4. Gib `https://github.com/draftm0de/ai.plugins` ein und wähle **Synchronisieren**.
-5. Wähle Website Manager im Marketplace und installiere es.
+2. Wähle **Anpassungen** und dort **Plugins**.
+3. Wähle **+ Hinzufügen → Marketplace hinzufügen** und **Aus einem Repository hinzufügen**.
+4. Trage `https://github.com/draftm0de/ai.plugins` als **URL** ein und wähle **Synchronisieren**.
+5. Wähle im Marketplace **Website Manager** und installiere es.
+6. Öffne eine neue Unterhaltung.
 
-Die `/plugin`-Befehle führen in der Desktop-App nur zu den Plugin-Einstellungen. Nutze deshalb diesen Weg.
+Die Bezeichnungen entsprechen der deutschen Oberfläche, wie sie im Manager-Vertrag dokumentiert sind. Im Reiter Code öffnen `/plugin …`-Befehle laut Manager-Dokumentation nur die Plugin-Einstellungen; nutze dort den Weg über die Einstellungen.
 
-### Claude CLI
+### Claude Code im Terminal – Alternative
 
-In einer mit `claude` gestarteten Sitzung im Terminal:
+Die Befehle gelten innerhalb einer mit `claude` gestarteten Sitzung.
 
-```text
-/plugin marketplace add https://github.com/draftm0de/ai.plugins
-/plugin install website-manager@draftmode-ai-plugins
-```
+1. Marketplace hinzufügen:
 
-## Codex
+   ```text
+   /plugin marketplace add https://github.com/draftm0de/ai.plugins
+   ```
 
-### ChatGPT Desktop App
+2. Plugin installieren und einen Installationsbereich wählen:
 
-1. Öffne das **Nutzer-Icon** und wähle **Settings**.
+   ```text
+   /plugin install website-manager@draftmode-ai-plugins
+   ```
+
+3. Öffne eine neue Sitzung. Die Skills heißen `setup`, `preview`, `optimize`, `edit` und `publish`; die genaue Aufrufschreibweise hängt von der Hostversion ab und ist hier nicht durch einen Hostlauf belegt.
+
+### Codex Desktop
+
+1. Öffne das **Benutzersymbol** und wähle **Settings**.
 2. Wähle **Integration → Plugins**.
-3. Wähle **+ Add → A Marketplace** und gib `https://github.com/draftm0de/ai.plugins` ein.
-4. Wähle Website Manager und installiere es.
+3. Wähle **+ Add → A Marketplace**.
+4. Trage `https://github.com/draftm0de/ai.plugins` ein und bestätige.
+5. Wähle **Website Manager** und installiere es.
 
-### Codex CLI
+### Codex im Terminal – Alternative
 
-```sh
-codex plugin marketplace add https://github.com/draftm0de/ai.plugins
-codex plugin add website-manager@draftmode-ai-plugins
-```
+Führe die Befehle direkt in der Shell aus.
 
-Öffne danach einen neuen Chat.
+1. Marketplace hinzufügen:
 
-### ChatGPT Workspace
+   ```sh
+   codex plugin marketplace add https://github.com/draftm0de/ai.plugins
+   ```
 
-Als Administrator eines Workspace:
+2. Plugin installieren:
 
-1. Öffne **Admin → Plugins**.
-2. Wähle **Add → Import marketplace**.
-3. Gib `https://github.com/draftm0de/ai.plugins` als Repository-URL ein.
-4. Lasse **Path** und **Branch/Tag/Commit** leer, um den Repository-Root auf dem Standardbranch zu verwenden.
-5. Starte den Import und prüfe das Ergebnis.
+   ```sh
+   codex plugin add website-manager@draftmode-ai-plugins
+   ```
 
-Dieser Admin-Weg ist keine Behauptung identischer Menüs in jeder ChatGPT-Oberfläche. Kein Plugin-ZIP erforderlich.
+3. Öffne einen neuen Codex-Chat und prüfe, ob die Skills verfügbar sind.
+
+Ob beide Hosts den gemeinsamen Ordner `skills/_shared/` und den Nachbarskill `skills/preview/` mitinstallieren und erreichen, ist **nicht belegt** (NOT RUN). Ohne diese Dateien bricht ein Skill mit einer Meldung ab, statt zu raten.
 
 ## Aktualisieren
 
-Claude (Terminal):
+Synchronisiere den Marketplace in den Plugin-Einstellungen deines Hosts und öffne eine neue Unterhaltung. Im Terminal:
 
-```sh
-claude plugin marketplace update draftmode-ai-plugins
-claude plugin update website-manager@draftmode-ai-plugins
+```text
+/plugin marketplace update draftmode-ai-plugins
+/plugin update website-manager@draftmode-ai-plugins
 ```
-
-Codex:
 
 ```sh
 codex plugin marketplace upgrade draftmode-ai-plugins
 ```
 
-In den Desktop-Apps aktualisierst du in den Plugin-Einstellungen. Öffne danach einen neuen Chat.
+Die Manifeste tragen keine Version. Ein Push allein beweist nicht, dass eine Installation aktualisiert wurde. Ein Plugin-Update betrifft nur die Installation des Plugins; es ändert deine Websiteprojekte nicht. Im autorisierten Betrieb schreiben die Skills dagegen sehr wohl Daten in das ausgewählte Websiteprojekt, jeweils nur im Rahmen ihres Vertrags ([Speicherung](storage.md)).
 
 ## Entfernen
 
-Claude (Terminal):
+Entferne **Website Manager** in den Plugin-Einstellungen, oder im Terminal:
 
-```sh
-claude plugin uninstall website-manager@draftmode-ai-plugins
+```text
+/plugin uninstall website-manager@draftmode-ai-plugins
 ```
-
-Codex:
 
 ```sh
 codex plugin remove website-manager@draftmode-ai-plugins
 ```
 
-In den Desktop-Apps entfernst du das Plugin in den Plugin-Einstellungen.
+Das Entfernen des Plugins löscht keine Websiteprojekte, Berichte oder Sicherungen. Entferne nicht den ganzen Marketplace, wenn du weitere Plugins daraus nutzt.
 
-<hr>
+## Erste Nutzung prüfen
 
-Diese Seite wird automatisch über `/plugin-manager:docs` erstellt. Ändere sie nicht von Hand.
+Öffne in einem Git-Projekt eine neue Unterhaltung und bitte zunächst um eine Vorschau der Änderungen: „Zeig mir, was ein Anlegen der statischen Website demo.example ändern würde.“ (`demo.example` ist erfunden; `plan` schreibt, installiert und baut nichts.) Prüfe, dass der Assistent den Skill `setup` verwendet und das Ergebnis nennt. Wird das Plugin nicht angeboten, prüfe Repositoryzugriff, Marketplace-Synchronisierung und einen Neustart der App. Eine gelungene erste Nutzung ist ein Beispiel, kein Hostnachweis dieses Repositories.
+
+---
+
+Dokumentation erstellt mit Plugin Manager. Die Urheberschaft des beschriebenen Produkts bleibt unverändert.

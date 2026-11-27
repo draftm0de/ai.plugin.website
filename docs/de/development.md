@@ -2,104 +2,52 @@
 
 **Deutsch** | [English](../en/development.md)
 
-[Start](../../README.md) · [Installation](installation.md) · [Skills](skills.md) · [Begriffe](concepts.md) · [Entwicklung](development.md) · [Gemeinsame Dateien](files.md)
+[Start](../../README.md) · [Übersicht](README.md) · [Installation](installation.md) · [Nutzung](usage.md) · [Screens](screens.md) · [FAQ](faq.md)
 
-Für alle, die an diesem Plugin arbeiten. Zum Benutzen brauchst du diese Seite nicht.
+## Kanonische Quelle
 
-## Voraussetzungen
+- Das Produktzielbild ist [SCOPE.md](../../SCOPE.md) (R1–R25, R29–R34). Es trennt das bestätigte Soll vom Implementierungsbeleg. Entwicklungsregeln: [AGENTS.md](../../AGENTS.md) und [Architektur](../architecture.md). Lies beides vor jeder Änderung; fachliche Lücken werden nicht durch nachträgliche Soll-Änderungen versteckt.
+- Die Plugin-Identität steht in `plugin.json` (Name `website-manager`, Anzeigename „Website Manager“, keine Version). `.claude-plugin/plugin.json` wird daraus abgeleitet (`make sync-plugin`, Kontrolle mit `make check-plugin`). Das Plugin-Repository besitzt **keine** Marketplace-Kataloge; sie gehören dem Marketplace-Repository `ai.plugins`.
+- Die Skills liegen unter `skills/<skill>/` (`SKILL.md`, `scripts/`, `references/`, `templates/`); gemeinsame Laufzeit und das Manifest-Schema unter `skills/_shared/` (ohne `SKILL.md`). Das Wurzelverzeichnis `scripts/` enthält nur Entwicklungswerkzeuge.
+- Die ausgelieferte Laufzeit enthält keine Entwicklerpfade und hängt nicht vom früheren Quellcheckout, von `ai.plugins` oder vom Coach-Checkout ab.
+- Voraussetzungen: [Voraussetzungen](../prerequisites.md) (Website-Laufzeit; für dieses Repository Git und Python 3.10+, nur Standardbibliothek; Make ist optional). Globale Verwaltungsregeln gehören dem Plugin Manager.
 
-- Git und Python 3.10 oder neuer. Make ist optional.
-- Claude oder Codex mit installiertem Plugin Manager.
-- Für die lokale Installation die jeweilige CLI (`claude` oder `codex`).
-- Je ein GitHub-Repository für den Marketplace und für jedes Plugin, jeweils lokal geklont.
+## Prüfungen
 
-## Einrichten
+Struktur, Quellreview und Tests sind getrennte Schritte:
 
-In Codex rufst du Skills mit `$` statt `/` auf, also `$plugin-manager:setup`.
-
-Hast du den Ordner eines Repositorys nicht geklont, führe darin `git init` und `git remote add origin <Adresse>` aus; `setup` nennt dir die Befehle.
-
-### Marketplace
-
-Damit du ein Plugin entwickeln kannst, fordert dich `:setup` auf, es einem Marketplace zuzuordnen. Du brauchst also ein Repository, das über `/plugin-manager:setup` als Marketplace eingerichtet wurde.
-
-Hast du noch keinen, lege auf GitHub ein leeres Repository an, klone es und öffne den Ordner. Rufe dort `/plugin-manager:setup` auf und wähle „Marketplace“. Er fragt dich unter anderem nach Name und Herausgeber. Einen Marketplace richtest du nur einmal ein; er kann viele Plugins aufnehmen.
-
-### Plugin
-
-Auch jedes Plugin bekommt sein eigenes Repository. Lege es auf GitHub an, klone es, öffne den Ordner und rufe `/plugin-manager:setup` auf. Wähle „Plugin“ und nenne den Ordner deines Marketplace.
-
-Der Skill fragt dich Schritt für Schritt nach dem, was er braucht, zum Beispiel Name, Beschreibung und Lizenz. Danach liegen die gemeinsamen Dateien in deinem Repository, und das Plugin ist im Marketplace eingetragen. Committen und pushen machst du selbst, in beiden Repositorys.
-
-### Anforderungen und Skills
-
-Halte zuerst in `SCOPE.md` fest, was dein Plugin können soll und was nicht. Danach baust du die Skills unter `skills/<skill>/`. Dafür brauchst du keinen eigenen Befehl: Du beschreibst dem Assistenten, was du möchtest.
-
-## Lokal testen
-
-Ein Plugin lässt sich nicht für sich allein installieren: Claude und Codex installieren immer aus einem Marketplace. Zum Testen baut dein Marketplace deshalb aus den Ordnern auf deinem Rechner einen eigenen Entwicklungs-Marketplace `<name>-dev` und installiert daraus. Wo dein Plugin liegt, weiß er aus der lokalen Zuordnung, die `:setup` angelegt hat. Er nimmt alle gelisteten Plugins mit; fehlt der Ordner eines davon, bricht er ab, bevor er etwas installiert.
-
-Du brauchst dafür nur einen Befehl, im Ordner deines Plugins:
-
-```bash
-make -C ../<marketplace> install-local TARGET=claude
+```sh
+python3 -B scripts/verify.py --source . --kind plugin            # Struktur, lesend
+python3 -B scripts/verify.py --source . --kind plugin --review   # Scope-/Source-Review, lesend
+python3 -B scripts/plugin.py check                               # Host-Manifest ohne Drift
+python3 -B scripts/run_tests.py --kind deterministic             # Unit-, Integrations- und Vertragstests
 ```
 
-Für Codex nimmst du `TARGET=codex`. Öffne danach eine neue Sitzung. Auch Änderungen, die du noch nicht committet hast, sind dabei. Vorher musst du nichts erzeugen oder prüfen; das machst du, bevor du veröffentlichst.
+- `make verify` und `make verify REVIEW=1` entsprechen den ersten beiden Befehlen. Der Review startet keine Zielruntime. Meldet er offene Hostnachweise (`needs_attention`), werden Scope, Regeln oder Prüfer nicht abgeschwächt.
+- `make test` (Ebenen `tests/unit`, `tests/integration`, `tests/contracts`) verwendet ausschließlich fiktive Fixtures und ein Fake-`npm`; Netzwerk und echtes Node werden nicht benutzt. Die Preview-Tests starten eigene lokale Prozesse auf `127.0.0.1` und beenden nur eigene, eindeutig identifizierte Testprozesse. Übersprungene Tests gelten nie als bestanden.
+- `tests/external/` (echtes `npm`, Netzwerk) gehört zu keiner Standardebene und läuft nur über `scripts/run_external_tests.py --approved` nach gesonderter Freigabe; ohne Freigabe meldet es `NOT RUN`. Geerbte Umgebungsvariablen schalten es nicht frei.
+- `tests/native/` und `tests/behavior/` (Host- und Modelltests) laufen nie im Standardlauf; es gibt keine ausgeführte Suite (`NOT RUN`). `tests/behavior/edit_cases.md` ordnet die manuellen Fälle der Quelle ein, ohne sie auszuführen.
+- Neue Tests sollen tatsächliche Risiken abdecken (defekte Links, Manifestdrift) und ersetzen keinen Dokumentationsreview. Strukturprüfungen belegen kein Produktverhalten.
 
-## Befehle
+## Paketierung
 
-`plugin.json` ist die eine Datei, die du pflegst: Name, Beschreibung, Autor und Adresse deines Plugins. Claude liest aber eine eigene Datei, das **Host-Manifest** `.claude-plugin/plugin.json`. Es wird aus `plugin.json` erzeugt; du bearbeitest es nie von Hand. Änderst du `plugin.json`, erzeugst du es neu, sonst bekommt, wer von GitHub installiert, den alten Stand. Welche Dateien sonst zu deinem Repository gehören, steht unter [Gemeinsame Dateien](files.md).
+Es gibt keine ZIP-Verteilung und keinen Paketbau. Lokale Tests ohne GitHub:
 
-Alle Befehle laufen im Stamm des Repositorys. `make help` listet sie auch.
-
-| Befehl | Zweck | Variablen |
-| --- | --- | --- |
-| `make sync` | Host-Manifest aus `plugin.json` erzeugen | |
-| `make check` | Prüfen, ob das Host-Manifest dazu passt | |
-| `make test` | Deterministische Tests | `TEST_GROUP=<name>`: nur eine Komponente |
-| `make verify` | Struktur nur lesend prüfen | `SOURCE=<ordner>`; `REVIEW=1`: zusätzlich Abgleich mit `SCOPE.md` |
-| `make build-skeleton-hashes` | Hash-Dateien der Sync-Vorlagen neu erzeugen; ohne solche Vorlagen passiert nichts | |
-| `make test-behavior` | Optionale Modellfälle, kann Credits kosten | `CLI=claude` oder `codex` |
-| `make install-hooks` | Prüfung vor jedem Commit für diesen Klon aktivieren | |
-| `make help` | Befehle anzeigen | |
-
-Eigene Befehle stehen in `CUSTOM.mk`.
-
-## CI
-
-`.github/workflows/dm-verify.yml` läuft bei jedem Push, jedem Pull Request und auf Knopfdruck. Rot wird der Lauf, wenn ein Schritt fehlschlägt.
-
-| Schritt | Rot, wenn |
-| --- | --- |
-| `python3 -B scripts/run_tests.py` | ein Test fehlschlägt |
-| `python3 -B scripts/plugin.py check` | das Host-Manifest nicht zu `plugin.json` passt |
-| `python3 -B scripts/verify/structure.py --source .` | Manifeste, Kataloge, Skills oder die Struktur ungültig sind |
-| `python3 -B scripts/verify/standards.py --source .` | die Standards oder `AGENTS.md` abweichen oder Standardtext kopiert ist |
-| `python3 -B scripts/verify/conventions.py --source .` | Befehlsdateien, Meldungen, Fehlercodes oder Testordner nicht passen |
-| `python3 -B scripts/verify/docs.py --source .` | nie: fehlende Seiten, Überschriften oder Linkziele der Doku sind nur Warnungen |
-| `python3 -B scripts/verify/hashes.py --source .` | Hash-Dateien nicht zu den Sync-Vorlagen passen |
-
-Eigene Schritte stehen in einer weiteren Datei unter `.github/workflows/`. Lokal prüfst du dasselbe mit `make test check verify`.
-
-## Gemeinsame Dateien
-
-Plugin Manager hält einen Teil der Dateien aktuell (Sync), andere legt er nur einmal an (Seed). `.project/plugins/plugin-manager/skeleton.json` listet die Sync-Dateien. Ändere sie nicht: Eigene Regeln gehören in `CUSTOM.AGENTS.md`, eigene Befehle in `CUSTOM.mk`, eigene CI-Schritte in eine weitere Datei unter `.github/workflows/`. Änderst du eine Sync-Datei doch, fragt `/plugin-manager:setup`, ob du sie behältst oder die Vorlage übernimmst. Behältst du `AGENTS.md`, `SCOPE.md` eines Marketplace oder einen Standard unter `docs/standards/`, schlägt `verify` fehl.
-
-## Veröffentlichen
-
-Vor dem Commit erzeugst du das Host-Manifest neu, falls sich `plugin.json` geändert hat, und prüfst alles:
-
-```bash
-make sync
+```sh
+make update-local TARGET=claude DRY_RUN=1
 ```
 
-```bash
-make check test verify
-```
+- `install-local`/`update-local` (`TARGET=claude|codex`) legen Snapshots des aktuellen Checkouts einschließlich uncommitteter Änderungen an und setzen die gewählte Host-CLI voraus (`DRY_RUN=1` erzeugt nur den Snapshot). Nach Änderungen oder Branchwechseln `update-local` ausführen und eine neue Host-Sitzung öffnen. Kein Commit, Push oder PR ist dafür nötig. Kopiere nie in Host-Caches.
+- Marketplace-Verwaltung (Kataloge, lokale Zuordnungen, Veröffentlichung) gehört ausdrücklich dem Plugin Manager (`/plugin-manager`); das Website-Plugin bietet dafür keine Funktion. Lokale Zuordnungen stehen in der ignorierten Datei `.local/marketplace.json` (reguläre Einrichtung über `configure` des Plugin Managers). Vor der Katalogänderung dieser Etappe meldete `make verify` unter `local_development`, das Plugin sei im gewählten Marketplace nicht registriert; nach der Umbenennung des Katalogeintrags auf `website` meldet es `complete`. Das ist eine Strukturprüfung der lokalen Konfiguration (die Datei wurde in dieser Etappe nicht angelegt oder verändert), kein Nachweis einer Installation oder eines Hostimports.
 
-Committen und auf den Standard-Branch pushen; installiert wird, was dort liegt. Es gibt keine Versionen, Tags oder Releases. Ein neues Plugin zuerst pushen, danach den Marketplace mit seinem Eintrag.
+## CI und Releases
 
-<hr>
+Die vorbereitete CI führt `make test` und `make check-plugin` aus; ihre Existenz belegt keinen erfolgreichen Lauf. Es gibt keine Release-Actions, manuell gepflegten Versionen, Tags oder Plugin-ZIPs. Veröffentlichung läuft nur nach konkreter Freigabe über Feature-Branch, Commit, Push, PR, Checks und Merge (siehe Plugin Manager). Diese Etappe führte keinen Commit, Push, Tag, Release oder Deployment aus. Der lokal angepasste Katalogeintrag in `ai.plugins` beweist weder einen Push noch die Erreichbarkeit des Plugin-Repositories noch einen Hostimport.
 
-Diese Seite wird automatisch über `/plugin-manager:docs` erstellt. Ändere sie nicht von Hand.
+## Dokumentation pflegen
+
+Deutsch ist die Standardsprache, Englisch gleichwertig: Aussagen, Befehle, Grenzen und Status müssen in beiden Sprachen übereinstimmen und werden gemeinsam geändert. Die Seiten erklären das Verhalten und verlinken [SCOPE.md](../../SCOPE.md), statt Verträge zu duplizieren. `docs/documentation.json` verweist mit den vom Plugin Manager unterstützten Feldern (`source_skill`, `extra_sources`) auf die kanonischen Quellen. Beispiele sind als erfunden zu kennzeichnen; echte Screenshots nur mit Host, Sprache und Datum. Keine absoluten Entwicklerpfade in Nutzerseiten. Ein Vertragstest prüft interne Links, die Entsprechung von `docs/de` und `docs/en` und die Vollständigkeitszuordnung; er ersetzt den fachlichen Review nicht.
+
+---
+
+Dokumentation erstellt mit Plugin Manager. Die Urheberschaft des beschriebenen Produkts bleibt unverändert.

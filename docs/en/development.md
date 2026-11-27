@@ -2,104 +2,52 @@
 
 [Deutsch](../de/development.md) | **English**
 
-[Home](../../README.en.md) · [Installation](installation.md) · [Skills](skills.md) · [Concepts](concepts.md) · [Development](development.md) · [Shared files](files.md)
+[Home](../../README.en.md) · [Overview](README.md) · [Install](installation.md) · [Use](usage.md) · [Screens](screens.md) · [FAQ](faq.md)
 
-For people who work on this plugin. You do not need this page to use it.
+## Source of truth
 
-## Requirements
+- The product definition is [SCOPE.md](../../SCOPE.md) (R1–R25, R29–R34). It separates the confirmed target from implementation evidence. Development rules: [AGENTS.md](../../AGENTS.md) and the [architecture](../architecture.md). Read both before any change; domain gaps are not hidden by later changes to the target.
+- Plugin identity lives in `plugin.json` (name `website-manager`, display name “Website Manager”, no version). `.claude-plugin/plugin.json` is derived from it (`make sync-plugin`, checked with `make check-plugin`). The plugin repository owns **no** marketplace catalogs; they belong to the marketplace repository `ai.plugins`.
+- Skills live under `skills/<skill>/` (`SKILL.md`, `scripts/`, `references/`, `templates/`); shared runtime and the manifest schema under `skills/_shared/` (no `SKILL.md`). The root `scripts/` folder holds development tooling only.
+- The shipped runtime contains no developer paths and does not depend on the former source checkout, on `ai.plugins` or on the Coach checkout.
+- Prerequisites: [prerequisites](../prerequisites.md) (Website runtime; for this repository Git and Python 3.10+, standard library only; Make is optional). Global management rules belong to the Plugin Manager.
 
-- Git and Python 3.10 or newer. Make is optional.
-- Claude or Codex with the Plugin Manager installed.
-- For a local installation the CLI of the host (`claude` or `codex`).
-- One GitHub repository for the marketplace and one per plugin, each cloned locally.
+## Checks
 
-## Set up
+Structure, source review and tests are separate steps:
 
-In Codex you call skills with `$` instead of `/`, so `$plugin-manager:setup`.
-
-If you did not clone the folder of a repository, run `git init` and `git remote add origin <address>` in it; `setup` names the commands for you.
-
-### Marketplace
-
-To develop a plugin, `:setup` asks you to associate it with a marketplace. So you need a repository that has been set up as a marketplace with `/plugin-manager:setup`.
-
-If you do not have one yet, create an empty repository on GitHub, clone it and open the folder. Call `/plugin-manager:setup` there and choose "Marketplace". Among other things it asks for the name and the publisher. You set up a marketplace only once; it can hold many plugins.
-
-### Plugin
-
-Every plugin gets its own repository too. Create it on GitHub, clone it, open the folder and call `/plugin-manager:setup`. Choose "Plugin" and name the folder of your marketplace.
-
-The skill asks you step by step for what it needs, for example name, description and licence. After that the shared files are in your repository and the plugin is listed in the marketplace. You commit and push yourself, in both repositories.
-
-### Requirements and skills
-
-First record in `SCOPE.md` what your plugin should and should not do. Then build the skills under `skills/<skill>/`. You need no command of its own for that: you describe to the assistant what you want.
-
-## Test locally
-
-A plugin cannot be installed on its own: Claude and Codex always install from a marketplace. For testing, your marketplace therefore builds a separate development marketplace `<name>-dev` from the folders on your machine and installs from it. It knows where your plugin lies from the local association that `:setup` created. It takes all listed plugins; if the folder of one of them is missing, it stops before it installs anything.
-
-You need just one command for that, in the folder of your plugin:
-
-```bash
-make -C ../<marketplace> install-local TARGET=claude
+```sh
+python3 -B scripts/verify.py --source . --kind plugin            # structure, read-only
+python3 -B scripts/verify.py --source . --kind plugin --review   # scope/source review, read-only
+python3 -B scripts/plugin.py check                               # host manifest without drift
+python3 -B scripts/run_tests.py --kind deterministic             # unit, integration and contract tests
 ```
 
-For Codex use `TARGET=codex`. Open a new session afterwards. Changes you have not committed yet are included. You do not have to generate or check anything first; you do that before you publish.
+- `make verify` and `make verify REVIEW=1` correspond to the first two commands. The review starts no target runtime. If it reports open host evidence (`needs_attention`), scope, rules or checker are not weakened.
+- `make test` (layers `tests/unit`, `tests/integration`, `tests/contracts`) uses fictional fixtures and a fake `npm` only; no network and no real Node. The preview tests start their own local processes on `127.0.0.1` and end only their own, uniquely identified test processes. Skipped tests never count as passed.
+- `tests/external/` (real `npm`, network) belongs to no default layer and runs only through `scripts/run_external_tests.py --approved` after a separate release; without it, it reports `NOT RUN`. Inherited environment variables do not enable it.
+- `tests/native/` and `tests/behavior/` (host and model tests) never run in the default run; no suite has been run (`NOT RUN`). `tests/behavior/edit_cases.md` classifies the source's manual cases without running them.
+- New tests should cover actual risks (broken links, manifest drift) and do not replace a documentation review. Structural checks evidence no product behaviour.
 
-## Commands
+## Packaging
 
-`plugin.json` is the one file you maintain: name, description, author and address of your plugin. Claude reads a file of its own, the **host manifest** `.claude-plugin/plugin.json`. It is generated from `plugin.json`; you never edit it by hand. When you change `plugin.json`, generate it again, otherwise whoever installs from GitHub gets the old state. Which other files belong to your repository is described under [Shared files](files.md).
+There is no ZIP distribution and no package build. Local tests without GitHub:
 
-All commands run in the root of the repository. `make help` lists them too.
-
-| Command | Purpose | Variables |
-| --- | --- | --- |
-| `make sync` | Generate the host manifest from `plugin.json` | |
-| `make check` | Check that the host manifest matches | |
-| `make test` | Deterministic tests | `TEST_GROUP=<name>`: one component only |
-| `make verify` | Read-only structure check | `SOURCE=<folder>`; `REVIEW=1`: also compare with `SCOPE.md` |
-| `make build-skeleton-hashes` | Rebuild the hash files of sync templates; without such templates nothing happens | |
-| `make test-behavior` | Optional model cases, may consume credits | `CLI=claude` or `codex` |
-| `make install-hooks` | Activate the check before every commit for this clone | |
-| `make help` | Show the commands | |
-
-Your own commands belong into `CUSTOM.mk`.
-
-## CI
-
-`.github/workflows/dm-verify.yml` runs on every push, every pull request and on demand. The run fails when a step fails.
-
-| Step | Fails when |
-| --- | --- |
-| `python3 -B scripts/run_tests.py` | a test fails |
-| `python3 -B scripts/plugin.py check` | the host manifest does not match `plugin.json` |
-| `python3 -B scripts/verify/structure.py --source .` | manifests, catalogs, skills or the structure are invalid |
-| `python3 -B scripts/verify/standards.py --source .` | the standards or `AGENTS.md` differ or standard text is copied |
-| `python3 -B scripts/verify/conventions.py --source .` | command files, messages, failure codes or test folders do not fit |
-| `python3 -B scripts/verify/docs.py --source .` | never: missing pages, headings or link targets of the documentation are only warnings |
-| `python3 -B scripts/verify/hashes.py --source .` | hash files do not fit the sync templates |
-
-Your own steps belong into another file under `.github/workflows/`. Locally you check the same with `make test check verify`.
-
-## Shared files
-
-Plugin Manager keeps some files up to date (synced) and creates others only once (seed). `.project/plugins/plugin-manager/skeleton.json` lists the synced files. Do not change them: your own rules belong into `CUSTOM.AGENTS.md`, your own commands into `CUSTOM.mk`, your own CI steps into another file under `.github/workflows/`. If you change a synced file anyway, `/plugin-manager:setup` asks whether to keep it or adopt the template. If you keep `AGENTS.md`, the `SCOPE.md` of a marketplace or a standard under `docs/standards/`, `verify` fails.
-
-## Publish
-
-Before the commit, generate the host manifest again if `plugin.json` changed, and check everything:
-
-```bash
-make sync
+```sh
+make update-local TARGET=claude DRY_RUN=1
 ```
 
-```bash
-make check test verify
-```
+- `install-local`/`update-local` (`TARGET=claude|codex`) create snapshots of the current checkout including uncommitted changes and require the chosen host CLI (`DRY_RUN=1` only creates the snapshot). After edits or branch switches run `update-local` and open a new host session. No commit, push or PR is needed for it. Never copy into host caches.
+- Marketplace management (catalogs, local associations, publication) explicitly belongs to the Plugin Manager (`/plugin-manager`); the Website plugin offers no function for it. Local associations live in the ignored file `.local/marketplace.json` (normal setup through the Plugin Manager's `configure`). Before this stage's catalog change, `make verify` reported under `local_development` that the plugin was not registered in the selected marketplace; after renaming the catalog entry to `website` it reports `complete`. That is a structural check of the local configuration (the file was neither created nor changed in this stage), not evidence of an installation or a host import.
 
-Commit and push to the default branch; hosts install what lies there. There are no versions, tags or releases. Push a new plugin first, then the marketplace with its entry.
+## CI and releases
 
-<hr>
+The prepared CI runs `make test` and `make check-plugin`; its existence evidences no successful run. There are no release Actions, manually maintained versions, tags or plugin ZIPs. Publication happens only after concrete approval via feature branch, commit, push, PR, checks and merge (see the Plugin Manager). This stage performed no commit, push, tag, release or deployment. The locally adjusted catalog entry in `ai.plugins` proves neither a push nor reachability of the plugin repository nor a host import.
 
-This page is created automatically by `/plugin-manager:docs`. Do not edit it by hand.
+## Maintain documentation
+
+German is the default language, English equivalent: statements, commands, limits and status must agree in both languages and are changed together. The pages explain the behaviour and link [SCOPE.md](../../SCOPE.md) instead of duplicating contracts. `docs/documentation.json` points to the canonical sources with the fields the Plugin Manager supports (`source_skill`, `extra_sources`). Examples must be marked as fictional; real screenshots only with host, language and date. No absolute developer paths in user pages. A contract test checks internal links, the correspondence of `docs/de` and `docs/en` and the completeness mapping; it does not replace the technical review.
+
+---
+
+Documentation prepared with Plugin Manager. Source-product ownership remains unchanged.

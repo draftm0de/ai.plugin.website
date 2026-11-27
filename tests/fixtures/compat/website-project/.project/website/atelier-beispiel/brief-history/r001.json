@@ -1,0 +1,74 @@
+{
+  "fields": {
+    "audience": {
+      "status": "confirmed",
+      "value": "Erwachsene, die das Töpfern ausprobieren möchten"
+    },
+    "design_direction": {
+      "status": "confirmed",
+      "value": "warm, schlicht, viel Weißraum"
+    },
+    "materials": {
+      "note": "Fotos fehlen noch",
+      "status": "open",
+      "value": null
+    },
+    "message": {
+      "status": "confirmed",
+      "value": "Mit den Händen zur Ruhe kommen"
+    },
+    "offer": {
+      "status": "confirmed",
+      "value": "Töpferkurse und offene Werkstatt"
+    },
+    "palette": {
+      "status": "confirmed",
+      "value": {
+        "colors": {
+          "accent": "#2f5d6b",
+          "background": "#f7f3ee",
+          "primary": "#8a4b2f"
+        },
+        "name": "Ton",
+        "rationale": "warm wie gebrannter Ton, guter Kontrast"
+      }
+    },
+    "purpose": {
+      "status": "confirmed",
+      "value": "Vorstellung eines erfundenen Keramikateliers mit Kursanfrage"
+    },
+    "site_language": {
+      "status": "confirmed",
+      "value": "de"
+    },
+    "tone": {
+      "status": "confirmed",
+      "value": "herzlich, ruhig, direkt"
+    },
+    "visitor_action": {
+      "status": "confirmed",
+      "value": "Kurs anfragen"
+    }
+  },
+  "palette_proposals": [
+    {
+      "colors": {
+        "accent": "#2f5d6b",
+        "background": "#f7f3ee",
+        "primary": "#8a4b2f"
+      },
+      "name": "Ton",
+      "rationale": "warm wie gebrannter Ton, guter Kontrast"
+    },
+    {
+      "colors": {
+        "background": "#f4f6f6",
+        "primary": "#2f5d6b"
+      },
+      "name": "Glasur",
+      "rationale": "kühl und klar"
+    }
+  ],
+  "revision": 1,
+  "schema_version": 1
+}

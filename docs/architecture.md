@@ -6,7 +6,7 @@
 - `skills/_shared/`: optional shared runtime/rules, no extra SKILL.md.
 - `scripts/`: development, validation and distribution helpers only.
 - `tests/unit/`, `tests/integration/`, `tests/contracts/`: deterministic tests.
-- `tests/behavior/`, `tests/native/`: explicitly started tests only, with a model or with real external tools.
+- `tests/behavior/`, `tests/native/`: explicit model/isolated-host tests only.
 - `tests/fixtures/`, `tests/support/`: fictional data and shared helpers.
 - `docs/`: maintained documentation. Do not duplicate authoritative product facts.
 - `.local/marketplace.json`: ignored machine-local associations, never committed.
@@ -24,3 +24,28 @@ structural checks passing do not prove domain behavior or host acceptance.
 Die Struktur ist eine Entwicklungsregel, keine Garantie für LLM-Verhalten. Das
 bestätigte Zielbild bleibt maßgeblich. Fehlende Belege und tatsächliche Widersprüche
 getrennt berichten; fachliche Erfüllung braucht Source-Review und passende Tests.
+
+## Website plugin / Website-Plugin
+
+- State of website projects (`.project/`, `sites/`, `.claude/launch.json`) belongs to the user's project and is written only by the skill named for it; process state and backups live outside the repository and outside the installed plugin.
+
+
+The cross-skill communication preference lives in the selected website project's
+`.project/operator.json`, separate from its website manifest. The shared
+`operator_language.py` owns only that versioned file; installed plugin files and
+website/content/documentation language settings are never changed by it.
+
+Local website operations use the explicitly selected project folder, not Git discovery.
+`site_common/project_files.py` owns project-local ignore evaluation and safe source
+snapshots. Git is not required or queried. `.gitignore` remains project configuration
+for generated output. Private files and ignored directories are not snapshot inputs.
+
+The guided flow keeps its own versioned state per site in the selected project:
+`.project/website/<site-id>/` (flow record, brief, design revisions). `skills/_shared/scripts/site_common/flowstate.py`
+owns it and `skills/_shared/scripts/flow.py` is its only command line; the skills `plugin-website`, `brief` and
+`design` are instructions around that helper. Prototypes live outside `sites/`. The manifest is version 2 (`name` = site ID,
+optional `domain`); `site_common/consistency.py` checks it against the domain-dependent configuration by text only.
+The plugin has eight skills; `_shared` has no `SKILL.md`.
+
+Der geführte Ablauf hat einen eigenen versionierten Zustand je Site unter `.project/website/<site-id>/`; Prototypen liegen
+außerhalb von `sites/`. Das Manifest ist Version 2 (`name` = Site-ID, optionale `domain`). Das Plugin hat acht Skills.
