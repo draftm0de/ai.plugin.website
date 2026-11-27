@@ -11,7 +11,7 @@ from tests.support import optimize_helpers as h
 import audit
 import store
 import worklist as wl
-from site_common.errors import Stop
+from messages_base import Failure
 
 
 def tree(root: Path) -> dict:
@@ -72,9 +72,9 @@ class Protection(h.AuditCase):
         outside.mkdir()
         os.makedirs(self.root / ".project" / "reports")
         os.symlink(outside, self.rdir())
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.audit()
-        self.assertIn("symlink", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "REPORT_LINK")
         self.assertEqual(list(outside.iterdir()), [])
         self.assertEqual(self.npm_calls(), [])
 
@@ -83,14 +83,14 @@ class Protection(h.AuditCase):
         outside.mkdir()
         self.rdir().mkdir(parents=True)
         os.symlink(outside, self.rdir() / "optimize")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.audit()
         self.assertEqual(list(outside.iterdir()), [])
         os.unlink(self.rdir() / "optimize")
         target = self.tmp / "target.md"
         target.write_text("keep")
         os.symlink(target, self.rdir() / "optimize.md")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.audit()
         self.assertEqual(target.read_text(), "keep")
 
@@ -99,12 +99,12 @@ class Protection(h.AuditCase):
         (self.root / ".project" / "reports").mkdir(parents=True)
         os.rename(self.root / ".project" / "reports", real)
         os.symlink(real, self.root / ".project" / "reports")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.audit()
 
     def test_site_name_cannot_traverse(self):
         for bad in ("../x", "a/b", "", ".hidden", "A B", "a..b"):
-            with self.assertRaises(Stop, msg=bad):
+            with self.assertRaises(Failure, msg=bad):
                 store.site_root(self.root, bad)
 
     def test_foreign_files_in_report_area_stay_untouched(self):
@@ -136,9 +136,9 @@ class DamagedWorklist(h.AuditCase):
     def test_garbage_stops_before_anything_is_built_and_is_not_overwritten(self):
         self.path().parent.mkdir(parents=True)
         self.path().write_text("this is not a work list\n")
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.audit()
-        self.assertIn("no intact machine-readable state block", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "WORKLIST_DAMAGED")
         self.assertEqual(self.path().read_text(), "this is not a work list\n")
         self.assertEqual(self.npm_calls(), [])
         self.assertEqual(self.reports(), [])
@@ -150,9 +150,9 @@ class DamagedWorklist(h.AuditCase):
         self.assertNotEqual(edited, text)
         self.path().write_text(edited)
         for call in (lambda: self.audit(minutes=1), lambda: self.decide(["SEO-002"], "wont-do")):
-            with self.assertRaises(Stop) as ctx:
+            with self.assertRaises(Failure) as ctx:
                 call()
-            self.assertIn("edited by hand", str(ctx.exception))
+            self.assertEqual(ctx.exception.code, "WORKLIST_EDITED")
         self.assertEqual(self.path().read_text(), edited)
 
     def test_state_block_checksum_and_json_damage(self):
@@ -160,12 +160,12 @@ class DamagedWorklist(h.AuditCase):
         text = self.path().read_text()
         cut = text[: text.index("```json") + 40] + "\n```\n<!-- /website-manager-optimize:state -->\n"
         self.path().write_text(cut)
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.audit(minutes=1)
         self.path().write_text(text.replace('"rev": 1', '"rev": 7'))
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.audit(minutes=1)
-        self.assertIn("checksum", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "WORKLIST_TRUNCATED")
 
     def test_worklist_of_another_site_is_refused(self):
         self.audit()
@@ -173,12 +173,12 @@ class DamagedWorklist(h.AuditCase):
         state = self.state()
         state["site"] = "other.test"
         self.path().write_text(wl.render(state))
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.audit(minutes=1)
-        self.assertIn("belongs to site", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "WORKLIST_OTHER_SITE")
 
     def test_decide_without_worklist_stops(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.decide(["SEO-001"], "approved")
 
 
@@ -193,7 +193,7 @@ class Concurrency(h.AuditCase):
         lock.write_text("pid=1")
         with self.assertRaises(store.Conflict) as ctx:
             self.audit(minutes=1)
-        self.assertIn(str(lock), str(ctx.exception))
+        self.assertEqual((ctx.exception.code, ctx.exception.facts["path"]), ("WORKLIST_LOCKED", str(lock)))
         self.assertEqual(self.path().read_text(), before)
         self.assertEqual(self.reports(), ["20261117-144400.md"])
         self.assertEqual(lock.read_text(), "pid=1")
@@ -231,7 +231,7 @@ class Concurrency(h.AuditCase):
 
         with self.assertRaises(store.Conflict) as ctx:
             audit.do_audit(self.root, h.COMPONENT, npm=str(self.npm), now=self.now(2), hooks={"before_replace": meddle})
-        self.assertIn("was written and is valid", str(ctx.exception))
+        self.assertEqual((ctx.exception.code, ctx.exception.kept[0]), ("WORKLIST_CHANGED", "report_without_list"))
         self.assertEqual(self.path().read_text(), marker)
         self.assertEqual(self.reports(), ["20261117-144400.md", "20261117-144600.md"])
 

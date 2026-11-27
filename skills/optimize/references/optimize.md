@@ -8,7 +8,7 @@ Make SEO and accessibility of one site checkable, keep a durable record of every
 
 ## 2. Modes and the approval flow
 
-Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every `STOP:` message (including a failed file operation); `2` when the site must be chosen (`ask` with `options`).
+Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr and nothing to stdout (a failed file operation included). Findings are data, not messages.
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|
@@ -26,8 +26,8 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 
 - `audit.py audit|propose|decide|apply|show [IDs] [--site] [--cwd] [--last] [--root] [--status] [--reason] [--change] [--proposals FILE] [--editorial FILE] [--applied IDs] [--npm PATH]`. The working directory (or `--root`) is the website project; the project is never searched for elsewhere.
 - Site: the shared resolver (named > working directory > only site > last used with confirmation > ask). The skill additionally runs `_shared/scripts/which_site.py` first to learn the site's rule files; **the driver itself does not check that `rules/seo.md` and `rules/accessibility.md` exist**, so the skill stops before the audit if they are missing (the site has no rules yet).
-- The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything else: an invalid manifest or a removed type or field is a `STOP` with the cause before a build, report, work list or lock exists.
-- Prerequisites of an audit and of `apply`: `npm` and Node 22.23.4 or newer (unless `--npm` names a tool); in the site folder `package.json` with a `build` script, `node_modules/` and `package-lock.json`; `dist/`, `node_modules/` and `.astro/` are git-ignored. A gap is reported (`incomplete`, `STOP` for `apply`) with the step for the person (for example `npm ci` in the site folder). **Nothing is ever installed**, not in the project and not in a copy; this holds for `apply` too.
+- The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything else: an invalid manifest or a removed type or field is a stop with the cause before a build, report, work list or lock exists.
+- Prerequisites of an audit and of `apply`: `npm` and Node 22.23.4 or newer (unless `--npm` names a tool); in the site folder `package.json` with a `build` script, `node_modules/` and `package-lock.json`; `dist/`, `node_modules/` and `.astro/` are git-ignored. A gap is reported (`incomplete`, a stop for `apply`) with the step for the person (for example `npm ci` in the site folder). **Nothing is ever installed**, not in the project and not in a copy; this holds for `apply` too.
 - Brand rules (`.project/brand/`) and the site's rules (`<site>/rules/seo.md`, `accessibility.md`) are read before writing any proposed text.
 
 ## 4. Side effects
@@ -70,7 +70,7 @@ The adapter (`findings.py`) adds no criteria: it reads the output of the site's 
 ## 7. Decisions and apply
 
 - `decide ID... --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]`: stores the decision and its log entry only. A finding that already has a decision other than `proposed` is changed only with `--change`; a done finding cannot be decided (until it reappears). A call with several IDs is atomic: one unknown ID changes nothing.
-- `apply ID...`: all IDs must be open, `approved`, with an unchanged `approved_basis` and a proposal that carries a mechanical `edit` (`file`, `find`, `replace`). Otherwise `STOP`, nothing changed. The edit file must be a **non-ignored source file of the selected site** (repo-relative, inside the site folder, no `..`, not absolute, no symbolic link in the path); the search text must occur **exactly once** in the original content and must not be empty; the replacement must differ; every replacement span is located in that original content (never in text produced by another edit of the same request), spans that overlap or contradict each other are refused with a `STOP:` before the first write (no partial application), and an ID named twice is applied once; the file must be UTF-8 text and its line endings stay byte-exact. The prerequisites of section 3 are checked before the first write. Several files are written one by one and restored if a later file fails; the driver stops if any other file changed during the apply. The recheck is run by `apply` itself: the same audit (build, `seo:check`, `a11y:check`, guard). No install, no commit, no push.
+- `apply ID...`: all IDs must be open, `approved`, with an unchanged `approved_basis` and a proposal that carries a mechanical `edit` (`file`, `find`, `replace`). Otherwise a stop, nothing changed. The edit file must be a **non-ignored source file of the selected site** (repo-relative, inside the site folder, no `..`, not absolute, no symbolic link in the path); the search text must occur **exactly once** in the original content and must not be empty; the replacement must differ; every replacement span is located in that original content (never in text produced by another edit of the same request), spans that overlap or contradict each other are refused with a stop before the first write (no partial application), and an ID named twice is applied once; the file must be UTF-8 text and its line endings stay byte-exact. The prerequisites of section 3 are checked before the first write. Several files are written one by one and restored if a later file fails; the driver stops if any other file changed during the apply. The recheck is run by `apply` itself: the same audit (build, `seo:check`, `a11y:check`, guard). No install, no commit, no push.
 - A proposal without a mechanical edit is implemented by hand within the documented scope (one file at a time, nothing else), then rechecked with `audit --applied ID...`; `--applied` accepts only approved, open findings.
 - **A finding moves to the history only when a complete run (build ok, check exit and output valid, guard passed) after a successful build no longer reports it**; the decision and the evidence stay with it (`via: apply` if optimize applied it, otherwise `external`). On a failed build, an incomplete check or a violated guard, the finding stays open and approved with the reason and the next step in its attention note; `deferred` and `wont-do` findings that are no longer reported stay where they are, marked "not reported". Improving within the same approved scope needs no new approval.
 - A done finding that is reported again keeps its ID, gets `reappeared + 1`, goes back to `proposed` with the earlier resolution and the decision log kept, and waits for a new decision.
@@ -88,12 +88,12 @@ Location: `.project/reports/<site>/optimize/<YYYYMMDD-HHMMSS>.md` (local time; t
 
 | Case | Behaviour |
 |---|---|
-| site not resolved | `STOP`/ask, nothing run |
-| damaged, hand-edited, unreadable (not UTF-8), foreign-site or future-version work list | `STOP` before anything is built; the file is not changed |
+| site not resolved | stop or question, nothing run |
+| damaged, hand-edited, unreadable (not UTF-8), foreign-site or future-version work list | stop before anything is built; the file is not changed |
 | work list locked or changed by someone else | `Conflict` stop naming the file; a decision made during an audit is merged, never overwritten; a leftover `.optimize.lock` (killed run) is reported with its path and removed by hand after checking |
-| report path is a symbolic link, site name unsafe | `STOP`, nothing written |
+| report path is a symbolic link, site name unsafe | stop, nothing written |
 | `build` fails or prerequisites are missing | `incomplete`, exit code and output tail (secrets redacted) reported, checks skipped, nothing closed |
-| file-system error while writing | `STOP: a file operation failed (...)`; nothing is reported as done; check `.project/reports/` and `git status` |
+| file-system error while writing | stop; whether anything was written is reported as not known; check `.project/reports/` |
 | interruption | `dist/` may be partial (the next run rebuilds); leftover `.snapshot-*.tmp`/`.optimize-*.tmp` files in the report area are harmless |
 
 ## 9. Permission boundaries

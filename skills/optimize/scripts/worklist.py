@@ -16,17 +16,13 @@ import json
 import re
 
 import findings as fx
-from site_common.errors import Stop
+from messages_base import Failure
 
 FORMAT = "website-manager-optimize-worklist"
 VERSION = 1
 STATUSES = ("proposed", "approved", "deferred", "wont-do")
 BEGIN_RE = re.compile(r"<!-- website-manager-optimize:state sha256=([0-9a-f]{64}) -->\n```json\n(.*?)\n```\n<!-- /website-manager-optimize:state -->\n?", re.S)
 FAMILIES = ("seo", "a11y")
-
-
-class WorklistError(Stop):
-    pass
 
 
 def iso(now) -> str:
@@ -153,7 +149,7 @@ def propose(state: dict, proposals: dict, *, now, report=None) -> dict:
     for ref, raw in proposals.items():
         f = next((x for x in state["findings"] if ref in (x["id"], x["key"])), None)
         if f is None or f["resolution"]:
-            raise Stop(f"no open finding '{ref}' for this proposal; nothing was changed")
+            raise Failure('PROPOSAL_NO_FINDING', value=ref)
     for ref, raw in proposals.items():
         f = next(x for x in state["findings"] if ref in (x["id"], x["key"]))
         if f["status"] == "wont-do":
@@ -335,20 +331,20 @@ def reconcile(state: dict, run: dict, *, now, report: str, proposals=None, edito
 def decide(state: dict, ids, status: str, *, now, reason=None, change=False) -> list:
     """Record a decision per finding ID. Changing an existing decision requires change=True."""
     if status not in STATUSES:
-        raise Stop(f"unknown status '{status}'; allowed: {', '.join(STATUSES)}")
+        raise Failure('DECISION_UNKNOWN_STATUS', value=status)
     messages = []
     by_id = {f["id"]: f for f in state["findings"]}
     for fid in ids:
         f = by_id.get(fid)
         if f is None:
-            raise Stop(f"unknown finding ID '{fid}' (known: {', '.join(sorted(by_id)) or 'none'})")
+            raise Failure('FINDING_UNKNOWN', value=fid, detail="known: " + (", ".join(sorted(by_id)) or "none"))
         if f["resolution"]:
-            raise Stop(f"{fid} is done (history); it can be decided again only if it reappears")
+            raise Failure('FINDING_DONE', value=fid)
         if status == f["status"]:
             messages.append(f"{fid}: already {status}, nothing changed")
             continue
         if f["status"] != "proposed" and not change:
-            raise Stop(f"{fid} is already {f['status']}. Changing an earlier decision needs an explicit instruction (--change).")
+            raise Failure('DECISION_NEEDS_CHANGE', value=fid, status=f["status"])
         f["status"] = status
         f["approved_basis"] = basis_hash(f) if status == "approved" else None
         f["attention"] = None
@@ -460,21 +456,27 @@ def render(state: dict) -> str:
 
 
 def parse(text: str, site: str) -> dict:
-    """Read a work list; Stop with a clear message if it is damaged, edited by hand or for another site."""
+    """Read a work list; a coded failure if it is damaged, edited by hand or for another site."""
+    path = f".project/reports/{site}/optimize.md"
     m = BEGIN_RE.search(text)
     if not m:
-        raise WorklistError("optimize.md has no intact machine-readable state block (damaged or edited). Nothing was changed. Restore it from git or move it aside to start a new list.")
+        raise Failure('WORKLIST_DAMAGED', path=path, detail="no intact machine-readable state block")
     if sha(m.group(2)) != m.group(1):
-        raise WorklistError("optimize.md: the state block does not match its checksum (edited or truncated). Nothing was changed. Restore it from git.")
+        raise Failure('WORKLIST_TRUNCATED', path=path, detail="the state block does not match its checksum")
     try:
         state = json.loads(m.group(2))
     except json.JSONDecodeError as error:
-        raise WorklistError(f"optimize.md: state block is not valid JSON ({error}). Nothing was changed.")
+        raise Failure('WORKLIST_DAMAGED', path=path, detail=f"state block is not valid JSON ({error})") from error
     problems = validate(state, site)
     if problems:
-        raise WorklistError("optimize.md is invalid: " + "; ".join(problems) + ". Nothing was changed.")
+        detail = "; ".join(problems)
+        if problems[0].startswith("unsupported version"):
+            raise Failure('WORKLIST_VERSION', path=path, detail=detail)
+        if problems[0].startswith("belongs to site"):
+            raise Failure('WORKLIST_OTHER_SITE', path=path, detail=detail)
+        raise Failure('WORKLIST_INVALID', path=path, detail=detail)
     if render(state) != text:
-        raise WorklistError("optimize.md was edited by hand (the text differs from its state block). Nothing was changed and no decision was overwritten. Restore the file from git, or change decisions only with `audit.py decide`.")
+        raise Failure('WORKLIST_EDITED', path=path, detail="the text differs from its state block")
     return state
 
 

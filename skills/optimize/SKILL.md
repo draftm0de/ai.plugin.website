@@ -46,11 +46,11 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" <audit|show> [--site <name>] [--editorial <file>] [--applied <ID> ...] [--cwd <dir>] [--last <site-id>] [--root <dir>]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" propose --proposals <file> [--site <name>] [--root <dir>]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" decide <ID> [<ID> ...] --status <proposed|approved|deferred|wont-do> [--reason "<text>"] [--change] [--site <name>] [--root <dir>]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" apply <ID> [<ID> ...] [--site <name>] [--root <dir>]
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" <audit|show> [--site <name>] [--editorial <file>] [--applied <ID> ...] [--cwd <dir>] [--last <site-id>] [--root <dir>] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" propose --proposals <file> [--site <name>] [--root <dir>] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" decide <ID> [<ID> ...] --status <proposed|approved|deferred|wont-do> [--reason "<text>"] [--change] [--site <name>] [--root <dir>] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" apply <ID> [<ID> ...] [--site <name>] [--root <dir>] --language <operator language>
 ```
 
 Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py"` and `test -f "${CLAUDE_SKILL_DIR}/scripts/audit.py"` (Codex: the same checks with the absolute script paths).
@@ -68,7 +68,9 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`. "Don
 
 ## Steps
 
-1. **Site:** `which_site.py [site] ...`. Exit `0`: JSON with `site`, `path`, `rule_files`, ... (if `confirm` is true, say which site you use). Exit `2`: ask the `ask` question with the `options`, then run again. Exit `1` (`STOP: ...`): show it and stop. If `rule_files` lacks `seo.md` or `accessibility.md`, stop: the site has no rules yet.
+Every stop of a script (stderr) and every `incomplete` or `readonly-violated` result (`message`) carries the finished message: write it unchanged; `detail`, reasons and codes are diagnosis.
+
+1. **Site:** `which_site.py [site] ...`. Exit `0`: JSON with `site`, `path`, `rule_files`, ... (if `confirm` is true, say which site you use). Exit `2`: ask the `ask` question with the `options`, then run again. Exit `1`: write the finished message from stderr unchanged and stop. If `rule_files` lacks `seo.md` or `accessibility.md`, stop: the site has no rules yet.
 2. **Audit:** `audit.py audit --site <name>`. It builds into the git-ignored `dist/`, then runs `seo:check` and `a11y:check` **independently** (an SEO error does not hide the accessibility result), reads the process exit codes and compares project source paths and hashes before and after. The JSON `status` is `clean`, `clean-with-warnings`, `errors`, `incomplete` (a tool, dependency, lockfile, build or unreadable output is missing: **never** reported as clean) or `readonly-violated` (a project source file changed during the run: listed, not reverted). Exit `0` only for `clean*`. Report the status honestly, including every `incomplete` reason. If dependencies are missing, say so and give `npm ci` in the site folder for the person to run; this skill does not install. Report the result as passed only for a check that ran in this call and ended with exit `0`.
 3. **Proposals:** for each finding that needs concrete text, read the source file named in the work list and write a draft that follows the rules and the brand voice. Use only facts already on the page; no invented claims, ratings, dates or structured data; no ranking promise; do not pad text to reach a length. Write a proposals file **outside the repository** (scratchpad) as JSON `{"<finding ID or criterion|location|detail>": {"summary", "kind": "draft", "current", "proposed", "edit": {"file", "find", "replace"}, "source", "limits"}}` and store it with `audit.py propose --proposals <file>` (no new run). `edit` makes the proposal mechanically applicable: `file` repo-relative inside the site, `find` text occurring exactly once. Editorial suggestions (judgement, not a check) go in a JSON list passed with `audit --editorial <file>` (`criterion`, `location`, `title`, `evidence`, `proposal`, optional `proposal.verify` `{file, present|absent}` to make one property confirmable). Mark them as editorial; never present them as test results.
 4. **Show:** `audit.py show` lists open, parked and done findings. Present open work with ID, class, location, evidence, proposal and priority. Do not ask for approval of things that are already `approved`.

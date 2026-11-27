@@ -11,7 +11,7 @@ from tests.support import optimize_helpers as h
 import audit
 import store
 import worklist as wl
-from site_common.errors import Stop
+from messages_base import Failure
 
 GOOD_B = "Metrics for service B: exposes runtime state so monitoring systems can collect it and dashboards can chart it over time."
 
@@ -82,25 +82,25 @@ class DecisionRules(h.AuditCase):
     def test_same_decision_is_idempotent_and_changes_need_explicit_flag(self):
         self.decide(["SEO-001"], "approved")
         self.assertIn("already approved", self.decide(["SEO-001"], "approved")["messages"][0])
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.decide(["SEO-001"], "deferred")
-        self.assertIn("--change", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "DECISION_NEEDS_CHANGE")
         self.assertEqual(self.finding("SEO-001")["status"], "approved")
         self.decide(["SEO-001"], "deferred", change=True, reason="later")
         self.assertEqual(self.finding("SEO-001")["status"], "deferred")
         self.assertEqual([e["status"] for e in self.finding("SEO-001")["decision_log"]], ["proposed", "approved", "deferred"])
 
     def test_unknown_id_and_unknown_status(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.decide(["SEO-999"], "approved")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.decide(["SEO-001"], "implemented")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.decide(["SEO-001"], "verified")
         self.assertEqual(self.finding("SEO-001")["status"], "proposed")
 
     def test_failed_batch_changes_nothing(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.decide(["SEO-001", "SEO-999"], "approved")
         self.assertEqual(self.finding("SEO-001")["status"], "proposed")
 
@@ -112,9 +112,9 @@ class ApplyAndRecheck(h.AuditCase):
 
     def test_apply_refuses_unapproved_and_changes_nothing(self):
         before = self.tracked_hashes()
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=1)
-        self.assertIn("not approved", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "APPLY_NOT_APPROVED")
         self.assertEqual(self.tracked_hashes(), before)
 
     def test_concurrent_wont_do_before_apply_blocks_the_source_change(self):
@@ -124,9 +124,9 @@ class ApplyAndRecheck(h.AuditCase):
         def rival():
             self.decide(["SEO-001"], "wont-do", minutes=1, change=True)
 
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=2, hooks={"before_apply": rival})
-        self.assertIn("not approved", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "APPLY_NOT_APPROVED")
         self.assertEqual(self.tracked_hashes(), before)                       # no source change from the stale approval
         self.assertEqual(self.finding("SEO-001")["status"], "wont-do")        # the rival decision survived
         self.assertEqual(self.npm_calls().count("run build"), 1)              # only the first audit built
@@ -166,9 +166,9 @@ class ApplyAndRecheck(h.AuditCase):
 
     def test_apply_does_not_run_on_other_ids_or_without_a_mechanical_edit(self):
         self.decide(["SEO-001", "SEO-002"], "approved")
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-002"], minutes=1)           # approved, but its proposal has no edit
-        self.assertIn("no mechanical edit", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "APPLY_NO_EDIT")
         self.assertEqual(json.loads((self.site / "src" / "content.json").read_text())[2]["description"], h.SHORT_B)
 
     def test_changed_proposal_voids_approval_and_apply_refuses(self):
@@ -179,7 +179,7 @@ class ApplyAndRecheck(h.AuditCase):
         f = self.finding("SEO-001")
         self.assertEqual(f["status"], "proposed")
         self.assertIn("approval void", f["attention"])
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.apply(["SEO-001"], minutes=2)
 
     def test_changed_starting_point_voids_approval(self):
@@ -193,9 +193,9 @@ class ApplyAndRecheck(h.AuditCase):
         self.decide(["SEO-001"], "approved")
         self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.SHORT_A + "x"}], commit=True)
         before = self.tracked_hashes()
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=1)
-        self.assertIn("occurs 0 times", str(ctx.exception))
+        self.assertEqual((ctx.exception.code, ctx.exception.facts["count"]), ("APPLY_TEXT_COUNT", 0))
         self.assertEqual(self.tracked_hashes(), before)
 
     def test_edit_outside_site_or_through_symlink_is_refused(self):
@@ -204,9 +204,9 @@ class ApplyAndRecheck(h.AuditCase):
         self.audit(minutes=1, proposals={"SEO-001": bad})
         self.decide(["SEO-001"], "approved")
         before = self.tracked_hashes()
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=2)
-        self.assertIn("outside the site folder", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "APPLY_PATH_OUTSIDE")
         self.assertEqual(self.tracked_hashes(), before)
 
     def test_recheck_with_build_failure_closes_nothing_and_keeps_approval(self):
@@ -237,7 +237,7 @@ class ApplyAndRecheck(h.AuditCase):
         self.assertEqual(wl.section_of(f), "open")
 
     def test_manual_applied_flag_requires_approved_open_finding(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.audit(minutes=1, applied=("SEO-001",))
         self.decide(["SEO-001"], "approved")
         self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}])
@@ -456,7 +456,7 @@ class CliTests(h.AuditCase):
         self.assertEqual(code, 0, out)
         code, out = self.run_cli("decide", "SEO-001", "--status", "wont-do")
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP:"))
+        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
         code, out = self.run_cli("show")
         self.assertEqual(json.loads(out)["open"][0]["status"], "approved")
         code, out = self.run_cli("apply", "SEO-002", "--npm", str(self.npm))
@@ -484,7 +484,7 @@ class Propose(h.AuditCase):
         r = a.do_propose(self.root, h.COMPONENT, {"seo.description-too-short|/a.html|": self.proposal_for("A different text.")}, now=self.now(2))
         self.assertEqual(r["changes"]["approval_void"], ["SEO-001"])
         self.assertEqual(self.finding("SEO-001")["status"], "proposed")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             a.do_propose(self.root, h.COMPONENT, {"SEO-404": {"summary": "x"}}, now=self.now(3))
 
     def test_propose_ignores_wont_do(self):

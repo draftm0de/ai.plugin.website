@@ -12,7 +12,7 @@ import stat
 from unittest import mock
 
 from tests.support import optimize_helpers as h
-from site_common.errors import Stop
+from messages_base import Failure
 import audit
 
 
@@ -120,9 +120,9 @@ class VersionedLinks(LinkCase):
         proposal = {"summary": "edit", "kind": "draft", "proposed": "x", "edit": {"file": self.rel, "find": "external", "replace": "changed"}}
         self.audit(proposals={"seo.description-too-short|/a.html|": proposal})
         self.decide(["SEO-001"], "approved")
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=1)
-        self.assertIn("symlink", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "APPLY_PATH_LINK")
         self.assertIn("never be read", self.secret.read_text())
 
 

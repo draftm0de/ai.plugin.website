@@ -459,6 +459,164 @@ CATALOGUE = {
         "{path} no longer is the result of this edit", "{path} nicht mehr das Ergebnis dieser Bearbeitung ist",
         "Please compare the file with the backup and order the change again",
         "Bitte vergleiche die Datei mit der Sicherung und beauftrage die Änderung neu"),
+    # ---- optimize
+    'REPORT_LINK': _entry(
+        "{path} is a symbolic link, and report paths must stay inside the project",
+        "{path} ein symbolischer Link ist und Berichtspfade im Projekt bleiben müssen",
+        "Please replace that link by a real folder yourself", "Bitte ersetze diesen Link selbst durch einen echten Ordner"),
+    'SITE_NAME_UNUSABLE': _entry(
+        "the website name '{value}' cannot be used as a folder name for reports",
+        "der Website-Name '{value}' nicht als Ordnername für Berichte taugt", *_REPAIR_LIST),
+    'REPORT_NOT_FOLDER': _entry(
+        "{path} exists but is not a folder", "{path} existiert, aber kein Ordner ist",
+        "Please move that entry away yourself", "Bitte verschiebe diesen Eintrag selbst"),
+    'REPORT_OUTSIDE': _entry(
+        "the report folder {path} would lie outside the project", "der Berichtsordner {path} außerhalb des Projekts läge",
+        "Please remove the link that leads out of the project", "Bitte entferne den Link, der aus dem Projekt führt"),
+    'REPORT_NO_NAME': _entry(
+        "no free name is left for a new report in {path}", "in {path} kein Name mehr für einen neuen Bericht frei ist",
+        "Please wait a moment", "Bitte warte einen Moment"),
+    'WORKLIST_UNREADABLE': _entry(
+        "the work list {path} cannot be read", "die Arbeitsliste {path} nicht gelesen werden kann",
+        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
+    'WORKLIST_DAMAGED': _entry(
+        "the work list {path} is incomplete: it was damaged or edited", "die Arbeitsliste {path} unvollständig ist: sie wurde beschädigt oder bearbeitet",
+        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
+    'WORKLIST_TRUNCATED': _entry(
+        "the work list {path} was edited or cut off", "die Arbeitsliste {path} bearbeitet oder abgeschnitten wurde",
+        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
+    'WORKLIST_EDITED': _entry(
+        "the work list {path} was edited by hand; no decision was overwritten",
+        "die Arbeitsliste {path} von Hand bearbeitet wurde; keine Entscheidung wurde überschrieben",
+        "Please restore the file and change decisions only through optimize",
+        "Bitte stelle die Datei wieder her und ändere Entscheidungen nur über optimize"),
+    'WORKLIST_INVALID': _entry(
+        "the content of the work list {path} is not valid", "der Inhalt der Arbeitsliste {path} ungültig ist",
+        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
+    'WORKLIST_OTHER_SITE': _entry(
+        "the work list {path} belongs to a different website", "die Arbeitsliste {path} zu einer anderen Website gehört",
+        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
+    'WORKLIST_VERSION': _entry(
+        "the work list {path} has a format this version does not read", "die Arbeitsliste {path} ein Format hat, das diese Version nicht liest",
+        "Please move that file aside to start a new list; it is never converted",
+        "Bitte verschiebe diese Datei, um eine neue Liste zu beginnen; sie wird nie umgewandelt"),
+    'WORKLIST_LOCKED': _entry(
+        "another optimize run holds {path}", "ein anderer optimize-Lauf {path} belegt",
+        "Please wait for that run; if none is active because it was ended, remove that file by hand",
+        "Bitte warte auf diesen Lauf; läuft keiner mehr, weil er beendet wurde, entferne diese Datei von Hand"),
+    'WORKLIST_CHANGED': _entry(
+        "{path} was changed while this run was working; nothing in it was overwritten",
+        "{path} während dieses Laufs geändert wurde; nichts darin wurde überschrieben",
+        "Please run the command again", "Bitte führe den Befehl noch einmal aus"),
+    'NO_WORKLIST': _entry(
+        "there is no work list for the website {site} yet", "es für die Website {site} noch keine Arbeitsliste gibt",
+        "Please run an audit first", "Bitte führe zuerst ein Audit aus"),
+    'PROPOSAL_NO_FINDING': _entry(
+        "no open finding '{value}' exists for this proposal", "es für diesen Vorschlag keinen offenen Befund '{value}' gibt",
+        "Please name an open finding", "Bitte nenne einen offenen Befund"),
+    'DECISION_UNKNOWN_STATUS': _entry(
+        "'{value}' is not a decision; there are proposed, approved, deferred and wont-do",
+        "'{value}' keine Entscheidung ist; es gibt proposed, approved, deferred und wont-do",
+        "Please name one of these decisions", "Bitte nenne eine dieser Entscheidungen"),
+    'FINDING_UNKNOWN': _entry(
+        "there is no finding '{value}'", "es keinen Befund '{value}' gibt",
+        "Please name a finding from the work list", "Bitte nenne einen Befund aus der Arbeitsliste"),
+    'FINDING_DONE': _entry(
+        "{value} is already done and part of the history", "{value} schon erledigt und Teil der Historie ist",
+        "Please choose an open finding; a finished one can be decided again only if it reappears",
+        "Bitte wähle einen offenen Befund; ein erledigter kann erst wieder entschieden werden, wenn er erneut auftritt"),
+    'DECISION_NEEDS_CHANGE': _entry(
+        "{value} is already {status}, and changing an earlier decision needs an explicit instruction",
+        "{value} schon {status} ist und das Ändern einer früheren Entscheidung einen ausdrücklichen Auftrag braucht",
+        "Please say explicitly that the decision should change (--change)",
+        "Bitte sage ausdrücklich, dass die Entscheidung geändert werden soll (--change)"),
+    'APPLIED_NOT_APPROVED': _entry(
+        "{value} is not an approved, open finding", "{value} kein freigegebener, offener Befund ist",
+        "Please approve the proposal first", "Bitte gib zuerst den Vorschlag frei"),
+    'APPLY_NOT_APPROVED': _entry(
+        "{value} is {status}, not approved", "{value} nicht freigegeben, sondern {status} ist",
+        "Please approve the documented proposal first", "Bitte gib zuerst den dokumentierten Vorschlag frei"),
+    'APPLY_APPROVAL_VOID': _entry(
+        "the proposal or the starting point of {value} changed since the approval",
+        "sich Vorschlag oder Ausgangslage von {value} seit der Freigabe geändert haben",
+        "Please decide about it again", "Bitte entscheide erneut darüber"),
+    'APPLY_NO_EDIT': _entry(
+        "the proposal of {value} contains no change that can be applied automatically",
+        "der Vorschlag zu {value} keine Änderung enthält, die automatisch umgesetzt werden kann",
+        "Please implement the approved scope by hand and then run an audit with --applied {value}",
+        "Bitte setze den freigegebenen Umfang von Hand um und führe dann ein Audit mit --applied {value} aus"),
+    'APPLY_EMPTY_TEXT': _entry(
+        "{value}: the text to replace is empty", "bei {value} der zu ersetzende Text leer ist",
+        "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
+    'APPLY_NO_CHANGE': _entry(
+        "{value}: the proposal does not change anything", "der Vorschlag zu {value} nichts ändert",
+        "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
+    'APPLY_TEXT_COUNT': _entry(
+        "{value}: the text to replace occurs {count} times in {path} instead of exactly once",
+        "bei {value} der zu ersetzende Text {count}-mal statt genau einmal in {path} vorkommt",
+        "Please check whether it was applied already or the file changed, then renew the proposal",
+        "Bitte prüfe, ob er schon umgesetzt wurde oder sich die Datei geändert hat, und erneuere dann den Vorschlag"),
+    'APPLY_OVERLAP': _entry(
+        "{value} change overlapping text in {path}, which contradicts itself",
+        "{value} überlappenden Text in {path} ändern und sich damit widersprechen",
+        "Please approve only one of them or renew a proposal", "Bitte gib nur einen davon frei oder erneuere einen Vorschlag"),
+    'APPLY_OTHER_FILES_CHANGED': _entry(
+        "files outside the approved scope changed while applying: {path}",
+        "sich beim Umsetzen Dateien außerhalb des freigegebenen Umfangs geändert haben: {path}",
+        "Please check these files", "Bitte prüfe diese Dateien"),
+    'APPLY_PATH_INVALID': _entry(
+        "the file '{path}' of the proposal must be a relative path inside the website",
+        "die Datei '{path}' des Vorschlags ein relativer Pfad innerhalb der Website sein muss",
+        "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
+    'APPLY_PATH_OUTSIDE': _entry(
+        "the file '{path}' of the proposal is outside the site folder {site}",
+        "die Datei '{path}' des Vorschlags außerhalb des Website-Ordners {site} liegt",
+        "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
+    'APPLY_PATH_LINK': _entry(
+        "the file '{path}' of the proposal passes through a symbolic link",
+        "der Pfad '{path}' des Vorschlags durch einen symbolischen Link führt",
+        "Please name the real file in the proposal", "Bitte nenne im Vorschlag die echte Datei"),
+    'APPLY_FILE_MISSING': _entry(
+        "the file '{path}' of the proposal does not exist", "die Datei '{path}' des Vorschlags nicht existiert",
+        "Please renew the proposal", "Bitte erneuere den Vorschlag"),
+    'APPLY_FILE_PRIVATE': _entry(
+        "the file '{path}' is private or ignored, and apply only changes source files of the project",
+        "die Datei '{path}' privat oder ausgeschlossen ist und apply nur Quelldateien des Projekts ändert",
+        "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
+    'APPLY_FILE_NOT_TEXT': _entry(
+        "the file '{path}' cannot be read as UTF-8 text", "die Datei '{path}' nicht als UTF-8-Text gelesen werden kann",
+        "Please change that file by hand", "Bitte ändere diese Datei von Hand"),
+    'INPUT_UNREADABLE': _entry(
+        "the input file {path} cannot be read", "die Eingabedatei {path} nicht gelesen werden kann",
+        "Please provide it again", "Bitte stelle sie erneut bereit"),
+    'TOOL_MISSING': _entry(
+        "the tool {tool} was not found", "das Werkzeug {tool} nicht gefunden wurde",
+        "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
+    'NODE_TOO_OLD': _entry(
+        "Node {value} is older than the required {least}", "Node {value} älter als die verlangte Version {least} ist",
+        "Please install a newer Node.js", "Bitte installiere ein neueres Node.js"),
+    'AUDIT_NEEDS_PACKAGES': {
+        "cause": {"en": "the packages of the website are not installed in {path}", "de": "die Pakete der Website in {path} nicht installiert sind"},
+        "fix": {"en": "Please run this in the folder {path}, in a terminal", "de": "Bitte führe dies im Ordner {path} in einem Terminal aus"},
+        "commands": ["npm ci"]},
+    'AUDIT_NEEDS_LOCKFILE': {
+        "cause": {"en": "{path} has no package-lock.json, so the installation cannot be repeated exactly",
+                  "de": "in {path} keine package-lock.json liegt und die Installation damit nicht genau wiederholbar ist"},
+        "fix": {"en": "Please run this in the folder {path}, in a terminal, and review the new file",
+                "de": "Bitte führe dies im Ordner {path} in einem Terminal aus und prüfe die neue Datei"},
+        "commands": ["npm install"]},
+    'AUDIT_BUILD_FAILED': _entry(
+        "the build of the website {site} failed or produced no output", "der Build der Website {site} fehlgeschlagen ist oder nichts erzeugt hat",
+        "Please repair the reported error", "Bitte behebe den gemeldeten Fehler"),
+    'AUDIT_CHECK_INCOMPLETE': _entry(
+        "the check {value} of the website {site} could not be carried out or read",
+        "die Prüfung {value} der Website {site} nicht ausgeführt oder gelesen werden konnte",
+        "Please look at the reason in the report and repair it", "Bitte sieh dir den Grund im Bericht an und behebe ihn"),
+    'AUDIT_CHANGED_FILES': _entry(
+        "the checks changed project files although they may only read: {path}",
+        "die Prüfungen Projektdateien geändert haben, obwohl sie nur lesen dürfen: {path}",
+        "Please check these files and repair the check that changed them",
+        "Bitte prüfe diese Dateien und repariere die Prüfung, die sie geändert hat"),
 }
 
 QUESTIONS = {
@@ -483,6 +641,12 @@ CHANGED = {
     'not_restored': {"en": "These could not be restored: {paths}.", "de": "Folgendes konnte nicht wiederhergestellt werden: {paths}."},
     'registration_kept': {"en": "The written files and the entry in the website list stay.",
                           "de": "Die geschriebenen Dateien und der Eintrag in der Website-Liste bleiben erhalten."},
+    'report_written': {"en": "A report was written; no website file was changed.",
+                       "de": "Ein Bericht wurde geschrieben; keine Website-Datei wurde geändert."},
+    'report_without_list': {"en": "The report {path} was written; the work list was not updated.",
+                            "de": "Der Bericht {path} wurde geschrieben; die Arbeitsliste wurde nicht aktualisiert."},
+    'approved_written': {"en": "The approved changes were written to the website.",
+                         "de": "Die freigegebenen Änderungen wurden in die Website geschrieben."},
     'newer_kept': {"en": "Nothing was written over it; the newer content and the backup in {path} are kept.",
                    "de": "Es wurde nichts überschrieben; der neuere Inhalt und die Sicherung in {path} bleiben erhalten."},
     'page_written': {"en": "The changes already written to {path} are kept.", "de": "Die schon in {path} geschriebenen Änderungen bleiben erhalten."},

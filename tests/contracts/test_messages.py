@@ -72,7 +72,7 @@ class CatalogueTests(unittest.TestCase):
                     self.assertNotRegex(entry["cause"]["de"] + " " + entry["fix"]["de"], r"\b(Sie|Ihr|Ihre|Ihren|Ihnen)\b", code)
 
     def test_every_raised_code_has_an_entry_and_receives_its_facts(self):
-        for file, line, code, keywords in raise_sites("Failure"):
+        for file, line, code, keywords in raise_sites("Failure") + raise_sites("Conflict"):
             self.assertIn(code, website_messages.CATALOGUE, f"{file}:{line}")
             if keywords is None:
                 continue
@@ -86,7 +86,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(set(entry), set(messages_base.LANGUAGES), code)
 
     def test_no_entry_is_unused(self):
-        used = {code for _, _, code, _ in raise_sites("Failure") + raise_sites("Ask")}
+        used = {code for _, _, code, _ in raise_sites("Failure") + raise_sites("Conflict") + raise_sites("Ask")}
         self.assertEqual(sorted((set(OWN) | set(website_messages.QUESTIONS)) - used), [])
 
 

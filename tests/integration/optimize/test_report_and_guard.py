@@ -7,7 +7,7 @@ import json
 import os
 
 from tests.support import optimize_helpers as h
-from site_common.errors import Stop
+from messages_base import Failure
 import worklist as wl
 
 
@@ -235,7 +235,7 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
                              ("apply", "SEO-001", "--npm", str(self.npm))):
                     code, out = self.cli(*args)
                     self.assertEqual(code, 1, (how, args, out))
-                    self.assertTrue(out.startswith("STOP:"), (how, args, out))
+                    self.assertTrue(out.startswith("The optimize action could not be completed, because "), (how, args, out))
                     self.assertNotIn("Traceback", out, (how, args))
                 self.assertEqual(len(self.npm_calls()), calls, f"{how}: a build ran although the work list is damaged")
                 self.assertEqual(self.reports(), reports, how)
@@ -251,7 +251,7 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
         self.path().write_text(wl.render(state))
         code, out = self.cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertIn("unsupported version", out)
+        self.assertIn("has a format this version does not read", out)
 
     def test_the_work_list_format_markers_are_the_unchanged_project_data_format(self):
         self.audit()

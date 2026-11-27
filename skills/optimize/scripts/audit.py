@@ -7,13 +7,14 @@
   audit.py apply  ID [ID ...]            (only approved findings whose proposal carries a mechanical edit)
   audit.py show                          (validate and summarise the work list; changes nothing)
 
-Exit codes: 0 clean / clean-with-warnings / done, 1 errors / incomplete / readonly-violated / STOP, 2 ASK (site).
+`--language` sets the language of messages and questions.
+Exit codes: 0 clean / clean-with-warnings / done, 1 errors / incomplete / readonly-violated / stopped, 2 a question (site).
+An incomplete or readonly-violated result carries the finished message (`code`, `message`); a stop writes it to stderr.
 
 An audit builds into the git-ignored dist/, runs the site's `seo:check` and `a11y:check` independently,
 reads their real exit codes, writes an immutable snapshot report and reconciles the work list. It never
 edits site content, never installs dependencies and never runs git write commands.
 """
-import argparse
 import difflib
 import json
 import os
@@ -35,8 +36,8 @@ import store  # noqa: E402
 import worklist as wl  # noqa: E402
 from site_common import manifest, sites, project_files  # noqa: E402
 import website_messages  # noqa: E402
-from messages_base import Failure  # noqa: E402
-from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
+from messages_base import Failure, plugin_name_from  # noqa: E402
+from site_common.errors import EXIT_OK, Ask  # noqa: E402
 
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
@@ -89,40 +90,53 @@ def display(argv) -> str:
     return " ".join(Path(argv[0]).name if i == 0 else a for i, a in enumerate(argv))
 
 
+class Gap(str):
+    """A missing prerequisite: the line the report names, plus the failure a message names."""
+
+    def __new__(cls, text, failure):
+        self = super().__new__(cls, text)
+        self.failure = failure
+        return self
+
+
 def prerequisites(root: Path, site_path: str, npm) -> tuple:
     """Return (problems, npm_argv0). Nothing is installed; every gap is reported."""
     problems = []
     site = root / site_path
     npm_path = npm or shutil.which("npm")
     if not npm_path:
-        problems.append("npm not found on PATH")
+        problems.append(Gap("npm not found on PATH", Failure('TOOL_MISSING', tool="npm")))
     elif not npm:
         node = shutil.which("node")
         if not node:
-            problems.append("node not found on PATH")
+            problems.append(Gap("node not found on PATH", Failure('TOOL_MISSING', tool="node")))
         else:
             out = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
             m = re.match(r"v(\d+)\.(\d+)\.(\d+)", out)
             if not m or tuple(int(x) for x in m.groups()) < NODE_MIN:
-                problems.append(f"Node {out or 'unknown'} is older than {'.'.join(map(str, NODE_MIN))} (package.json engines)")
+                least = ".".join(map(str, NODE_MIN))
+                problems.append(Gap(f"Node {out or 'unknown'} is older than {least} (package.json engines)",
+                                    Failure('NODE_TOO_OLD', value=out or "unknown", least=least)))
     pkg = site / "package.json"
     scripts = {}
     if not pkg.is_file():
-        problems.append(f"{site_path}/package.json missing")
+        problems.append(Gap(f"{site_path}/package.json missing", Failure('PACKAGE_MISSING', path=str(pkg))))
     else:
         try:
             scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
         except json.JSONDecodeError:
-            problems.append(f"{site_path}/package.json is not valid JSON")
+            problems.append(Gap(f"{site_path}/package.json is not valid JSON", Failure('FILE_NOT_JSON', path=str(pkg))))
     if "build" not in scripts:
-        problems.append("package.json has no 'build' script")
+        problems.append(Gap("package.json has no 'build' script", Failure('PACKAGE_NO_BUILD', path=str(pkg))))
     if not (site / "node_modules").is_dir():
-        problems.append(f"dependencies missing: {site_path}/node_modules does not exist. This audit never installs; run `npm ci` in {site_path} yourself, then audit again")
+        problems.append(Gap(f"dependencies missing: {site_path}/node_modules does not exist. This audit never installs; run `npm ci` in {site_path} yourself, then audit again",
+                            Failure('AUDIT_NEEDS_PACKAGES', path=str(site))))
     if not (site / "package-lock.json").is_file():
-        problems.append("no package-lock.json: dependencies cannot be installed reproducibly")
+        problems.append(Gap("no package-lock.json: dependencies cannot be installed reproducibly", Failure('AUDIT_NEEDS_LOCKFILE', path=str(site))))
     for folder in ("dist", "node_modules", ".astro"):
         if not project_files.is_ignored(root, f"{site_path}/{folder}/x"):
-            problems.append(f"{site_path}/{folder}/ is not git-ignored: declare build output in the project-local .gitignore")
+            problems.append(Gap(f"{site_path}/{folder}/ is not git-ignored: declare build output in the project-local .gitignore",
+                                Failure('OUTPUT_NOT_IGNORED', path=f"{site_path}/{folder}")))
     return problems, npm_path
 
 
@@ -299,7 +313,7 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
         if mode == "apply":
             break                                          # do_apply already checked under the lock; re-validated at commit
         if not f or f["status"] != "approved" or f["resolution"]:
-            raise Stop(f"{fid} is not an approved, open finding; --applied only closes the recheck of an approved proposal")
+            raise Failure('APPLIED_NOT_APPROVED', value=fid)
     run = execute(root, component, npm, hooks)
     if hooks and hooks.get("before_commit"):
         hooks["before_commit"]()
@@ -330,15 +344,37 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
         try:
             store.replace_worklist(root, site, text, sha)
         except store.Conflict as error:
-            raise store.Conflict(f"{error} The snapshot {report_path} was written and is valid; the work list was not updated.")
+            error.kept = ("report_without_list", {"path": str(report_path)})
+            raise
     wl_path = store.worklist_path(root, site)
     counts = {s: sum(1 for f in new_state["findings"] if wl.section_of(f) == s) for s in ("open", "parked", "history")}
-    return {"site": site, "status": run["status"], "exit_code": 0 if run["status"] in ("clean", "clean-with-warnings") else 1,
+    result_of_run = {"site": site, "status": run["status"], "exit_code": 0 if run["status"] in ("clean", "clean-with-warnings") else 1,
             "report": str(report_path.relative_to(root)), "worklist": str(wl_path.relative_to(root)),
             "checks": {f: {"complete": v["complete"], "exit": v["exit"], "reason": v["reason"]} for f, v in run["families"].items()},
             "build_exit": run["build"]["exit"] if run["build"] else None,
             "changes": {k: v for k, v in result["changes"].items() if v}, "counts": counts, "rebased": rebased,
             "readonly_violations": run["changed"]}
+    failure = run_failure(component, run, root)
+    if failure:                      # incomplete or readonly-violated: the finished message is added where it is printed (R7)
+        failure.kept = ("approved_written" if mode == "apply" else "report_written", {})
+        result_of_run["code"], result_of_run["failure"] = failure.code, failure
+    return result_of_run
+
+
+def run_failure(component: dict, run: dict, root: Path):
+    """The failure of a run that could not vouch for the site; None for a run with a result (findings are data)."""
+    site = component["name"]
+    if run["status"] == "readonly-violated":
+        return Failure('AUDIT_CHANGED_FILES', path=", ".join(run["changed"]))
+    if run["status"] != "incomplete":
+        return None
+    if run["prereq"]:
+        first = run["prereq"][0].failure
+        return Failure(first.code, **first.facts)
+    if not run["build"] or run["build"]["exit"] != 0 or not (root / component["path"] / "dist").is_dir():
+        return Failure('AUDIT_BUILD_FAILED', site=site)
+    family = next(name for name, result in run["families"].items() if not result["complete"])
+    return Failure('AUDIT_CHECK_INCOMPLETE', value=family, site=site)
 
 
 # ------------------------------------------------------------------ decide / apply / show
@@ -351,7 +387,7 @@ def do_decide(root: Path, component: dict, ids, status, *, reason=None, change=F
     with store.Lock(root, site):
         text, sha = store.read_worklist(root, site)
         if text is None:
-            raise Stop(f"no work list yet for {site}: run an audit first")
+            raise Failure('NO_WORKLIST', site=site)
         state = wl.parse(text, site)
         rev = state["rev"]
         messages = wl.decide(state, ids, status, now=now, reason=reason, change=change)
@@ -370,7 +406,7 @@ def do_propose(root: Path, component: dict, proposals: dict, *, now=None) -> dic
     with store.Lock(root, site):
         text, sha = store.read_worklist(root, site)
         if text is None:
-            raise Stop(f"no work list yet for {site}: run an audit first")
+            raise Failure('NO_WORKLIST', site=site)
         state = wl.parse(text, site)
         changes = wl.propose(state, proposals, now=now)
         if changes["proposal_changed"]:
@@ -381,18 +417,18 @@ def do_propose(root: Path, component: dict, proposals: dict, *, now=None) -> dic
 def _edit_target(root: Path, site_path: str, rel: str) -> Path:
     p = Path(rel)
     if p.is_absolute() or ".." in p.parts:
-        raise Stop(f"edit path '{rel}' must be relative and inside the site")
+        raise Failure('APPLY_PATH_INVALID', path=rel)
     if not rel.startswith(site_path.rstrip("/") + "/"):
-        raise Stop(f"edit path '{rel}' is outside the site folder {site_path}")
+        raise Failure('APPLY_PATH_OUTSIDE', path=rel, site=site_path)
     current = root
     for part in p.parts:
         current = current / part
         if current.is_symlink():
-            raise Stop(f"edit path '{rel}' passes through a symlink")
+            raise Failure('APPLY_PATH_LINK', path=rel)
     if not current.is_file():
-        raise Stop(f"edit file '{rel}' does not exist")
+        raise Failure('APPLY_FILE_MISSING', path=rel)
     if project_files.private(p.parts) or project_files.IgnoreRules(root).ignored(rel):
-        raise Stop(f"edit file '{rel}' is private or ignored; apply only changes project source files")
+        raise Failure('APPLY_FILE_PRIVATE', path=rel)
     return current
 
 
@@ -401,7 +437,7 @@ def _read_exact(path: Path, rel: str) -> str:
     try:
         return path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        raise Stop(f"edit file '{rel}' cannot be read as UTF-8 text ({error}); nothing was changed")
+        raise Failure('APPLY_FILE_NOT_TEXT', path=rel, detail=str(error)) from error
 
 
 def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None) -> dict:
@@ -421,19 +457,20 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
         for fid in ids:
             f = by_id.get(fid)
             if f is None:
-                raise Stop(f"unknown finding ID '{fid}'")
+                raise Failure('FINDING_UNKNOWN', value=fid)
             if f["resolution"]:
-                raise Stop(f"{fid} is already done")
+                raise Failure('FINDING_DONE', value=fid)
             if f["status"] != "approved":
-                raise Stop(f"{fid} is {f['status']}, not approved: nothing is changed. Approve the documented proposal first.")
+                raise Failure('APPLY_NOT_APPROVED', value=fid, status=f["status"])
             if f["approved_basis"] != wl.basis_hash(f):
-                raise Stop(f"{fid}: proposal or starting point changed since the approval; decide again")
+                raise Failure('APPLY_APPROVAL_VOID', value=fid)
             if not f["proposal"]["edits"]:
-                raise Stop(f"{fid}: its proposal has no mechanical edit; implement the approved scope by hand, then run `audit --applied {fid}`")
+                raise Failure('APPLY_NO_EDIT', value=fid)
             plan.append(f)
         problems, _ = prerequisites(root, site_path, npm)
         if problems:
-            raise Stop("cannot verify an applied change, so nothing was changed: " + "; ".join(problems))
+            first = problems[0].failure                    # a change that cannot be verified is not written
+            raise Failure(first.code, detail="; ".join(problems), **first.facts)
         originals, spans = {}, {}
         for f in plan:
             for e in f["proposal"]["edits"]:
@@ -442,12 +479,12 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
                     originals[path] = _read_exact(path, e["file"])
                 content = originals[path]
                 if not e["find"]:
-                    raise Stop(f"{f['id']}: the text to replace is empty")
+                    raise Failure('APPLY_EMPTY_TEXT', value=f["id"])
                 if e["find"] == e["replace"]:
-                    raise Stop(f"{f['id']}: edit does not change anything")
+                    raise Failure('APPLY_NO_CHANGE', value=f["id"])
                 n = content.count(e["find"])
                 if n != 1:
-                    raise Stop(f"{f['id']}: the text to replace occurs {n} times in {e['file']} (needs exactly 1). Already applied, or the file changed; nothing was changed")
+                    raise Failure('APPLY_TEXT_COUNT', value=f["id"], count=n, path=e["file"])
                 start = content.find(e["find"])
                 spans.setdefault(path, []).append((start, start + len(e["find"]), e["replace"], f["id"], e["file"]))
         # every span refers to the ORIGINAL content; overlapping or contradicting spans are refused before the first write
@@ -455,7 +492,7 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
             items.sort()
             for (s1, e1, _, id1, rel), (s2, e2, _, id2, _) in zip(items, items[1:]):
                 if s2 < e1:
-                    raise Stop(f"{id1} and {id2} change overlapping text in {rel}: contradicting request, nothing was changed")
+                    raise Failure('APPLY_OVERLAP', value=f"{id1} and {id2}", path=rel)
         exclude = f"{store.REPORTS.as_posix()}/{site}/"
         s0 = source_state(root, exclude)
         contents = dict(originals)
@@ -491,9 +528,15 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
         s1 = source_state(root, exclude)
         stray = [c for c in state_diff(s0, s1) if c not in files and not c.startswith("git status")]
         if stray:
-            raise Stop("files other than the approved scope changed during apply: " + ", ".join(stray))
-    return do_audit(root, component, npm=npm, now=now, applied=tuple(ids), mode="apply",
-                    applied_info={"ids": list(ids), "files": files, "diff": diff}, hooks=hooks)
+            failure = Failure('APPLY_OTHER_FILES_CHANGED', path=", ".join(stray))
+            failure.kept = ("approved_written", {})
+            raise failure
+    try:
+        return do_audit(root, component, npm=npm, now=now, applied=tuple(ids), mode="apply",
+                        applied_info={"ids": list(ids), "files": files, "diff": diff}, hooks=hooks)
+    except Failure as failure:
+        failure.kept = ("approved_written", {})          # the source change is already on disk
+        raise
 
 
 def summarize(root: Path, component: dict) -> dict:
@@ -501,7 +544,7 @@ def summarize(root: Path, component: dict) -> dict:
     now = datetime.now().astimezone()
     text, sha = store.read_worklist(root.resolve(), site)
     if text is None:
-        return {"site": site, "worklist": None, "message": "no work list yet"}
+        return {"site": site, "worklist": None, "detail": "no work list yet"}
     state = wl.parse(text, site)
     rows = lambda sec: [{"id": f["id"], "title": f["title"], "location": f["location"], "class": f["class"], "status": f["status"], "attention": f["attention"]}
                         for f in sorted(state["findings"], key=lambda x: x["id"]) if wl.section_of(f) == sec]
@@ -511,8 +554,7 @@ def summarize(root: Path, component: dict) -> dict:
 
 # ------------------------------------------------------------------ CLI
 
-def parse_args(argv):
-    p = argparse.ArgumentParser(prog="audit.py")
+def configure(p):
     p.add_argument("command", choices=["audit", "propose", "decide", "apply", "show"])
     p.add_argument("ids", nargs="*", help="finding IDs (decide, apply)")
     p.add_argument("--site")
@@ -526,54 +568,66 @@ def parse_args(argv):
     p.add_argument("--editorial", help="JSON file: list of editorial suggestions")
     p.add_argument("--applied", nargs="*", default=[], help="approved IDs implemented by hand, to be rechecked")
     p.add_argument("--npm", help="path of the npm executable (default: PATH)")
-    return p.parse_args(argv)
 
 
 def read_json(path):
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise Stop(f"cannot read {path}: {error}")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise Failure('INPUT_UNREADABLE', path=str(path), detail=str(error)) from error
 
 
-def main(argv=None) -> int:
-    args = parse_args(argv)
-    try:
-        root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-        component = sites.resolve(sites.load(root), root, args.site, args.cwd, args.last)["component"]
-        manifest.require_consistent(root, component)     # contradictions stop before build, report or worklist
-        if args.command == "audit":
-            result = do_audit(root, component, npm=args.npm, applied=tuple(args.applied),
-                              proposals=read_json(args.proposals) if args.proposals else None,
-                              editorial=read_json(args.editorial) if args.editorial else None)
-        elif args.command == "propose":
-            if not args.proposals:
-                raise Stop("propose needs --proposals FILE")
-            result = do_propose(root, component, read_json(args.proposals))
-        elif args.command == "decide":
-            if not args.ids or not args.status:
-                raise Stop("decide needs finding IDs and --status")
-            result = do_decide(root, component, args.ids, args.status, reason=args.reason, change=args.change)
-        elif args.command == "apply":
-            if not args.ids:
-                raise Stop("apply needs the IDs of approved findings")
-            result = do_apply(root, component, args.ids, npm=args.npm)
-        else:
-            result = summarize(root, component)
-        print(sites.as_json(result))
+def run(args) -> dict:
+    root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
+    component = sites.resolve(sites.load(root), root, args.site, args.cwd, args.last)["component"]
+    manifest.require_consistent(root, component)     # contradictions stop before build, report or worklist
+    if args.command == "audit":
+        return do_audit(root, component, npm=args.npm, applied=tuple(args.applied),
+                        proposals=read_json(args.proposals) if args.proposals else None,
+                        editorial=read_json(args.editorial) if args.editorial else None)
+    if args.command == "propose":
+        if not args.proposals:
+            raise Failure('ARGS_INVALID')
+        return do_propose(root, component, read_json(args.proposals))
+    if args.command == "decide":
+        if not args.ids or not args.status:
+            raise Failure('ARGS_INVALID')
+        return do_decide(root, component, args.ids, args.status, reason=args.reason, change=args.change)
+    if args.command == "apply":
+        if not args.ids:
+            raise Failure('ARGS_INVALID')
+        return do_apply(root, component, args.ids, npm=args.npm)
+    return summarize(root, component)
+
+
+def _say_kept(failure, language):
+    kept = getattr(failure, "kept", None)
+    if kept:
+        failure.facts["changed"] = website_messages.changed(kept[0], language, **kept[1])
+
+
+def main(argv=None, out=None, err=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plugin = plugin_name_from(__file__)
+
+    def body(args, language, stream):
+        try:
+            result = run(args)
+        except Failure as failure:
+            _say_kept(failure, language)
+            raise
+        except Ask:
+            raise
+        except Exception as error:      # reports or sources may be written already
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+        failure = result.pop("failure", None)
+        if failure:
+            _say_kept(failure, language)
+            result["message"] = website_messages.message(failure, language, plugin, "optimize")
+        stream.write(sites.as_json(result) + "\n")
         return result.get("exit_code", EXIT_OK)
-    except Ask as q:
-        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
-        return EXIT_ASK
-    except Failure as failure:
-        print(website_messages.message(failure, "en", None, "optimize"), file=sys.stderr)
-        return EXIT_STOP
-    except Stop as s:
-        print(f"STOP: {s}")
-        return EXIT_STOP
-    except OSError as error:
-        print(f"STOP: a file operation failed ({error}). Nothing is reported as done; check .project/reports/ and `git status` before the next run.")
-        return EXIT_STOP
+
+    return website_messages.run_command("optimize", argv, plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

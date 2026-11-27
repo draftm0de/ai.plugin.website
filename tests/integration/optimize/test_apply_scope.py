@@ -7,7 +7,7 @@ import os
 from unittest import mock
 
 from tests.support import optimize_helpers as h
-from site_common.errors import Stop
+from messages_base import Failure
 import worklist as wl
 
 
@@ -34,9 +34,9 @@ class ApprovalBinding(h.AuditCase):
             if status != "proposed":
                 self.decide(["SEO-001"], status, change=True)
             before = tree_state(self)
-            with self.assertRaises(Stop) as ctx:
+            with self.assertRaises(Failure) as ctx:
                 self.apply(["SEO-001"], minutes=1)
-            self.assertIn("not approved", str(ctx.exception), status)
+            self.assertEqual(ctx.exception.code, "APPLY_NOT_APPROVED", status)
             self.assertEqual(tree_state(self), before, status)
         self.assertEqual(self.npm_calls().count("run build"), 1)                                      # the refused applies built nothing
 
@@ -63,19 +63,19 @@ class ApprovalBinding(h.AuditCase):
 
     def test_an_approval_of_one_finding_does_not_release_another(self):
         self.decide(["SEO-001"], "approved")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.apply(["SEO-001", "SEO-002"], minutes=1)           # SEO-002 is not approved: the whole call is refused first
         self.assertEqual(json_descriptions(self.site), [h.LONG, h.SHORT_A, h.SHORT_B])
 
     def test_a_done_finding_cannot_be_applied_again(self):
         self.decide(["SEO-001"], "approved")
         self.apply(["SEO-001"], minutes=1)
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=2)
-        self.assertIn("already done", str(ctx.exception))
+        self.assertEqual(ctx.exception.code, "FINDING_DONE")
 
     def test_unknown_id_is_refused(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.apply(["SEO-404"], minutes=1)
 
 
@@ -92,31 +92,31 @@ class EditTarget(h.AuditCase):
         self.audit(proposals={"seo.description-too-short|/a.html|": proposal})
         self.decide(["SEO-001"], "approved")
 
-    def refused(self, needle, minutes=5):
+    def refused(self, code, minutes=5):
         before = tree_state(self)
         calls = len(self.npm_calls())
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=minutes)
-        self.assertIn(needle, str(ctx.exception))
+        self.assertEqual(ctx.exception.code, code)
         self.assertEqual(tree_state(self), before)
         self.assertEqual(len(self.npm_calls()), calls, "a refused apply must not build")
         self.assertEqual(self.finding("SEO-001")["status"], "approved")           # a refusal changes no decision
-        return str(ctx.exception)
+        return ctx.exception.facts
 
     def test_search_text_must_occur_exactly_once(self):
         (self.site / "src" / "two.json").write_text('"Short one." and again "Short one."\n')
         h.sh(self.root, "git", "add", "-A")
         h.sh(self.root, "git", "commit", "-qm", "two")
         self.propose_edit("sites/fx.test/src/two.json")
-        self.assertIn("occurs 2 times", self.refused("needs exactly 1"))
+        self.assertEqual(self.refused("APPLY_TEXT_COUNT")["count"], 2)
 
     def test_missing_search_text_changes_nothing(self):
         self.propose_edit("sites/fx.test/src/content.json", find="Not there at all.")
-        self.assertIn("occurs 0 times", self.refused("needs exactly 1"))
+        self.assertEqual(self.refused("APPLY_TEXT_COUNT")["count"], 0)
 
     def test_an_edit_that_changes_nothing_is_refused(self):
         self.propose_edit("sites/fx.test/src/content.json", find="Short one.", replace="Short one.")
-        self.refused("does not change anything")
+        self.refused("APPLY_NO_CHANGE")
 
     def test_untracked_source_file_can_be_changed_when_approved(self):
         (self.site / "src" / "untracked.json").write_text("Short one.\n")
@@ -126,7 +126,7 @@ class EditTarget(h.AuditCase):
 
     def test_missing_file_is_refused(self):
         self.propose_edit("sites/fx.test/src/gone.json")
-        self.refused("does not exist")
+        self.refused("APPLY_FILE_MISSING")
 
     def test_paths_outside_the_site_traversal_and_absolute_paths_are_refused(self):
         (self.root / "sites" / "fx.test2").mkdir()
@@ -136,12 +136,12 @@ class EditTarget(h.AuditCase):
         h.sh(self.root, "git", "commit", "-qm", "other files")
         outside = self.tmp / "outside.txt"
         outside.write_text("Short one.\n")
-        cases = [("README.txt", "outside the site folder"), ("sites/fx.test2/x.json", "outside the site folder"),
-                 ("sites/fx.test/../fx.test2/x.json", "relative and inside the site"), ("sites/fx.test/../../README.txt", "relative and inside the site"),
-                 (str(outside), "relative and inside the site"), (".project/specs/website.json", "outside the site folder")]
-        for i, (rel, needle) in enumerate(cases):
+        cases = [("README.txt", "APPLY_PATH_OUTSIDE"), ("sites/fx.test2/x.json", "APPLY_PATH_OUTSIDE"),
+                 ("sites/fx.test/../fx.test2/x.json", "APPLY_PATH_INVALID"), ("sites/fx.test/../../README.txt", "APPLY_PATH_INVALID"),
+                 (str(outside), "APPLY_PATH_INVALID"), (".project/specs/website.json", "APPLY_PATH_OUTSIDE")]
+        for i, (rel, code) in enumerate(cases):
             self.propose_edit(rel) if i == 0 else self.repropose(rel)
-            self.refused(needle, minutes=10 + i)
+            self.refused(code, minutes=10 + i)
         self.assertEqual(outside.read_text(), "Short one.\n")
         self.assertEqual((self.root / "README.txt").read_text(), "Short one.\n")
 
@@ -160,7 +160,7 @@ class EditTarget(h.AuditCase):
         h.sh(self.root, "git", "add", "-A")
         h.sh(self.root, "git", "commit", "-qm", "link")
         self.propose_edit("sites/fx.test/src/linked.json")
-        self.assertIn("symlink", self.refused("symlink"))
+        self.refused("APPLY_PATH_LINK")
         self.assertEqual(outside.read_text(), '"Short one."\n')
 
     def test_a_file_below_a_symlinked_folder_is_refused(self):
@@ -171,7 +171,7 @@ class EditTarget(h.AuditCase):
         h.sh(self.root, "git", "add", "-A")
         h.sh(self.root, "git", "commit", "-qm", "linkdir")
         self.propose_edit("sites/fx.test/src/linkdir/inner.json")
-        self.refused("symlink")
+        self.refused("APPLY_PATH_LINK")
         self.assertEqual((real / "inner.json").read_text(), '"Short one."\n')
 
     def test_bd7_line_endings_of_the_edited_file_stay_byte_exact(self):
@@ -189,10 +189,10 @@ class EditTarget(h.AuditCase):
         h.sh(self.root, "git", "add", "-A")
         h.sh(self.root, "git", "commit", "-qm", "bin")
         self.propose_edit("sites/fx.test/src/bin.dat")
-        self.refused("cannot be read as UTF-8 text")
+        self.refused("APPLY_FILE_NOT_TEXT")
         code, out = self.cli("apply", "SEO-001", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP:"), out)
+        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
 
     def test_bd9_a_failed_replace_restores_the_files_and_leaves_no_temp_file_in_the_site(self):
@@ -229,7 +229,7 @@ class EditTarget(h.AuditCase):
             self.skipTest("directory permissions are not enforced for this user")
         code, out = self.cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("STOP:"), out)
+        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
         self.assertFalse((folder.parent / ".optimize.lock").exists())
 
@@ -302,13 +302,13 @@ class EditsBindToTheOriginal(h.AuditCase):
         self.apply(["SEO-001", "SEO-002"], minutes=1)
         self.assertEqual(self.words(), b"Q\r\nkeep one\r\nAlpha Beta\r\n")
 
-    def rejected(self, needle, ids=("SEO-001", "SEO-002")):
+    def rejected(self, code, ids=("SEO-001", "SEO-002")):
         before = tree_state(self)
         calls = len(self.npm_calls())
         reports = self.reports()
-        with self.assertRaises(Stop) as ctx:
+        with self.assertRaises(Failure) as ctx:
             self.apply(list(ids), minutes=3)
-        self.assertIn(needle, str(ctx.exception))
+        self.assertEqual(ctx.exception.code, code)
         self.assertEqual(tree_state(self), before)
         self.assertEqual(self.words(), b"Alpha Beta\r\nkeep one\r\nDelta\r\n")
         self.assertEqual(len(self.npm_calls()), calls, "no build for a rejected request")
@@ -318,23 +318,23 @@ class EditsBindToTheOriginal(h.AuditCase):
 
     def test_overlapping_spans_are_refused_before_any_write(self):
         self.prepare([self.edit("Alpha Beta", "X")], [self.edit("Beta", "Y")])
-        self.rejected("overlapping text")
+        self.rejected("APPLY_OVERLAP")
 
     def test_overlap_in_the_second_file_does_not_leave_the_first_file_changed(self):
         self.prepare([self.edit("Alpha", "A1"), self.edit("Epsilon", "E1", self.B)], [self.edit("Epsilon", "E2", self.B)])
         before_more = (self.site / "src" / "more.txt").read_text()
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             self.apply(["SEO-001", "SEO-002"], minutes=3)
         self.assertEqual(self.words(), b"Alpha Beta\r\nkeep one\r\nDelta\r\n")
         self.assertEqual((self.site / "src" / "more.txt").read_text(), before_more)
 
     def test_the_same_span_requested_twice_is_a_contradiction(self):
         self.prepare([self.edit("Alpha", "X")], [self.edit("Alpha", "Y")])
-        self.rejected("overlapping text")
+        self.rejected("APPLY_OVERLAP")
 
     def test_an_empty_search_text_is_refused(self):
         self.prepare([self.edit("", "X")], [self.edit("Beta", "Y")])
-        self.rejected("is empty")
+        self.rejected("APPLY_EMPTY_TEXT")
 
     def test_a_repeated_id_is_applied_once(self):
         self.prepare([self.edit("Alpha", "Beta")], [self.edit("Beta", "Gamma")])
