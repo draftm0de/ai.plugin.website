@@ -123,8 +123,11 @@ Test: tests/integration/edit/test_manifest_contract.py
 ## R7: Exit-Codes, Belegpflicht, Geheimnisse
 
 Status: confirmed
-Acceptance: Exit 0 bedeutet Erfolg, 1 STOP (Meldung beginnt mit `STOP:`), 2 ASK; „bestanden“, „gebaut“ oder „bereit“ wird nur gemeldet, wenn die Prüfung in diesem Aufruf lief und mit 0 endete (nicht gelaufene Schritte erscheinen als nicht gelaufen, nie als bestanden); Dateisystem- und Prozessfehler enden als `STOP:` statt Traceback; keine Geheimnisse in Dateien, Kommandozeilen, Berichten oder Ausgaben: Prüfausgaben werden als Textende (2000 Zeichen) wiedergegeben, bekannte Geheimnisfelder (Namen mit TOKEN, SECRET, PASSWORD, PASSWD, API_KEY, AUTH, auch `Authorization`/`Proxy-Authorization`) werden vor der Kürzung geschwärzt (quotierte Werte vollständig, andere Werte samt Schema bis Zeilenende); das ist eine Musterliste, keine vollständige Erkennung.
+Acceptance: Exit 0 bedeutet Erfolg, 1 STOP (Meldung im Standard-Layout nach `docs/standards/messages.md`: auf stderr oder als Feld `message` eines Ergebnisses), 2 ASK; „bestanden“, „gebaut“ oder „bereit“ wird nur gemeldet, wenn die Prüfung in diesem Aufruf lief und mit 0 endete (nicht gelaufene Schritte erscheinen als nicht gelaufen, nie als bestanden); Dateisystem- und Prozessfehler enden als Meldung im Standard-Layout statt Traceback; keine Geheimnisse in Dateien, Kommandozeilen, Berichten oder Ausgaben: Prüfausgaben werden als Textende (2000 Zeichen) wiedergegeben, bekannte Geheimnisfelder (Namen mit TOKEN, SECRET, PASSWORD, PASSWD, API_KEY, AUTH, auch `Authorization`/`Proxy-Authorization`) werden vor der Kürzung geschwärzt (quotierte Werte vollständig, andere Werte samt Schema bis Zeilenende); das ist eine Musterliste, keine vollständige Erkennung.
 Source: skills/_shared/scripts/site_common/errors.py
+Source: skills/_shared/scripts/website_messages.py
+Test: tests/contracts/test_messages.py
+Test: tests/integration/shared/test_shared_messages.py
 Test: tests/unit/shared/test_sites.py
 Test: tests/integration/shared/test_which_site_entry.py
 Test: tests/integration/preview/test_control.py

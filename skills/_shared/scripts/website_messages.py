@@ -617,6 +617,144 @@ CATALOGUE = {
         "die Prüfungen Projektdateien geändert haben, obwohl sie nur lesen dürfen: {path}",
         "Please check these files and repair the check that changed them",
         "Bitte prüfe diese Dateien und repariere die Prüfung, die sie geändert hat"),
+    # ---- guided flow
+    'FLOW_LINK': _entry(
+        "{path} is a symbolic link, and the project state is never read or written through links",
+        "{path} ein symbolischer Link ist und der Projektstand nie durch Links gelesen oder geschrieben wird",
+        "Please replace that link by a real file or folder yourself", "Bitte ersetze diesen Link selbst durch eine echte Datei oder einen Ordner"),
+    'FLOW_FILE_TOO_LARGE': _entry(
+        "{path} is too large to be read", "{path} zu groß zum Lesen ist", "Please reduce that file", "Bitte verkleinere diese Datei"),
+    'FLOW_RECORD_UNREADABLE': _entry(
+        "the saved project state {path} is damaged or has an unknown format; nothing is repaired or overwritten",
+        "der gespeicherte Projektstand {path} beschädigt ist oder ein unbekanntes Format hat; nichts wird repariert oder überschrieben",
+        "Please restore that file from your own copy", "Bitte stelle diese Datei aus deiner eigenen Kopie wieder her"),
+    'BRIEF_DAMAGED': _entry(
+        "the brief {path} is damaged; it is not repaired or overwritten", "das Briefing {path} beschädigt ist; es wird nicht repariert oder überschrieben",
+        "Please restore it from brief-history", "Bitte stelle es aus brief-history wieder her"),
+    'BRIEF_INVALID': _entry(
+        "the brief is incomplete or has a wrong form", "das Briefing unvollständig ist oder die falsche Form hat",
+        "Please have the named points corrected and save it again", "Bitte lass die genannten Punkte korrigieren und speichere es erneut"),
+    'BRIEF_FILE_MISSING': _entry(
+        "a brief was saved before, but {path} is missing; nothing is overwritten",
+        "schon ein Briefing gespeichert war, {path} aber fehlt; nichts wird überschrieben",
+        "Please restore it from brief-history first", "Bitte stelle es zuerst aus brief-history wieder her"),
+    'BRIEF_REVISION_MISMATCH': _entry(
+        "{path} and the saved project state do not belong together; nothing is overwritten",
+        "{path} und der gespeicherte Projektstand nicht zusammenpassen; nichts wird überschrieben",
+        "Please compare the file with brief-history and resolve it by hand",
+        "Bitte vergleiche die Datei mit brief-history und kläre es von Hand"),
+    'BRIEF_HISTORY_DIFFERS': _entry(
+        "{path} already exists with different content; history is never overwritten",
+        "{path} schon mit anderem Inhalt existiert; die Historie wird nie überschrieben",
+        "Please compare the files and resolve it by hand", "Bitte vergleiche die Dateien und kläre es von Hand"),
+    'BRIEF_NONE': _entry(
+        "there is no brief yet", "es noch kein Briefing gibt", "Please work out the brief first", "Bitte erarbeite zuerst das Briefing"),
+    'BRIEF_OPEN_FIELDS': _entry(
+        "these points of the brief are not confirmed yet: {value}", "diese Punkte des Briefings noch nicht bestätigt sind: {value}",
+        "Please clarify and confirm them first", "Bitte kläre und bestätige sie zuerst"),
+    'BRIEF_NOT_CONFIRMED': _entry(
+        "the brief is not confirmed, or it changed after its confirmation",
+        "das Briefing nicht bestätigt ist oder sich nach der Bestätigung geändert hat",
+        "Please confirm the current brief first", "Bitte bestätige zuerst das aktuelle Briefing"),
+    'STATEMENT_NEEDED': _entry(
+        "your own explicit statement is missing; a preference or silence is not a confirmation",
+        "deine eigene ausdrückliche Aussage fehlt; eine Vorliebe oder Schweigen ist keine Bestätigung",
+        "Please say explicitly what you confirm", "Bitte sage ausdrücklich, was du bestätigst"),
+    'SETUP_INCOMPLETE': _entry(
+        "the website {site} is not completely set up", "die Website {site} nicht vollständig eingerichtet ist", *_SETUP_FIRST),
+    'DESIGN_NEEDS_FEEDBACK': _entry(
+        "the latest design revision {value} has no feedback yet", "zur letzten Entwurfsrunde {value} noch keine Rückmeldung vorliegt",
+        "Please say first what should change", "Bitte sage zuerst, was sich ändern soll"),
+    'DESIGN_REVISION_MISSING': _entry(
+        "the design folder {path} does not exist", "der Entwurfsordner {path} nicht existiert",
+        "Please start that revision first", "Bitte beginne diese Entwurfsrunde zuerst"),
+    'DESIGN_REVISION_CHANGED': _entry(
+        "design revision {value} was changed after it was registered, and revisions are never changed",
+        "die Entwurfsrunde {value} nach der Erfassung geändert wurde und Runden nie geändert werden",
+        "Please make a new revision", "Bitte mache eine neue Entwurfsrunde"),
+    'DESIGN_ORDER': _entry(
+        "design revisions are registered in order, and revision {value} is not the next one",
+        "Entwurfsrunden der Reihe nach erfasst werden und {value} nicht die nächste ist",
+        "Please register the next revision", "Bitte erfasse die nächste Runde"),
+    'DESIGN_TOO_FEW': _entry(
+        "a design revision needs at least two variants, but there are {value}",
+        "eine Entwurfsrunde mindestens zwei Varianten braucht, es aber {value} sind",
+        "Please add the missing variants", "Bitte ergänze die fehlenden Varianten"),
+    'DESIGN_REJECTED': _entry(
+        "the design variants do not meet the rules for prototypes", "die Entwurfsvarianten die Regeln für Prototypen nicht erfüllen",
+        "Please correct the named points in the variants", "Bitte korrigiere die genannten Punkte in den Varianten"),
+    'DESIGN_LEFTOVER': _entry(
+        "{path} exists although the revision is not registered; it is not overwritten",
+        "{path} existiert, obwohl die Runde nicht erfasst ist; die Datei wird nicht überschrieben",
+        "Please resolve it by hand", "Bitte kläre das von Hand"),
+    'DESIGN_NONE': _entry(
+        "there is no design revision yet", "es noch keine Entwurfsrunde gibt",
+        "Please make the design variants first", "Bitte erstelle zuerst die Entwurfsvarianten"),
+    'FEEDBACK_EMPTY': _entry(
+        "the feedback is empty", "die Rückmeldung leer ist", "Please say what should change", "Bitte sage, was sich ändern soll"),
+    'APPROVAL_NOT_LATEST': _entry(
+        "revision {value} is not the latest one shown ({latest}), and an approval belongs to the revision you saw",
+        "die Runde {value} nicht die zuletzt gezeigte ist ({latest}) und eine Freigabe zur gesehenen Runde gehört",
+        "Please approve a variant of the latest revision", "Bitte gib eine Variante der letzten Runde frei"),
+    'VARIANT_MISSING': _entry(
+        "variant {value} does not exist in revision {revision}", "die Variante {value} in der Runde {revision} nicht existiert",
+        "Please name an existing variant", "Bitte nenne eine vorhandene Variante"),
+    'DESIGN_VARIANTS_DIFFER': _entry(
+        "the variants differ from what was registered", "die Varianten von dem abweichen, was erfasst wurde",
+        "Please make a new revision", "Bitte mache eine neue Entwurfsrunde"),
+    'BRIEF_NEWER_THAN_DESIGN': _entry(
+        "the brief changed since these variants were made", "sich das Briefing seit diesen Varianten geändert hat",
+        "Please make a new revision first", "Bitte mache zuerst eine neue Entwurfsrunde"),
+    'APPROVAL_INVALID': _entry(
+        "there is no valid design approval: none was given or it is out of date",
+        "keine gültige Design-Freigabe vorliegt: es gab keine oder sie ist veraltet",
+        "Please approve one variant of the latest revision", "Bitte gib eine Variante der letzten Runde frei"),
+    'PAGE_CHANGED': _entry(
+        "{path} was changed by someone else and is not overwritten", "{path} von jemand anderem geändert wurde und nicht überschrieben wird",
+        "Please compare the page and decide whether your current page or the approved design wins",
+        "Bitte vergleiche die Seite und entscheide, ob deine aktuelle Seite oder der freigegebene Entwurf gilt"),
+    'PAGE_UNCHANGED': _entry(
+        "{path} is unchanged since the start, so nothing is recorded as implemented",
+        "{path} seit dem Start unverändert ist und deshalb nichts als umgesetzt erfasst wird",
+        "Please implement the approved design first", "Bitte setze zuerst den freigegebenen Entwurf um"),
+    'IMPLEMENTATION_NOT_STARTED': _entry(
+        "no implementation was started for the current approval", "für die aktuelle Freigabe keine Umsetzung begonnen wurde",
+        "Please start the implementation first", "Bitte beginne zuerst die Umsetzung"),
+    'IMPLEMENTATION_NOT_DONE': _entry(
+        "the implementation is not recorded as done, so no checks are recorded",
+        "die Umsetzung noch nicht als erledigt erfasst ist und deshalb keine Prüfungen erfasst werden",
+        "Please finish the implementation first", "Bitte schließe zuerst die Umsetzung ab"),
+    'EDIT_SESSION_NEEDED': _entry(
+        "the edit session that wrote the page is missing", "die edit-Sitzung fehlt, die die Seite geschrieben hat",
+        "Please name its backup folder before edit finishes that session", "Bitte nenne ihren Sicherungsordner, bevor edit die Sitzung beendet"),
+    'EDIT_SESSION_FOLDER': _entry(
+        "{path} is not the backup folder of an edit session", "{path} kein Sicherungsordner einer edit-Sitzung ist",
+        "Please name the folder that edit returned at its start", "Bitte nenne den Ordner, den edit beim Start genannt hat"),
+    'EDIT_SESSION_FOREIGN': _entry(
+        "the edit session {path} does not belong to this project", "die edit-Sitzung {path} nicht zu diesem Projekt gehört",
+        "Please name the session of this project", "Bitte nenne die Sitzung dieses Projekts"),
+    'EDIT_SESSION_DAMAGED': _entry(
+        "the record of the edit session {path} is missing, a link or damaged",
+        "die Aufzeichnung der edit-Sitzung {path} fehlt, ein Link oder beschädigt ist",
+        "Please implement the design again with a new edit session", "Bitte setze den Entwurf mit einer neuen edit-Sitzung erneut um"),
+    'EDIT_SESSION_NOT_PROOF': _entry(
+        "the edit session {path} does not show that it implemented this design",
+        "die edit-Sitzung {path} nicht zeigt, dass sie diesen Entwurf umgesetzt hat",
+        "Please check the page yourself; a manual change is not an implementation",
+        "Bitte prüfe die Seite selbst; eine Änderung von Hand ist keine Umsetzung"),
+    'CHECK_OTHER_CONTENT': _entry(
+        "the check result does not belong to the current content of {path}", "das Prüfergebnis nicht zum aktuellen Inhalt von {path} gehört",
+        "Please run the checks again", "Bitte führe die Prüfungen erneut aus"),
+    'VISUAL_VALUE': _entry(
+        "'{value}' is not a result of the visual check; there are open, passed and failed",
+        "'{value}' kein Ergebnis der Sichtprüfung ist; es gibt open, passed und failed",
+        "Please name one of these results", "Bitte nenne eines dieser Ergebnisse"),
+    'VISUAL_NEEDS_NOTE': _entry(
+        "a passed visual check needs a note of what was looked at", "eine bestandene Sichtprüfung eine Notiz braucht, was angesehen wurde",
+        "Please say what was looked at", "Bitte sage, was angesehen wurde"),
+    'INPUT_NOT_OBJECT': _entry(
+        "{path} does not contain the expected kind of data", "{path} nicht die erwarteten Daten enthält",
+        "Please provide the file again", "Bitte stelle die Datei erneut bereit"),
 }
 
 QUESTIONS = {

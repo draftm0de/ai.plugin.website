@@ -39,10 +39,12 @@ Before any question or action, read and follow `../_shared/references/operator-l
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>]
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" brief-save    --site <site> --file <brief.json> [--root <project>]
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" brief-confirm --site <site> --statement "<the person's own words>" [--root <project>]
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>] --skill brief --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" brief-save    --site <site> --file <brief.json> [--root <project>] --skill brief --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" brief-confirm --site <site> --statement "<the person's own words>" [--root <project>] --skill brief --language <operator language>
 ```
+
+A stop of the helper (`state: stop`, or a message on stderr) carries the finished message: write it unchanged; `code` and `detail` are diagnosis (a rejected design names the points to fix in `detail`).
 
 ## Steps
 

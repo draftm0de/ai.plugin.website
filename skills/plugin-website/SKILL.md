@@ -40,10 +40,12 @@ Before any question or action, read and follow `../_shared/references/operator-l
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>]
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>] --skill plugin-website --language <operator language>
 ```
 
 `status` writes nothing. Run it first, on every call, also for a bare "status" request. Never treat an existing, unknown or contradictory project as an empty one: only `setup.state` = `missing` means "nothing there yet".
+
+A stop of the helper (`state: stop`, or a message on stderr) carries the finished message: write it unchanged; `code` and `detail` are diagnosis (a rejected design names the points to fix in `detail`).
 
 ## Steps
 

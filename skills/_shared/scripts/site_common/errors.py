@@ -6,10 +6,6 @@ EXIT_STOP = 1   # precondition failed: the finished message goes to stderr
 EXIT_ASK = 2    # input missing or ambiguous: ask the user
 
 
-class Stop(Exception):
-    """A precondition failed (scripts of skills that do not raise `Failure` yet)."""
-
-
 class Ask(Exception):
     """Input is missing or ambiguous. `code` names the question, `facts` fill it, `options` are the choices."""
 

@@ -39,10 +39,12 @@ Before any question or action, read and follow `../_shared/references/operator-l
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status | design-new | design-register --revision <n> | design-feedback --text "<...>"
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" design-approve --revision <n> --variant <V> --statement "<the person's own words>"
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status | design-new | design-register --revision <n> | design-feedback --text "<...>" --skill design --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" design-approve --revision <n> --variant <V> --statement "<the person's own words>" --skill design --language <operator language>
 ```
 (always with `--site <site>`; `--root <project>` when the working directory is not the project)
+
+A stop of the helper (`state: stop`, or a message on stderr) carries the finished message: write it unchanged; `code` and `detail` are diagnosis (a rejected design names the points to fix in `detail`).
 
 ## Steps
 

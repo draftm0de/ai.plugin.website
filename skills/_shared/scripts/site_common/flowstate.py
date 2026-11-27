@@ -25,9 +25,11 @@ import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 
+import website_messages
+from messages_base import Failure
+
 from . import consistency
 from . import manifest as manifest_lib
-from .errors import Stop
 
 SCHEMA_VERSION = 1
 BASE = Path(".project") / "website"
@@ -52,7 +54,7 @@ def sha256(data: bytes) -> str:
 
 def project_dir(root: Path, site: str) -> Path:
     if not SITE_ID_RE.match(site or ""):
-        raise Stop(f"'{site}' is not a valid site ID")
+        raise Failure('SITE_ID_INVALID', value=site, detail=f"'{site}' is not a valid site ID")
     return Path(root) / BASE / site
 
 
@@ -66,20 +68,20 @@ def _no_links(root: Path, path: Path):
         except FileNotFoundError:
             return
         if stat.S_ISLNK(mode):
-            raise Stop(f"{current} is a symlink; the flow state is neither read nor written through links. Nothing was changed.")
+            raise Failure('FLOW_LINK', path=str(current), detail=f"{current} is a symlink; the flow state is neither read nor written through links")
 
 
 def read_bytes(root: Path, path: Path):
-    """Bytes of a regular file inside the project, or None when absent. Raises Stop for links, non-files and oversized files."""
+    """Bytes of a regular file inside the project, or None when absent. A coded failure for links, non-files and oversized files."""
     _no_links(root, path)
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return None
     if not stat.S_ISREG(info.st_mode):
-        raise Stop(f"{path} is not a regular file. Nothing was changed.")
+        raise Failure('FILE_NOT_REGULAR', path=str(path), detail=f"{path} is not a regular file")
     if info.st_size > 8 * MAX_BYTES:
-        raise Stop(f"{path} is larger than {8 * MAX_BYTES} bytes and is not read.")
+        raise Failure('FLOW_FILE_TOO_LARGE', path=str(path), detail=f"{path} is larger than {8 * MAX_BYTES} bytes and is not read")
     return path.read_bytes()
 
 
@@ -88,7 +90,7 @@ def write_atomic(root: Path, path: Path, data: bytes):
     path.parent.mkdir(parents=True, exist_ok=True)
     _no_links(root, path.parent)
     if path.exists() and (path.is_symlink() or not path.is_file()):
-        raise Stop(f"{path} is not a regular file; not replaced.")
+        raise Failure('FILE_NOT_REGULAR', path=str(path), detail=f"{path} is not a regular file; not replaced")
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -102,6 +104,11 @@ def write_atomic(root: Path, path: Path, data: bytes):
         raise
 
 
+def _reason(failure) -> str:
+    """The technical line of a failure, used where a state report lists problems."""
+    return failure.facts.get("detail") or website_messages.cause(failure, "en")
+
+
 def dumps(data) -> bytes:
     return (json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
@@ -110,7 +117,7 @@ def _load_json(raw: bytes, label: str):
     try:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise Stop(f"{label} is not valid JSON ({error}); not repaired, not overwritten.")
+        raise Failure('FILE_NOT_JSON', path=label, detail=f"{label} is not valid JSON ({error}); not repaired, not overwritten") from error
 
 
 # ------------------------------------------------------------------ brief
@@ -319,14 +326,14 @@ def load_record(root: Path, site: str):
     path = project_dir(root, site) / FLOW
     try:
         raw = read_bytes(root, path)
-    except Stop as error:
-        return None, str(error)
+    except Failure as error:
+        return None, _reason(error)
     if raw is None:
         return None, None
     try:
         record = _load_json(raw, str(path))
-    except Stop as error:
-        return None, str(error)
+    except Failure as error:
+        return None, _reason(error)
     if not isinstance(record, dict):
         return None, f"{path} is not a JSON object"
     if not _int(record.get("schema_version")) or record.get("schema_version") != SCHEMA_VERSION:
@@ -347,7 +354,7 @@ def save_record(root: Path, site: str, record: dict):
 def _require_writable(root: Path, site: str):
     record, problem = load_record(root, site)
     if problem:
-        raise Stop(f"the flow state is unreadable: {problem} Nothing was written.")
+        raise Failure('FLOW_RECORD_UNREADABLE', path=str(project_dir(root, site) / FLOW), detail=f"the flow state is unreadable: {problem} Nothing was written.")
     return record or empty_record(site)
 
 
@@ -405,8 +412,8 @@ def setup_state(root: Path, site: str) -> dict:
     try:
         data = manifest_lib.load(manifest_file)
         errors = manifest_lib.problems(data, root / manifest_lib.SPECS / manifest_lib.SCHEMA)
-    except Stop as error:
-        return {"state": "contradictory", "problems": [str(error)]}
+    except Failure as error:
+        return {"state": "contradictory", "problems": [_reason(error)]}
     if errors:
         return {"state": "contradictory", "problems": errors}
     component = next((c for c in data["components"] if c["name"] == site), None)
@@ -440,7 +447,7 @@ def _brief_current(root: Path, site: str):
     document = _load_json(raw, str(path))
     errors = validate_brief(document, stored=True)
     if errors:
-        raise Stop(f"{path} is damaged: " + "; ".join(errors) + " It is not repaired or overwritten.")
+        raise Failure('BRIEF_DAMAGED', path=str(path), detail=f"{path} is damaged: " + "; ".join(errors) + " It is not repaired or overwritten.")
     return document, sha256(raw), raw
 
 
@@ -467,8 +474,8 @@ def derive(root: Path, site: str) -> dict:
 def _derive_brief(root, site, record, result) -> dict:
     try:
         document, sha, _ = _brief_current(root, site)
-    except Stop as error:
-        result["problems"].append(str(error))
+    except Failure as error:
+        result["problems"].append(_reason(error))
         return {"state": "damaged"}
     if document is None:
         if record["brief"]["revision"]:
@@ -499,8 +506,8 @@ def _variant_problems(root, site, revision) -> list:
     for name, entry in sorted(revision["variants"].items()):
         try:
             raw = read_bytes(root, folder / entry["file"])
-        except Stop as error:
-            out.append(str(error))
+        except Failure as error:
+            out.append(_reason(error))
             continue
         if raw is None:
             out.append(f"design revision {revision['revision']}: variant {name} ({entry['file']}) is missing")
@@ -509,8 +516,8 @@ def _variant_problems(root, site, revision) -> list:
     for label, name, expected in (("comparison page", "index.html", revision["comparison_sha256"]), ("revision manifest", "manifest.json", None)):
         try:
             raw = read_bytes(root, folder / name)
-        except Stop as error:
-            out.append(str(error))
+        except Failure as error:
+            out.append(_reason(error))
             continue
         if raw is None:
             out.append(f"design revision {revision['revision']}: the {label} ({name}) is missing")
@@ -525,7 +532,7 @@ def _feedback_count(root, site, number) -> int:
     path = project_dir(root, site) / "design" / f"r{number:03d}" / "feedback.jsonl"
     try:
         raw = read_bytes(root, path)
-    except Stop:
+    except Failure:
         return 0
     return len([line for line in (raw or b"").decode("utf-8", "replace").splitlines() if line.strip()])
 
@@ -648,13 +655,13 @@ def _next_step(result) -> str:
 def brief_save(root: Path, site: str, document: dict) -> dict:
     errors = validate_brief(document)
     if errors:
-        raise Stop("the brief is invalid; nothing was saved:\n  " + "\n  ".join(errors))
+        raise Failure('BRIEF_INVALID', detail="the brief is invalid; nothing was saved:\n  " + "\n  ".join(errors))
     record = _require_writable(root, site)
     current, _sha_unused, raw = _brief_current(root, site)
     if current is None and record["brief"]["revision"]:
-        raise Stop("flow.json records a brief but brief.json is missing; nothing is overwritten. Restore it from brief-history/ first.")
+        raise Failure('BRIEF_FILE_MISSING', path=str(project_dir(root, site) / BRIEF), detail="flow.json records a brief but brief.json is missing; nothing is overwritten. Restore it from brief-history/ first.")
     if current is not None and current["revision"] != record["brief"]["revision"]:
-        raise Stop(f"brief.json is revision {current['revision']} but flow.json records {record['brief']['revision']} "
+        raise Failure('BRIEF_REVISION_MISMATCH', path=str(project_dir(root, site) / BRIEF), detail=f"brief.json is revision {current['revision']} but flow.json records {record['brief']['revision']} "
                    "(an earlier write was interrupted?). Nothing is overwritten or repaired; check brief-history/ first.")
     candidate = dict(document)
     candidate["revision"] = record["brief"]["revision"]
@@ -667,7 +674,7 @@ def brief_save(root: Path, site: str, document: dict) -> dict:
     history = folder / "brief-history" / f"r{revision:03d}.json"
     kept = read_bytes(root, history)
     if kept is not None and kept != data:
-        raise Stop(f"brief-history/r{revision:03d}.json already exists with different content (an earlier write was interrupted?). "
+        raise Failure('BRIEF_HISTORY_DIFFERS', path=str(history), detail=f"brief-history/r{revision:03d}.json already exists with different content (an earlier write was interrupted?). "
                    "History is never overwritten; nothing was saved. Compare the files and resolve it by hand.")
     if kept is None:
         write_atomic(root, history, data)
@@ -680,19 +687,19 @@ def brief_save(root: Path, site: str, document: dict) -> dict:
 
 def brief_confirm(root: Path, site: str, statement: str) -> dict:
     if not statement or not statement.strip():
-        raise Stop("a confirmation needs the person's explicit statement (--statement); a preselected option or silence is not one.")
+        raise Failure('STATEMENT_NEEDED', detail="a confirmation needs the person's explicit statement (--statement); a preselected option or silence is not one.")
     record = _require_writable(root, site)
     document, sha, _ = _brief_current(root, site)
     if document is None:
-        raise Stop("there is no brief to confirm")
+        raise Failure('BRIEF_NONE', detail="there is no brief to confirm")
     if document["revision"] != record["brief"]["revision"]:
-        raise Stop(f"brief.json is revision {document['revision']} but flow.json records {record['brief']['revision']}; nothing is confirmed.")
+        raise Failure('BRIEF_REVISION_MISMATCH', path=str(project_dir(root, site) / BRIEF), detail=f"brief.json is revision {document['revision']} but flow.json records {record['brief']['revision']}; nothing is confirmed.")
     errors = validate_brief(document)
     if errors:
-        raise Stop("the brief is invalid: " + "; ".join(errors))
+        raise Failure('BRIEF_INVALID', detail="the brief is invalid: " + "; ".join(errors))
     open_items = brief_open_items(document)
     if open_items:
-        raise Stop("the brief cannot be confirmed while required fields are not confirmed: " + ", ".join(open_items))
+        raise Failure('BRIEF_OPEN_FIELDS', value=", ".join(open_items), detail="the brief cannot be confirmed while required fields are not confirmed: " + ", ".join(open_items))
     confirmed = record["brief"]["confirmed"]
     if confirmed and confirmed["sha256"] == sha:
         return {"state": "unchanged", "revision": document["revision"]}
@@ -705,7 +712,7 @@ def _require_confirmed_brief(root, site, record):
     document, sha, _ = _brief_current(root, site)
     confirmed = record["brief"]["confirmed"]
     if document is None or not confirmed or confirmed["sha256"] != sha:
-        raise Stop("the brief is not confirmed (or changed after its confirmation); design variants are only made from a confirmed brief.")
+        raise Failure('BRIEF_NOT_CONFIRMED', detail="the brief is not confirmed (or changed after its confirmation); design variants are only made from a confirmed brief.")
     return document, sha
 
 
@@ -714,7 +721,7 @@ def design_new(root: Path, site: str, feedback: str = None) -> dict:
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
     if setup_state(root, site)["state"] != "complete":
-        raise Stop("setup is not complete for this site; no design revision is started.")
+        raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; no design revision is started.")
     revisions = record["design"]["revisions"]
     folder = project_dir(root, site) / "design"
     number = (revisions[-1]["revision"] if revisions else 0) + 1
@@ -724,7 +731,7 @@ def design_new(root: Path, site: str, feedback: str = None) -> dict:
         return {"state": "resumed", "revision": number, "path": str(target.relative_to(root))}
     if revisions and not (record["design"]["approval"] or _feedback_count(root, site, revisions[-1]["revision"]) or
                           revisions[-1]["brief_sha256"] != brief_sha):
-        raise Stop(f"revision {revisions[-1]['revision']} has no feedback yet; record the person's feedback (design-feedback) before a new revision.")
+        raise Failure('DESIGN_NEEDS_FEEDBACK', value=revisions[-1]["revision"], detail=f"revision {revisions[-1]['revision']} has no feedback yet; record the person's feedback (design-feedback) before a new revision.")
     target.mkdir(parents=True)
     if feedback and revisions:
         write_atomic(root, target / "from-feedback.txt", feedback.strip().encode("utf-8") + b"\n")
@@ -845,18 +852,18 @@ def design_register(root: Path, site: str, revision: int) -> dict:
     folder = project_dir(root, site) / "design" / f"r{revision:03d}"
     _no_links(root, folder)
     if not folder.is_dir():
-        raise Stop(f"design/r{revision:03d} does not exist; start it with design-new")
+        raise Failure('DESIGN_REVISION_MISSING', path=str(folder), detail=f"design/r{revision:03d} does not exist; start it with design-new")
     names = sorted(p.stem for p in folder.glob("*.html") if VARIANT_RE.match(p.stem))
     existing = next((r for r in record["design"]["revisions"] if r["revision"] == revision), None)
     if existing:
         problems = _variant_problems(root, site, existing)
         if problems:
-            raise Stop("this revision is registered and was changed afterwards; revisions are immutable, make a new one:\n  " + "\n  ".join(problems))
+            raise Failure('DESIGN_REVISION_CHANGED', value=revision, detail="this revision is registered and was changed afterwards; revisions are immutable, make a new one:\n  " + "\n  ".join(problems))
         return {"state": "unchanged", "revision": revision, "variants": sorted(existing["variants"])}
     if revision != (record["design"]["revisions"][-1]["revision"] + 1 if record["design"]["revisions"] else 1):
-        raise Stop("revisions are registered in order")
+        raise Failure('DESIGN_ORDER', value=revision, detail="revisions are registered in order")
     if len(names) < 2:
-        raise Stop(f"a design revision needs at least two variants (A.html, B.html, ...); found {len(names)}")
+        raise Failure('DESIGN_TOO_FEW', value=len(names), detail=f"a design revision needs at least two variants (A.html, B.html, ...); found {len(names)}")
     scans, problems = {}, []
     for name in names:
         raw = read_bytes(root, folder / f"{name}.html")
@@ -871,10 +878,10 @@ def design_register(root: Path, site: str, revision: int) -> dict:
             if a in scans and b in scans and not _distinct(scans[a], scans[b]):
                 problems.append(f"variants {a} and {b} have (nearly) the same page structure; a colour change is not a second design direction")
     if problems:
-        raise Stop("the variants are not registered:\n  " + "\n  ".join(problems))
+        raise Failure('DESIGN_REJECTED', detail="the variants are not registered:\n  " + "\n  ".join(problems))
     kept = read_bytes(root, folder / "manifest.json")
     if kept is not None:
-        raise Stop(f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")
+        raise Failure('DESIGN_LEFTOVER', path=str(folder / "manifest.json"), detail=f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")
     write_atomic(root, folder / "index.html", comparison_page(revision, names).encode("utf-8"))
     variants = {n: {"file": f"{n}.html", "sha256": sha256(read_bytes(root, folder / f"{n}.html"))} for n in names}
     entry = {"revision": revision, "brief_revision": document["revision"], "brief_sha256": brief_sha, "variants": variants,
@@ -887,11 +894,11 @@ def design_register(root: Path, site: str, revision: int) -> dict:
 
 def design_feedback(root: Path, site: str, text: str) -> dict:
     if not text or not text.strip():
-        raise Stop("feedback must not be empty")
+        raise Failure('FEEDBACK_EMPTY', detail="feedback must not be empty")
     record = _require_writable(root, site)
     revisions = record["design"]["revisions"]
     if not revisions:
-        raise Stop("there is no design revision to give feedback on")
+        raise Failure('DESIGN_NONE', detail="there is no design revision to give feedback on")
     number = revisions[-1]["revision"]
     path = project_dir(root, site) / "design" / f"r{number:03d}" / "feedback.jsonl"
     old = read_bytes(root, path) or b""
@@ -904,24 +911,24 @@ def design_feedback(root: Path, site: str, text: str) -> dict:
 
 def design_approve(root: Path, site: str, revision: int, variant: str, statement: str) -> dict:
     if not statement or not statement.strip():
-        raise Stop("an approval needs the person's explicit statement (--statement). 'Variant B pleases me more' is a preference, not an approval of a revision.")
+        raise Failure('STATEMENT_NEEDED', detail="an approval needs the person's explicit statement (--statement). 'Variant B pleases me more' is a preference, not an approval of a revision.")
     record = _require_writable(root, site)
     _require_confirmed_brief(root, site, record)
     setup = setup_state(root, site)
     if setup["state"] != "complete":
-        raise Stop("setup is not complete for this site; nothing is approved.")
+        raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; nothing is approved.")
     revisions = record["design"]["revisions"]
     if not revisions or revisions[-1]["revision"] != revision:
-        raise Stop(f"revision {revision} is not the latest shown revision ({revisions[-1]['revision'] if revisions else 'none'}); an approval is bound to the revision the person saw.")
+        raise Failure('APPROVAL_NOT_LATEST', value=revision, latest=revisions[-1]["revision"] if revisions else "none", detail=f"revision {revision} is not the latest shown revision ({revisions[-1]['revision'] if revisions else 'none'}); an approval is bound to the revision the person saw.")
     latest = revisions[-1]
     if variant not in latest["variants"]:
-        raise Stop(f"variant {variant} does not exist in revision {revision}")
+        raise Failure('VARIANT_MISSING', value=variant, revision=revision, detail=f"variant {variant} does not exist in revision {revision}")
     problems = _variant_problems(root, site, latest)
     if problems:
-        raise Stop("the variants differ from what was registered; nothing is approved:\n  " + "\n  ".join(problems))
+        raise Failure('DESIGN_VARIANTS_DIFFER', detail="the variants differ from what was registered; nothing is approved:\n  " + "\n  ".join(problems))
     confirmed = record["brief"]["confirmed"]
     if latest["brief_sha256"] != confirmed["sha256"]:
-        raise Stop("the brief changed since these variants were made; make a new revision first.")
+        raise Failure('BRIEF_NEWER_THAN_DESIGN', detail="the brief changed since these variants were made; make a new revision first.")
     approval = {"revision": revision, "variant": variant, "variant_sha256": latest["variants"][variant]["sha256"],
                 "brief_sha256": confirmed["sha256"], "statement": statement.strip(),
                 "index_sha256_at_approval": _index_sha(root, setup["component"])}
@@ -938,7 +945,7 @@ def _valid_approval(root, site, record):
     brief_state = _derive_brief(root, site, record, derived_result)
     design_state = _derive_design(root, site, record, brief_state, derived_result)
     if design_state.get("state") != "approved":
-        raise Stop("there is no valid design approval (none given, or it is stale: " + design_state.get("approval", {}).get("reason", design_state.get("reason", "not approved")) + ")")
+        raise Failure('APPROVAL_INVALID', detail="there is no valid design approval (none given, or it is stale: " + design_state.get("approval", {}).get("reason", design_state.get("reason", "not approved")) + ")")
     return record["design"]["approval"], derived_result["setup"]["component"]
 
 
@@ -951,7 +958,7 @@ def implement_start(root: Path, site: str, accept_current_page: bool = False) ->
     if same and impl["status"] == "done":
         if current == impl["result_sha256"]:
             return {"state": "already-implemented", "revision": approval["revision"], "variant": approval["variant"]}
-        raise Stop("the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
+        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
                    "the person decides whether the current page or the approved design wins.")
     if same and impl["status"] == "started":
         variant_file = f"design/r{approval['revision']:03d}/{approval['variant']}.html"
@@ -962,11 +969,11 @@ def implement_start(root: Path, site: str, accept_current_page: bool = False) ->
             save_record(root, site, record)
             return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True}
         return {"state": "resumed-changed", "base_sha256": impl["base_sha256"], "current_sha256": current, "variant_file": variant_file,
-                "message": "src/pages/index.astro differs from the start state. If an `edit` session wrote it, record that session with "
+                "detail": "src/pages/index.astro differs from the start state. If an `edit` session wrote it, record that session with "
                            "implement-finish --edit-state <folder of that edit session>. Otherwise it may be the person's own change: "
                            "ask whether it is the new starting point (then implement-start --accept-current-page). Nothing was overwritten."}
     if current != approval["index_sha256_at_approval"] and not accept_current_page:
-        raise Stop("src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
+        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
                    "Show the person the difference; continue with --accept-current-page only after they agree.")
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
                                 "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None}
@@ -985,10 +992,10 @@ def _edit_session_proof(root: Path, component: dict, impl: dict, folder, current
     Plain consistency checks of edit's own record, no cryptography: edit.py is the only writer of that record. Read-only."""
     path = Path(folder)
     if not path.is_absolute() or os.path.islink(path) or not path.is_dir():
-        raise Stop(f"--edit-state {folder} is not an edit session folder (absolute path of the folder `edit.py begin` returned).")
+        raise Failure('EDIT_SESSION_FOLDER', path=str(folder), detail=f"--edit-state {folder} is not an edit session folder (absolute path of the folder `edit.py begin` returned).")
     area = Path(os.path.realpath(Path(tempfile.gettempdir()) / "website-manager" / sha256(str(Path(root).resolve()).encode())[:12]))
     if Path(os.path.realpath(path)).parent != area:
-        raise Stop("that edit session does not belong to this project (it is not in the project's own session area).")
+        raise Failure('EDIT_SESSION_FOREIGN', path=str(folder), detail="that edit session does not belong to this project (it is not in the project's own session area).")
     index = path / "index.json"
     try:
         info = os.lstat(index)
@@ -996,9 +1003,9 @@ def _edit_session_proof(root: Path, component: dict, impl: dict, folder, current
             raise OSError("not a regular file")
         state = json.loads(index.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        raise Stop("the edit session record is missing, a link or damaged; nothing was recorded.")
+        raise Failure('EDIT_SESSION_DAMAGED', path=str(folder), detail="the edit session record is missing, a link or damaged; nothing was recorded.")
     if not isinstance(state, dict):
-        raise Stop("the edit session record is damaged; nothing was recorded.")
+        raise Failure('EDIT_SESSION_DAMAGED', path=str(folder), detail="the edit session record is damaged; nothing was recorded.")
     problems = []
     if state.get("root") != str(Path(root).resolve()):
         problems.append("it belongs to another project folder")
@@ -1015,7 +1022,7 @@ def _edit_session_proof(root: Path, component: dict, impl: dict, folder, current
     elif writes[-1] != current or state.get("expected_sha") != current:
         problems.append("its last write is not the current content of the page (the page was changed after the edit session)")
     if problems:
-        raise Stop("the edit session does not prove this implementation: " + "; ".join(problems) + ". Nothing was recorded, nothing overwritten. "
+        raise Failure('EDIT_SESSION_NOT_PROOF', path=str(folder), detail="the edit session does not prove this implementation: " + "; ".join(problems) + ". Nothing was recorded, nothing overwritten. "
                    "A manual change of the page is not an implementation of the approved design; ask the person.")
     return {"folder": path.name, "original_sha256": state["original_sha"], "writes": len(writes)}
 
@@ -1026,16 +1033,16 @@ def implement_finish(root: Path, site: str, edit_state: str = None) -> dict:
     approval, component = _valid_approval(root, site, record)
     impl = record["implementation"]
     if not impl or impl["approval_revision"] != approval["revision"] or impl["variant_sha256"] != approval["variant_sha256"]:
-        raise Stop("no implementation is started for the current approval")
+        raise Failure('IMPLEMENTATION_NOT_STARTED', detail="no implementation is started for the current approval")
     current = _index_sha(root, component)
     if impl["status"] == "done":
         if impl["result_sha256"] == current:
             return {"state": "unchanged", "result_sha256": current}
-        raise Stop("the implementation was recorded as done for different content; the page changed afterwards and is not overwritten.")
+        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="the implementation was recorded as done for different content; the page changed afterwards and is not overwritten.")
     if current == impl["base_sha256"]:
-        raise Stop("src/pages/index.astro is unchanged since the start; nothing was implemented, so it is not recorded as done.")
+        raise Failure('PAGE_UNCHANGED', path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro is unchanged since the start; nothing was implemented, so it is not recorded as done.")
     if not edit_state:
-        raise Stop("an `edit` session of this implementation is needed (--edit-state: the folder `edit.py begin` returned; finish this record "
+        raise Failure('EDIT_SESSION_NEEDED', detail="an `edit` session of this implementation is needed (--edit-state: the folder `edit.py begin` returned; finish this record "
                    "before `edit.py finish`, which removes that folder).")
     session = _edit_session_proof(root, component, impl, edit_state, current)
     impl.update(status="done", result_sha256=current, edit_session=session)
@@ -1049,13 +1056,13 @@ def record_checks(root: Path, site: str, technical_evidence: dict = None, visual
     record = _require_writable(root, site)
     derived = derive(root, site)
     if derived["implementation"].get("state") != "done":
-        raise Stop("the implementation is not recorded as done; checks are not recorded")
+        raise Failure('IMPLEMENTATION_NOT_DONE', detail="the implementation is not recorded as done; checks are not recorded")
     current = _index_sha(root, derived["setup"]["component"])
     technical = "open"
     if technical_evidence is not None:
         build, check = technical_evidence.get("build", {}), technical_evidence.get("check", {})
         if technical_evidence.get("checked_sha") != current:
-            raise Stop("the check result does not belong to the current content of src/pages/index.astro; run the checks again")
+            raise Failure('CHECK_OTHER_CONTENT', path=str(root / derived["setup"]["component"]["path"] / EDIT_FILE), detail="the check result does not belong to the current content of src/pages/index.astro; run the checks again")
         if technical_evidence.get("state") == "checked" and build.get("exit") == 0 and check.get("exit") == 0:
             technical = "passed"
         elif technical_evidence.get("state") == "failed":
@@ -1063,9 +1070,9 @@ def record_checks(root: Path, site: str, technical_evidence: dict = None, visual
         else:
             technical = "open"
     if visual not in ("open", "passed", "failed"):
-        raise Stop("visual must be open, passed or failed")
+        raise Failure('VISUAL_VALUE', value=visual, detail="visual must be open, passed or failed")
     if visual == "passed" and not visual_note.strip():
-        raise Stop("a passed visual check needs a note of what was looked at (--visual-note)")
+        raise Failure('VISUAL_NEEDS_NOTE', detail="a passed visual check needs a note of what was looked at (--visual-note)")
     record["checks"] = {"for_sha256": current, "technical": technical, "visual": visual, "visual_note": visual_note.strip()}
     save_record(root, site, record)
     return {"state": "recorded", "technical": technical, "visual": visual}

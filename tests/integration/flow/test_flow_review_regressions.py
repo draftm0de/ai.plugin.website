@@ -8,7 +8,7 @@ from pathlib import Path
 from tests.support import flow_helpers as f
 from tests.support import setup_helpers as h
 from site_common import flowstate
-from site_common.errors import Stop
+from messages_base import Failure
 
 SITE = f.SITE
 
@@ -37,7 +37,7 @@ class NestedStateValidationTests(unittest.TestCase):
         for call in (lambda: flowstate.brief_save(root, SITE, f.brief(tone=f.field("anders"))),
                      lambda: flowstate.design_new(root, SITE), lambda: flowstate.design_feedback(root, SITE, "x"),
                      lambda: flowstate.design_approve(root, SITE, 1, "A", "ja"), lambda: flowstate.implement_start(root, SITE)):
-            with self.assertRaises(Stop):
+            with self.assertRaises(Failure):
                 call()
         self.assertEqual(h.snapshot(root), before)
         self.assertEqual(record_path(root).read_bytes(), raw)
@@ -122,7 +122,7 @@ class NestedStateValidationTests(unittest.TestCase):
                 path.write_text(json.dumps(data))
                 raw = path.read_bytes()
                 self.assertEqual(status(root)["brief"]["state"], "damaged")
-                with self.assertRaises(Stop):
+                with self.assertRaises(Failure):
                     flowstate.brief_save(root, SITE, f.brief(tone=f.field("anders")))
                 self.assertEqual(path.read_bytes(), raw)
         self.assertEqual(status(root)["next_step"], "report-damaged-state")
@@ -160,16 +160,16 @@ class BriefAndHistoryTests(unittest.TestCase):
                 self.assertEqual(derived["brief"]["state"], "damaged")
                 self.assertEqual(derived["next_step"], "report-damaged-state")
                 snapshot = h.snapshot(self.root)
-                with self.assertRaises(Stop):
+                with self.assertRaises(Failure):
                     flowstate.brief_save(self.root, SITE, f.brief(tone=f.field("anders")))
-                with self.assertRaises(Stop):
+                with self.assertRaises(Failure):
                     flowstate.brief_confirm(self.root, SITE, "ja")
                 self.assertEqual(h.snapshot(self.root), snapshot)
                 self.assertEqual(brief_file.read_bytes(), content)
 
     def test_missing_brief_file_with_a_recorded_revision_is_not_recreated(self):
         (self.folder / "brief.json").unlink()
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.brief_save(self.root, SITE, f.brief())
         self.assertFalse((self.folder / "brief.json").exists())
 
@@ -177,9 +177,9 @@ class BriefAndHistoryTests(unittest.TestCase):
         orphan = self.folder / "brief-history/r002.json"
         orphan.write_text("interrupted: foreign content\n")
         before = orphan.read_bytes()
-        with self.assertRaises(Stop) as error:
+        with self.assertRaises(Failure) as error:
             flowstate.brief_save(self.root, SITE, f.brief(tone=f.field("anders")))
-        self.assertIn("never overwritten", str(error.exception))
+        self.assertIn("never overwritten", error.exception.facts["detail"])
         self.assertEqual(orphan.read_bytes(), before)
         self.assertEqual(json.loads((self.folder / "flow.json").read_text())["brief"]["revision"], 1)
         self.assertEqual(json.loads((self.folder / "brief.json").read_text())["revision"], 1)
@@ -198,7 +198,7 @@ class BriefAndHistoryTests(unittest.TestCase):
         (self.folder / "brief.json").write_bytes(flowstate.dumps(data))
         self.assertEqual(status(self.root)["brief"]["state"], "damaged")
         raw = (self.folder / "brief.json").read_bytes()
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.brief_save(self.root, SITE, f.brief())
         self.assertEqual((self.folder / "brief.json").read_bytes(), raw)
 
@@ -207,7 +207,7 @@ class BriefAndHistoryTests(unittest.TestCase):
         flowstate.design_new(self.root, SITE)
         folder = f.write_variants(self.root, 1)
         (folder / "manifest.json").write_text("orphan\n")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.design_register(self.root, SITE, 1)
         self.assertEqual((folder / "manifest.json").read_text(), "orphan\n")
 
@@ -275,10 +275,10 @@ class ImplementationResumptionTests(unittest.TestCase):
         derived = status(self.root)
         self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("started", "resolve-implementation-conflict"))
         check_only = f.edit_session(self, self.root, write=False, check=True)        # begin + check, no write
-        with self.assertRaises(Stop) as error:
+        with self.assertRaises(Failure) as error:
             flowstate.implement_finish(self.root, SITE, check_only)
-        self.assertIn("no write of its own", str(error.exception))
-        self.assertIn("not started from the recorded start state", str(error.exception))
+        self.assertIn("no write of its own", error.exception.facts["detail"])
+        self.assertIn("not started from the recorded start state", error.exception.facts["detail"])
         self.assertEqual(status(self.root)["implementation"]["state"], "started")
         self.assertEqual(self.page.read_bytes(), mine)
         self.assertEqual(flowstate.implement_start(self.root, SITE)["state"], "resumed-changed")
@@ -288,22 +288,22 @@ class ImplementationResumptionTests(unittest.TestCase):
     def test_a_new_session_that_writes_over_the_persons_change_still_does_not_prove_the_original_start(self):
         self.page.write_text(self.page.read_text() + "\n<!-- mine -->\n")
         later = f.edit_session(self, self.root, "\n<!-- B -->\n")                   # a complete session, but started from the person's page
-        with self.assertRaises(Stop) as error:
+        with self.assertRaises(Failure) as error:
             flowstate.implement_finish(self.root, SITE, later)
-        self.assertIn("recorded start state", str(error.exception))
+        self.assertIn("recorded start state", error.exception.facts["detail"])
 
     def test_evidence_of_another_project_site_or_a_foreign_folder_is_rejected(self):
         folder = f.edit_session(self, self.root, "\n<!-- B -->\n")
         other = f.approved_project()                      # a second project with its own approval and implementation
         flowstate.implement_start(other, SITE)
         f.index_path(other).write_text(f.index_path(other).read_text() + "\n<!-- changed -->\n")
-        with self.assertRaises(Stop) as error:
+        with self.assertRaises(Failure) as error:
             flowstate.implement_finish(other, SITE, folder)
-        self.assertIn("does not belong to this project", str(error.exception))
+        self.assertEqual(error.exception.code, "EDIT_SESSION_FOREIGN")
         for bad in (str(Path(f.tempfile.mkdtemp())), "relative/path", str(self.root)):
-            with self.assertRaises(Stop):
+            with self.assertRaises(Failure):
                 flowstate.implement_finish(self.root, SITE, bad)
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.implement_finish(self.root, SITE, None)
         self.assertEqual(status(self.root)["implementation"]["state"], "started")
 
@@ -318,7 +318,7 @@ class ImplementationResumptionTests(unittest.TestCase):
                 data = json.loads(original)
                 change(data)
                 index.write_text(json.dumps(data))
-                with self.assertRaises(Stop):
+                with self.assertRaises(Failure):
                     flowstate.implement_finish(self.root, SITE, folder)
         index.write_bytes(original)
         self.assertEqual(flowstate.implement_finish(self.root, SITE, folder)["state"], "implemented")
@@ -330,7 +330,7 @@ class ImplementationResumptionTests(unittest.TestCase):
         self.assertEqual(derived["next_step"], "resolve-implementation-conflict")
         resumed = flowstate.implement_start(self.root, SITE)
         self.assertEqual(resumed["state"], "resumed-changed")
-        self.assertIn("edit session", resumed["message"])
+        self.assertIn("edit session", resumed["detail"])
         done = flowstate.implement_finish(self.root, SITE, folder)                    # fresh call with the surviving edit session
         self.assertEqual(done["state"], "implemented")
         self.assertEqual(done["edit_session"]["writes"], 1)
@@ -349,12 +349,12 @@ class ImplementationResumptionTests(unittest.TestCase):
         self.assertEqual(flowstate.implement_finish(self.root, SITE, folder)["state"], "implemented")
 
     def test_an_unchanged_page_is_never_recorded_as_done(self):
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.implement_finish(self.root, SITE, f.edit_session(self, self.root, write=False))
 
     def test_cli_requires_the_edit_session(self):
         code, out = f.cli(self.root, "implement-finish", "--site", SITE)
-        self.assertEqual(code, 2)            # argparse: --edit-state is required
+        self.assertEqual(code, 1)            # --edit-state is required; a bad call is a stop, exit 2 means a question (R7)
         code, out = f.cli(self.root, "implement-finish", "--site", SITE, "--edit-state", str(f.tempfile.mkdtemp()))
         self.assertEqual(code, 1, out)
         folder = f.edit_session(self, self.root, "\n<!-- B -->\n")
@@ -379,9 +379,9 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
                     derived = status(root)
                     self.assertEqual((derived["design"]["state"], derived["next_step"]), ("damaged", "report-damaged-state"))
                     self.assertTrue(any(name in p for p in derived["problems"]), derived["problems"])
-                    with self.assertRaises(Stop):
+                    with self.assertRaises(Failure):
                         flowstate.design_approve(root, SITE, 1, "A", "ja")
-                    with self.assertRaises(Stop):
+                    with self.assertRaises(Failure):
                         flowstate.design_register(root, SITE, 1)
 
     def test_a_manipulated_comparison_page_after_the_approval_blocks_status_and_implementation(self):
@@ -392,7 +392,7 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
         derived = status(root)
         self.assertEqual(derived["design"]["state"], "damaged")
         self.assertEqual(derived["next_step"], "report-damaged-state")
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.implement_start(root, SITE)
 
     def test_a_started_implementation_is_blocked_when_a_registered_artifact_changes(self):
@@ -401,7 +401,7 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
         (self.folder(root) / "index.html").unlink()
         derived = status(root)
         self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("blocked", "report-damaged-state"))
-        with self.assertRaises(Stop):
+        with self.assertRaises(Failure):
             flowstate.implement_finish(root, SITE, None)
         record = json.loads(record_path(root).read_text())
         self.assertEqual(record["implementation"]["status"], "started")           # the record is kept

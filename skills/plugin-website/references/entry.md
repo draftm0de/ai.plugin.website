@@ -12,6 +12,8 @@ It inspects the selected project without changing anything, explains the next st
 | A single bare word "plugin-website" always activating the skill | **not guaranteed**, not promised | **not guaranteed**, not promised |
 Everything in the last two rows needs a real host test (NOT RUN).
 
+Every `flow.py` call takes `--skill plugin-website --language <operator language>`. A stop (`state: stop`) carries the finished message: write it unchanged; `code` and `detail` are diagnosis.
+
 ## Order and states (`flow.py status`)
 1. `setup`: missing -> `setup` skill. `complete` = valid version-2 manifest, consistent configuration, site folder with `package.json` and `src/pages/index.astro`. `contradictory` (invalid manifest, version 1, configuration contradicting the manifest, missing folder) -> `resolve-setup`: report, change nothing.
 2. `brief`: `missing` / `in-progress` -> `brief` skill; `confirmed` -> next.
