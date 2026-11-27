@@ -81,7 +81,7 @@ class IsolatedCopy(EditCase):
         for argv in (("preflight", "--root", str(self.root)), ("begin", "--root", str(self.root), "--site", self.DOMAIN)):
             code, d = self.edit(*argv, cwd=self.elsewhere)
             self.assertEqual((code, d["state"]), (1, "stop"), d)
-            self.assertIn("resolver is missing", d["message"])
+            self.assertIn("the plugin installation is incomplete", d["message"])
         self.assertEqual(self.snap(), before)
         self.assertEqual(self.state_files(), {})
 

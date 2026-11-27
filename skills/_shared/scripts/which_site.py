@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Resolve which site of the repository is meant and print its paths as JSON.
 
-    which_site.py [site] [--cwd DIR] [--last ID] [--root DIR] [--skill NAME] [--language TAG]
+    which_site.py [site] [--cwd DIR] [--last ID] [--root DIR] [--skill NAME] [--language TAG] [--written FILE]
 
 Exit codes: 0 resolved, 1 stopped (the finished message on stderr), 2 a question (`ask` and `options` in the JSON).
-`--skill` names the skill a message speaks about, `--language` the language of messages and questions.
+`--skill` names the skill a message speaks about, `--language` the language of messages and questions, `--written` a file
+the caller has already changed, which a stop then says is kept.
 """
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from messages_base import Failure, plugin_name_from  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
-from website_messages import run_command  # noqa: E402
+from website_messages import changed, run_command  # noqa: E402
 
 CALLERS = ("optimize", "edit", "preview")      # the skills that run the resolver; the first is the default
 
@@ -28,6 +29,7 @@ def configure(p):
     p.add_argument("--last", help="site used last in this conversation")
     p.add_argument("--root", help="repository root (default: current directory)")
     p.add_argument("--skill", choices=CALLERS)
+    p.add_argument("--written")
 
 
 def run(args) -> dict:
@@ -53,7 +55,12 @@ def run(args) -> dict:
 
 
 def body(args, language, out):
-    out.write(sites.as_json(run(args)) + "\n")
+    try:
+        out.write(sites.as_json(run(args)) + "\n")
+    except Failure as failure:
+        if args.written:
+            failure.facts["changed"] = changed("page_written", language, path=args.written)
+        raise
 
 
 def caller(argv) -> str:

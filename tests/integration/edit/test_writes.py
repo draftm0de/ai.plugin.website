@@ -56,8 +56,8 @@ class AllowedChange(EditCase):
     def test_other_targets_are_not_reachable_through_the_cli(self):
         st = self.begin()
         for flag in ("--file", "--path", "--target", "--site-path"):
-            self.assertEqual(self.edit("write", "--state", st, "--content-file", str(self.index), flag, "src/pages/other.astro")[0], 2)
-        self.assertEqual(self.edit("create", "--root", str(self.root))[0], 2)                  # there is no command that creates files
+            self.assertEqual(self.edit("write", "--state", st, "--content-file", str(self.index), flag, "src/pages/other.astro")[0], 1)
+        self.assertEqual(self.edit("create", "--root", str(self.root))[0], 1)                  # there is no command that creates files
         self.assertFalse((self.site / "src" / "pages" / "other.astro").exists())
 
     def test_the_allow_list_is_exactly_the_start_page(self):
@@ -203,7 +203,7 @@ class SymlinksAndPaths(EditCase):
         (outside / "src" / "pages").mkdir(parents=True)
         (outside / "src" / "pages" / "index.astro").write_text("EXTERNAL\n")
         before = tree(outside)
-        self.assertEqual(self.edit("begin", "--root", str(self.root), "--site", self.DOMAIN, "--site-path", str(outside))[0], 2)   # no free path
+        self.assertEqual(self.edit("begin", "--root", str(self.root), "--site", self.DOMAIN, "--site-path", str(outside))[0], 1)   # no free path
         self.make_site("other.test")                                            # a partial or other name does not authorise this site
         self.assertEqual(self.edit("begin", "--root", str(self.root), "--site", "club")[0], 1)
         self.assertEqual(self.edit("begin", "--root", str(self.root), "--site", "nope.test")[0], 1)
@@ -349,7 +349,7 @@ class WriteFailures(EditCase):
         code, d = self.write(st, NEW)
         os.chmod(pages, 0o755)
         self.assertEqual((code, d["state"]), (1, "stop"), d)
-        self.assertIn("unchanged", d["message"])
+        self.assertIn("The file is unchanged.", d["message"])
         self.assertEqual(delta(before, self.snap()), set())
         self.assertEqual(json.loads((Path(st) / "index.json").read_text())["writes"], [])     # no false success recorded
         self.assertEqual(self.write(st, NEW)[1]["state"], "written")                          # and the session still works
@@ -366,7 +366,7 @@ class WriteFailures(EditCase):
                 code = edit_mod.main(argv)
         report = json.loads(printed.call_args[0][0])
         self.assertEqual((code, report["state"]), (1, "stop"))
-        self.assertIn("No space left", report["message"])
+        self.assertIn("No space left", report["detail"])
         self.assertEqual(delta(before, self.snap()), set())
         self.assertEqual([p.name for p in self.index.parent.iterdir() if p.name.startswith(".edit-")], [])
         saved = json.loads((Path(st) / "index.json").read_text())

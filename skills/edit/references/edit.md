@@ -22,7 +22,7 @@ Vocabulary: **available** = present in this plugin's runtime; **not available** 
 
 ## 3. Commands
 
-`edit.py` guards; it decides nothing about content. Exit codes: `0` ok, `1` STOP (JSON with `state`), `2` ASK (the resolver found an ambiguity; JSON with `ask` and `options`). Usage errors of the command line also end with `2`.
+`edit.py` guards; it decides nothing about content. Every command takes `--language <tag>` (the operator language). Exit codes: `0` ok, `1` stopped (JSON with `state`, `code` and the finished `message`; `detail` is technical), `2` a question (the resolver found an ambiguity; JSON with `ask` and `options`). A bad call ends with `1` and its message on stderr.
 
 | Command | What it does |
 |---|---|
@@ -40,7 +40,7 @@ There is no command that creates files, and no command takes a path to write to.
 
 Missing any of these stops with `state: stop`, names the missing item and gives `commands_for_the_person`; nothing is written and nothing is installed (neither by `edit` nor by `preview`):
 
-- site type `astro-static` (another type: STOP naming the type, no migration);
+- site type `astro-static` (another type: a stop naming the type, no migration);
 - the binding rule files `accessibility.md` and `seo.md` in the site's `rules/`;
 - the start page as a regular file;
 - `package.json` (a regular file, a JSON object) with the scripts `build` and `check`;

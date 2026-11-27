@@ -76,7 +76,7 @@ class BackupArea(EditCase):
         os.symlink(elsewhere, self.tmpdir / "website-manager")
         code, d = self.edit("begin", "--root", str(self.root), "--site", self.DOMAIN)
         self.assertEqual((code, d["state"]), (1, "refused"), d)
-        self.assertIn("symlink", d["message"])
+        self.assertIn("symbolic link", d["message"])
         self.assertEqual(os.listdir(elsewhere), [])
 
     def test_a_state_folder_of_another_project_is_not_ours(self):
@@ -190,7 +190,7 @@ class ProtectedProjectFiles(EditCase):
         c = self.tmpdir / "c"
         c.write_text("overwritten")
         for flag, value in (("--file", "package.json"), ("--path", ".project/specs/website.json")):
-            self.assertEqual(self.edit("write", "--state", st, "--content-file", str(c), flag, value)[0], 2)
+            self.assertEqual(self.edit("write", "--state", st, "--content-file", str(c), flag, value)[0], 1)
         idx = json.loads((Path(st) / "index.json").read_text())
         for target in ("package.json", "rules/seo.md", ".project/specs/website.managed.json", "../../.project/specs/website.json"):
             (Path(st) / "index.json").write_text(json.dumps({**idx, "file": target}))

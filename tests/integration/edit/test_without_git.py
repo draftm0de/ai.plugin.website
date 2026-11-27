@@ -43,7 +43,7 @@ class WithoutGit(EditCase):
         before = index.read_bytes()
         code, result = self.write(state, 'changed')
         self.assertEqual(code, 1, result)
-        self.assertIn('unsupported edit session', result['message'])
+        self.assertIn('a format this version does not read', result['message'])
         self.assertEqual(index.read_bytes(), before)
         self.assertEqual(self.index.read_text(), GOOD)
         self.assertTrue((Path(state) / 'original/src/pages/index.astro').exists())

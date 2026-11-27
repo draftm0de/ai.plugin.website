@@ -17,10 +17,11 @@ It does NOT decide what to write; the model does. It provides what the contract 
 The site is never taken from the caller: the folder comes from the manifest through the resolver, on every command.
 There is no command that creates files: the first scope only edits the start page that setup created.
 
-Exit codes as in the other skills: 0 ok, 1 STOP (JSON/text with state), 2 ASK (resolver ambiguity).
+Every command takes `--language <tag>`, the language of messages and questions.
+Exit codes as in the other skills: 0 ok, 1 stopped (JSON with `state`, `code` and the finished `message`; a bad call has its
+message on stderr), 2 a question (resolver ambiguity).
 First scope: the only writable file is src/pages/index.astro of the site. Everything else is refused.
 """
-import argparse
 import difflib
 import hashlib
 import json
@@ -41,7 +42,7 @@ RESOLVER = HERE.parents[1] / "_shared" / "scripts" / "which_site.py"     # the s
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))
 import website_messages
-from messages_base import Failure
+from messages_base import Failure, plugin_name_from
 from site_common import project_files
 
 SUPPORTED_TYPE = "astro-static"
@@ -55,9 +56,12 @@ SECRET_RE = re.compile(r"""(?im)\b([A-Z0-9_-]*(?:TOKEN|SECRET|PASSWORD|PASSWD|AP
 
 
 class Refused(Exception):
-    def __init__(self, state, message, **extra):
-        super().__init__(message)
-        self.state, self.extra = state, extra
+    """A refusal with its result state. `failure` is the coded failure (None when the resolver already worded it: `text`);
+    `kept` = (key, facts) of the sentence about what was already changed (website_messages.changed)."""
+
+    def __init__(self, state, failure=None, kept=None, text=None, **extra):
+        super().__init__(failure.code if failure else text)
+        self.state, self.failure, self.kept, self.text, self.extra = state, failure, kept, text, extra
 
 
 class SiteRefused(Refused):
@@ -74,28 +78,38 @@ def out(obj, code=0):
     return code
 
 
+def stop_report(failure, language="en", plugin=None, kept=None) -> dict:
+    """`code` and the finished `message` of a failure, plus its technical `detail` when it has one."""
+    if kept:
+        failure.facts["changed"] = website_messages.changed(kept[0], language, **kept[1])
+    report = {"code": failure.code, "message": website_messages.message(failure, language, plugin, "edit")}
+    if failure.facts.get("detail"):
+        report["detail"] = failure.facts["detail"]
+    return report
+
+
 def safe_target(root: Path, site_rel: str, rel: str) -> Path:
     """rel must be on the allow-list; site_rel (from the manifest) must be relative and inside root;
     no component from the root down to the file may be a symlink."""
     clean = Path(rel).as_posix()
     if Path(rel).is_absolute() or ".." in Path(rel).parts or clean not in ALLOWED:
-        raise Refused("refused", f"{rel}: outside the ordered scope (allowed: {', '.join(ALLOWED)})")
+        raise Refused("refused", Failure('EDIT_OUTSIDE_SCOPE', path=rel, value=", ".join(ALLOWED)))
     if not site_rel or Path(site_rel).is_absolute() or ".." in Path(site_rel).parts:
-        raise Refused("refused", f"site path '{site_rel}' is not a relative path inside the project")
+        raise Refused("refused", Failure('EDIT_SITE_PATH_INVALID', path=site_rel))
     cur = root
     for part in (*Path(site_rel).parts, *Path(clean).parts):
         cur = cur / part
         if cur.is_symlink():
-            raise Refused("refused", f"symlink in path: {cur}")
+            raise Refused("refused", Failure('EDIT_LINK', path=str(cur)))
     if root.resolve() not in cur.resolve().parents:
-        raise Refused("refused", "target resolves outside the project")
+        raise Refused("refused", Failure('PATH_NOT_IN_PROJECT', path=str(cur)))
     return root / site_rel / clean
 
 
 def read_regular(path: Path):
     """Bytes of a regular file, None when absent; a symlink or non-file is refused."""
     if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise Refused("refused", f"not a regular file: {path}")
+        raise Refused("refused", Failure('FILE_NOT_REGULAR', path=str(path)))
     return path.read_bytes() if path.exists() else None
 
 
@@ -132,11 +146,11 @@ def check_state_area(root: Path):
     for part in area.parts[len(Path(tempfile.gettempdir()).parts):]:
         cur = cur / part
         if cur.is_symlink():
-            raise Refused("refused", f"the backup area contains a symlink: {cur}; nothing was written")
-    for other, what in ((root, "the website project"), (PLUGIN_ROOT, "the installed plugin")):
+            raise Refused("refused", Failure('EDIT_BACKUP_LINK', path=str(cur)))
+    for other, failure in ((root, Failure('EDIT_BACKUP_IN_PROJECT', path=str(cur))), (PLUGIN_ROOT, Failure('EDIT_BACKUP_IN_PLUGIN', path=str(cur)))):
         other = other.resolve()
         if cur == other or other in cur.parents:
-            raise Refused("refused", f"the backup area {cur} lies inside {what}; set TMPDIR to a folder outside it. Nothing was written")
+            raise Refused("refused", failure)
 
 
 def safe_read(path: Path, limit: int = 4_000_000) -> bytes:
@@ -169,12 +183,12 @@ def check_session_folder(folder: str) -> Path:
     base = Path(os.path.realpath(tempfile.gettempdir()))
     if not (re.fullmatch(r"[0-9a-f]{12}", area.name) and area.parent.name == "website-manager"
             and os.path.realpath(area.parent.parent) == str(base)):
-        raise Refused("refused", "state folder is not ours")
+        raise Refused("refused", Failure('EDIT_STATE_NOT_OURS', path=str(path)))
     cur = base
     for part in (area.parent.name, area.name, path.name):
         cur = cur / part
         if not is_real_dir(cur):
-            raise Refused("refused", "state folder is not ours (missing, or a symbolic link instead of a folder)")
+            raise Refused("refused", Failure('EDIT_STATE_NOT_OURS', path=str(path), detail="missing, or a symbolic link instead of a folder"))
     return cur
 
 
@@ -183,17 +197,17 @@ def load_state(folder: str) -> dict:
     try:
         st = json.loads(safe_read(path / "index.json").decode("utf-8"))
     except (OSError, ValueError):
-        raise Refused("refused", f"no usable edit state in {folder} (missing, a link or damaged)")
+        raise Refused("refused", Failure('EDIT_STATE_UNUSABLE', path=str(folder)))
     if not isinstance(st, dict) or any(k not in st for k in STATE_KEYS):
-        raise Refused("refused", "state folder is not ours")
+        raise Refused("refused", Failure('EDIT_STATE_NOT_OURS', path=str(folder)))
     if not isinstance(st.get("source_snapshot"), dict):
-        raise Refused("refused", "unsupported edit session: source snapshot missing; keep the backup and begin a new session")
+        raise Refused("refused", Failure('EDIT_STATE_OLD', path=str(folder), detail="source snapshot missing"))
     try:
         owner = safe_read(path / ".owner", 256).decode("utf-8").strip()
     except (OSError, ValueError):
-        raise Refused("refused", "state folder is not ours")
+        raise Refused("refused", Failure('EDIT_STATE_NOT_OURS', path=str(folder)))
     if st.get("token") != owner or not isinstance(st.get("root"), str) or path.parent != Path(os.path.realpath(own_parent(Path(st["root"])))):
-        raise Refused("refused", "state folder is not ours")
+        raise Refused("refused", Failure('EDIT_STATE_NOT_OURS', path=str(folder)))
     check_state_area(Path(st["root"]))
     return st
 
@@ -217,49 +231,56 @@ def source_snapshot(root):
     try:
         return project_files.snapshot(root)
     except Failure as failure:
-        raise Refused("refused", website_messages.message(failure, "en", None, "edit")) from failure
+        raise Refused("refused", failure) from failure
 
 
-def bound_target(st) -> Path:
+def bound_target(st, language="en") -> Path:
     """The target, re-derived through the resolver on every use: the state cannot point anywhere else."""
     root = Path(st["root"])
-    res = resolve(root, st["site"])
+    written = str(root / st["site_path"] / st["file"]) if st.get("writes") else None
+    res = resolve(root, st["site"], language=language, written=written)
     if res.returncode != 0:
-        raise SiteRefused("refused", "site no longer resolves: " + (res.stdout + res.stderr).strip())
+        raise SiteRefused("refused", text=(res.stderr or res.stdout).strip())
     site = site_json(res)
     if site["site"] != st["site"] or site["path"] != st["site_path"] or site.get("type") != SUPPORTED_TYPE:
-        raise SiteRefused("refused", "the resolved site differs from the one this session began with")
+        raise SiteRefused("refused", Failure('EDIT_SITE_CHANGED'))
     return safe_target(root, site["path"], st["file"])
 
 
-def observe(st):
-    """(sha or None when absent, problem or None) of the target now; never follows a symlink."""
+def observe(st, language="en"):
+    """(sha or None when absent, failure or None) of the target now; never follows a symlink."""
     try:
-        data = read_regular(bound_target(st))
+        data = read_regular(bound_target(st, language))
     except SiteRefused:
         raise                                   # the site is unusable: not a statement about the file, no conflict is recorded
     except Refused as r:
-        return None, str(r)
+        return None, r.failure
     return (sha(data) if data is not None else None), None
 
 
-def assert_base(st, folder, when="before this step"):
-    found, problem = observe(st)
+def page_path(st) -> str:
+    return str(Path(st["root"]) / st["site_path"] / st["file"])
+
+
+def assert_base(st, folder, when="before this step", language="en"):
+    found, problem = observe(st, language)
     if problem or found != st["expected_sha"]:
         st["conflict"] = True
         save_state(folder, st)
-        raise Refused("conflict", problem or f"{st['file']} {'was removed' if found is None else 'changed outside this run'} {when}; "
-                      "nothing written, the newer content is kept", expected=st["expected_sha"], found=found or "absent/unusable",
-                      backup_kept=str(folder))
+        failure = problem or Failure('EDIT_CHANGED_OUTSIDE', path=page_path(st),
+                                     detail=f"{st['file']} {'was removed' if found is None else 'changed outside this run'} {when}")
+        raise Refused("conflict", failure, kept=("newer_kept", {"path": str(folder)}), expected=st["expected_sha"],
+                      found=found or "absent/unusable", backup_kept=str(folder))
 
 
 # ---------------------------------------------------------------- preflight
 
-def resolve(root: Path, site=None, cwd=None, last=None):
+def resolve(root: Path, site=None, cwd=None, last=None, language="en", written=None):
     if not RESOLVER.is_file():
-        raise SiteRefused("stop", f"the shared site resolver is missing ({RESOLVER}); the plugin path is missing or outdated, nothing was changed")
-    cmd = [sys.executable, "-I", "-B", str(RESOLVER), "--root", str(root)]      # -B: never write bytecode into the installed plugin
-    for flag, val in (("cwd", cwd), ("last", last)):
+        raise SiteRefused("stop", Failure('PLUGIN_INCOMPLETE', path=str(RESOLVER)))
+    cmd = [sys.executable, "-I", "-B", str(RESOLVER), "--root", str(root),      # -B: never write bytecode into the installed plugin
+           "--skill", "edit", "--language", language]
+    for flag, val in (("cwd", cwd), ("last", last), ("written", written)):
         if val:
             cmd += [f"--{flag}", val]
     if site:
@@ -273,13 +294,13 @@ def site_json(res) -> dict:
     except ValueError:
         site = None
     if not isinstance(site, dict) or "site" not in site or "path" not in site:
-        raise SiteRefused("stop", "the site resolver returned no site description: " + (res.stdout + res.stderr).strip()[:300])
+        raise SiteRefused("stop", Failure('EDIT_RESOLVER_UNREADABLE', detail=(res.stdout + res.stderr).strip()[:300]))
     return site
 
 
 def preflight(args):
     root = Path(args.root or os.getcwd()).resolve()
-    res = resolve(root, args.site, args.cwd, args.last)
+    res = resolve(root, args.site, args.cwd, args.last, language=args.language)
     if res.returncode == 2:
         try:
             asking = "ask" in json.loads(res.stdout)
@@ -288,47 +309,51 @@ def preflight(args):
         if asking:
             print(res.stdout.strip())
             return 2
-        return out({"state": "stop", "message": "the site resolver failed without a question: " + (res.stdout + res.stderr).strip()[:300]}, 1)
+        raise Refused("stop", Failure('EDIT_RESOLVER_UNREADABLE', detail=(res.stdout + res.stderr).strip()[:300]))
     if res.returncode != 0:
-        return out({"state": "stop", "message": (res.stdout + res.stderr).strip()}, 1)
-    return out(*check_site(root, site_json(res)))
+        raise Refused("stop", text=(res.stderr or res.stdout).strip())
+    return out(*check_site(root, site_json(res), args.language, args.plugin))
 
 
-def check_site(root: Path, site: dict):
+def check_site(root: Path, site: dict, language="en", plugin=None):
     """Everything that must hold before the first content change (flow step 4). Writes nothing."""
     base = {"state": "stop", "site": site["site"], "path": site["path"]}
+
+    def stop(failure, **extra):
+        return {**base, **stop_report(failure, language, plugin), **extra}, 1
     if site.get("type") != SUPPORTED_TYPE:
-        return {**base, "message": f"site type '{site.get('type')}' is not supported; edit works on {SUPPORTED_TYPE} only and does not migrate"}, 1
+        return stop(Failure('EDIT_TYPE_UNSUPPORTED', value=site.get("type")))
     sd = root / site["path"]
     missing = [r for r in BINDING_RULES if r not in site.get("rule_files", [])]
     if missing:
-        return {**base, "message": f"binding rule file missing: {', '.join(missing)} (in {site['rules']})"}, 1
+        return stop(Failure('EDIT_RULE_MISSING', path=", ".join(str(sd / "rules" / name) for name in missing)))
     for rel in ALLOWED:
         try:
             if read_regular(safe_target(root, site["path"], rel)) is None:
-                return {**base, "message": f"{rel} does not exist; the `setup` skill of the Website plugin creates the start page"}, 1
+                return stop(Failure('EDIT_PAGE_MISSING', path=str(sd / rel)))
         except Refused as r:
-            return {**base, "message": str(r)}, 1
+            return stop(r.failure)
     try:
         raw = read_regular(sd / "package.json")          # a symlinked package.json is refused, never read
         pkg = json.loads(raw.decode("utf-8")) if raw is not None else None
     except (Refused, OSError, ValueError):
         pkg = None
     if not isinstance(pkg, dict):
-        return {**base, "message": "package.json missing, not a regular file or invalid; the `setup` skill of the Website plugin sets the site up"}, 1
+        return stop(Failure('EDIT_PACKAGE_UNUSABLE', path=str(sd / "package.json")))
     scripts = pkg.get("scripts")
     scripts = scripts if isinstance(scripts, dict) else {}
-    problems = []
+    problems = []                                        # (what is missing, the way for the person, failure)
     if not (sd / "node_modules").is_dir():
-        problems.append(("node_modules missing", f"cd {site['path']} && npm ci"))
+        problems.append(("node_modules missing", f"cd {site['path']} && npm ci", Failure('EDIT_NEEDS_PACKAGES', path=str(sd), site=site["path"])))
     for s in ("build", "check"):
         if s not in scripts:
-            problems.append((f"package.json has no '{s}' script", "run `verify` of the `setup` skill of the Website plugin or add the script"))
+            problems.append((f"package.json has no '{s}' script", "run `verify` of the `setup` skill of the Website plugin or add the script",
+                             Failure('EDIT_NEEDS_COMMAND', path=str(sd / "package.json"), value=s)))
     if not any((sd / l).is_file() for l in LOCKFILES):
-        problems.append(("lockfile missing", f"cd {site['path']} && npm install (creates package-lock.json; review it; no commit required for local work)"))
+        problems.append(("lockfile missing", f"cd {site['path']} && npm install (creates package-lock.json; review it; no commit required for local work)",
+                         Failure('EDIT_NEEDS_LOCKFILE', path=str(sd), site=site["path"])))
     if problems:
-        return {**base, "message": "prerequisites missing; nothing was changed", "missing": [p[0] for p in problems],
-                "commands_for_the_person": [p[1] for p in problems]}, 1
+        return stop(problems[0][2], missing=[p[0] for p in problems], commands_for_the_person=[p[1] for p in problems])
     return {"state": "ready", "site": site["site"], "title": site["title"], "path": site["path"], "reason": site["reason"],
             "confirm": site["confirm"], "target": list(ALLOWED), "rules": site["rules"], "rule_files": site["rule_files"],
             "brand_files": site["brand_files"]}, 0
@@ -338,13 +363,13 @@ def check_site(root: Path, site: dict):
 
 def begin(args):
     root = Path(args.root).resolve()
-    res = resolve(root, args.site)
+    res = resolve(root, args.site, language=args.language)
     if res.returncode != 0:
-        return out({"state": "stop", "message": (res.stdout + res.stderr).strip()}, 1)
+        raise Refused("stop", text=(res.stderr or res.stdout).strip())
     site = site_json(res)
     if site["site"] != args.site:
-        raise Refused("refused", f"'{args.site}' is not the exact name of the resolved site '{site['site']}'")
-    report, code = check_site(root, site)           # prerequisites before any writable session
+        raise Refused("refused", Failure('EDIT_NOT_EXACT_NAME', value=args.site, site=site["site"]))
+    report, code = check_site(root, site, args.language, args.plugin)      # prerequisites before any writable session
     if code != 0:
         return out(report, code)
     rel = ALLOWED[0]
@@ -362,7 +387,7 @@ def begin(args):
         except FileExistsError:
             continue
     else:
-        raise Refused("stop", "could not create a backup folder")
+        raise Refused("stop", Failure('EDIT_NO_BACKUP_FOLDER', path=str(parent)))
     token = secrets.token_hex(8)
     (folder / ".owner").write_text(token)
     bak = folder / "original" / rel
@@ -379,21 +404,21 @@ def begin(args):
 
 def guarded_write(args, new_bytes_fn):
     st = load_state(args.state)
-    assert_base(st, args.state)
-    target = bound_target(st)
+    assert_base(st, args.state, language=args.language)
+    target = bound_target(st, args.language)
     cur = read_regular(target)
     cur_sha = sha(cur)
     new = new_bytes_fn(cur)
     if new == cur:
-        return out({"state": "unchanged", "sha": cur_sha, "message": "file already equals the intended result; nothing written"})
+        return out({"state": "unchanged", "sha": cur_sha, "detail": "file already equals the intended result; nothing written"})
     if st["check_failed_since_write"]:
         if st["repair_rounds"] >= REPAIR_LIMIT:
-            raise Refused("repair-limit", f"{REPAIR_LIMIT} repair rounds used; report the remaining failures instead of writing again")
+            raise Refused("repair-limit", Failure('EDIT_REPAIR_LIMIT', value=REPAIR_LIMIT), kept=("page_written", {"path": page_path(st)}))
         st["repair_rounds"] += 1
     try:
         atomic_replace(target, new)
     except OSError as error:                          # the private temp file is removed; the target was not replaced
-        raise Refused("stop", f"could not write {st['file']} ({error}); the file is unchanged and nothing is reported as written")
+        raise Refused("stop", Failure('EDIT_WRITE_FAILED', path=str(target), detail=str(error)), kept=("file_unchanged", {}))
     st["expected_sha"] = sha(new)
     st["writes"].append(st["expected_sha"])
     st["check_failed_since_write"] = False
@@ -405,7 +430,7 @@ def write(args):
     try:
         data = Path(args.content_file).read_bytes()
     except OSError as error:
-        raise Refused("stop", f"cannot read the content file ({error}); nothing was written")
+        raise Refused("stop", Failure('EDIT_CONTENT_UNREADABLE', path=str(args.content_file), detail=str(error)))
     return guarded_write(args, lambda cur: data)
 
 
@@ -414,12 +439,12 @@ def replace(args):
         try:
             find, repl = args.find.encode("utf-8"), args.replace.encode("utf-8")
         except UnicodeEncodeError:
-            raise Refused("stop", "find or replace text is not valid UTF-8; nothing was written")
+            raise Refused("stop", Failure('EDIT_TEXT_NOT_UTF8'))
         if not find:
-            raise Refused("stop", "find text is empty")
+            raise Refused("stop", Failure('EDIT_FIND_EMPTY'))
         n = cur.count(find)                           # on bytes: exactly the named bytes change, line endings stay as they are
         if n != 1:
-            raise Refused("stop", f"find text occurs {n} times, expected exactly once")
+            raise Refused("stop", Failure('EDIT_FIND_COUNT', value=n))
         return cur.replace(find, repl)
     return guarded_write(args, fn)
 
@@ -445,25 +470,31 @@ def run_npm(npm, script, cwd):
 
 def check(args):
     st = load_state(args.state)
-    assert_base(st, args.state, "before the checks")
+    assert_base(st, args.state, "before the checks", args.language)
     sd = Path(st["root"]) / st["site_path"]
     build = run_npm(args.npm, "build", sd)
     if build.get("unavailable"):
         chk = {"ran": False, "exit": None, "reason": "not run: the build could not be started"}
     elif build["exit"] == 0:
-        assert_base(st, args.state, "during the build")
+        assert_base(st, args.state, "during the build", args.language)
         chk = run_npm(args.npm, "check", sd)
     else:
         chk = {"ran": False, "exit": None, "reason": "not run: build failed; dist/ of an earlier build is not evidence"}
-    assert_base(st, args.state, "during the checks")        # the result below belongs to exactly this content
+    assert_base(st, args.state, "during the checks", args.language)        # the result below belongs to exactly this content
     ok = build["exit"] == 0 and chk["exit"] == 0
     unavailable = bool(build.get("unavailable") or chk.get("unavailable"))
     if not unavailable:                                     # a tool that could not start is no failure of the change: no repair round
         st["check_failed_since_write"] = not ok
     st["checks"].append({"build": build["exit"], "check": chk["exit"], "sha": st["expected_sha"], **({"unavailable": True} if unavailable else {})})
     save_state(args.state, st)
-    return out({"state": "checked" if ok else "not-run" if unavailable else "failed", "build": build, "check": chk, "checked_sha": st["expected_sha"],
-                "repair_rounds_used": st["repair_rounds"], "repair_rounds_left": max(0, REPAIR_LIMIT - st["repair_rounds"])}, 0 if ok else 1)
+    report = {"state": "checked" if ok else "not-run" if unavailable else "failed", "build": build, "check": chk, "checked_sha": st["expected_sha"],
+              "repair_rounds_used": st["repair_rounds"], "repair_rounds_left": max(0, REPAIR_LIMIT - st["repair_rounds"])}
+    if not ok:
+        kept = ("page_written", {"path": page_path(st)}) if st["writes"] else None
+        failure = (Failure('TOOL_NOT_STARTED', command=args.npm) if unavailable
+                   else Failure('EDIT_CHECKS_FAILED', site=st["site"]))
+        report.update(stop_report(failure, args.language, args.plugin, kept))
+    return out(report, 0 if ok else 1)
 
 
 def read_backup(folder, st) -> bytes:
@@ -472,26 +503,26 @@ def read_backup(folder, st) -> bytes:
     for part in ("original", *Path(st["file"]).parts[:-1]):
         cur = cur / part
         if not is_real_dir(cur):
-            raise Refused("refused", "the original backup is damaged or replaced (not a plain folder); nothing was read")
+            raise Refused("refused", Failure('EDIT_BACKUP_DAMAGED', path=str(folder), detail="not a plain folder"))
     try:
         data = safe_read(cur / Path(st["file"]).name)
     except OSError:
-        raise Refused("refused", "the original backup is damaged or replaced (not a plain file); nothing was read")
+        raise Refused("refused", Failure('EDIT_BACKUP_DAMAGED', path=str(folder), detail="not a plain file"))
     if sha(data) != st["original_sha"]:
-        raise Refused("refused", "the original backup differs from the recorded original; it is not shown as this run's original")
+        raise Refused("refused", Failure('EDIT_BACKUP_DAMAGED', path=str(folder), detail="differs from the recorded original"))
     return data
 
 
-def total_diff(st, folder) -> str:
+def total_diff(st, folder, language="en") -> str:
     orig = read_backup(folder, st).decode("utf-8", "replace").splitlines(True)   # bytes: a line-ending change shows up
-    now = read_regular(bound_target(st)).decode("utf-8", "replace").splitlines(True)
+    now = read_regular(bound_target(st, language)).decode("utf-8", "replace").splitlines(True)
     return "".join(difflib.unified_diff(orig, now, "original/" + st["file"], "final/" + st["file"]))
 
 
 def diff(args):
     st = load_state(args.state)
-    assert_base(st, args.state)             # a foreign state of the file is never presented as this run's diff
-    return out({"file": st["file"], "diff": total_diff(st, args.state)})
+    assert_base(st, args.state, language=args.language)      # a foreign state of the file is never presented as this run's diff
+    return out({"file": st["file"], "diff": total_diff(st, args.state, args.language)})
 
 
 class CleanupRefused(OSError):
@@ -544,15 +575,18 @@ def remove_own_folder(folder: Path, st: dict):
 
 def finish(args):
     st = load_state(args.state)
-    found, problem = observe(st)
+    found, problem = observe(st, args.language)
     if problem or found != st["expected_sha"]:
         st["conflict"] = True
         save_state(args.state, st)
     base = {"file": st["file"], "writes": len(st["writes"]), "repair_rounds": st["repair_rounds"], "backup": "kept", "backup_folder": args.state}
     if st["conflict"]:
+        reason = (website_messages.cause(problem, args.language) if problem
+                  else "the file differs from what this run last wrote or checked; its state is not attributed to this run")
         return out({**base, "outcome": "conflict: nothing complete", "technical": "invalid", "visual": "performed" if args.visual_done else "open",
-                    "detail": problem or "the file differs from what this run last wrote or checked; its state is not attributed to this run",
-                    "total_diff": "withheld: the file no longer is this run's result"}, 1)
+                    **stop_report(Failure('EDIT_END_CONFLICT', path=page_path(st)), args.language, args.plugin,
+                                  ("newer_kept", {"path": str(args.state)})),
+                    "detail": reason, "total_diff": "withheld: the file no longer is this run's result"}, 1)
     last = st["checks"][-1] if st["checks"] else None
     if not last:
         tech = "not run"
@@ -572,7 +606,7 @@ def finish(args):
         outcome = "technically checked, visual check open"
     report = {**base, "outcome": outcome, "technical": tech, "visual": "performed" if args.visual_done else "open",
               "visual_substitutes": list(args.visual_substitute), "visual_not_done": list(args.visual_not_done),
-              "source_changes_since_begin": project_files.changed(st["source_snapshot"], now), "total_diff": total_diff(st, args.state)}
+              "source_changes_since_begin": project_files.changed(st["source_snapshot"], now), "total_diff": total_diff(st, args.state, args.language)}
     if ok and args.visual_done:
         folder = Path(args.state)
         if folder.name.startswith("edit-") and not folder.is_symlink():
@@ -590,8 +624,11 @@ def finish(args):
 
 # ---------------------------------------------------------------- cli
 
-def parse(argv):
-    p = argparse.ArgumentParser(prog="edit.py")
+COMMANDS = ("preflight", "begin", "write", "replace", "check", "diff", "finish")
+WRITING = ("begin", "write", "replace", "check", "finish")      # after an unexpected error, whether they changed something is not known
+
+
+def configure(p):
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("preflight")
     s.add_argument("site", nargs="?")
@@ -617,18 +654,31 @@ def parse(argv):
                            help="a check done in place of the real one, e.g. 'narrow window instead of browser zoom' (repeatable)")
             s.add_argument("--visual-not-done", action="append", default=[],
                            help="an optional or impossible visual check that was not done (repeatable)")
-    return p.parse_args(argv)
+    for s in sub.choices.values():
+        s.add_argument("--language", default=website_messages.SUPPRESS)
+
+
+def refusal(args, refused) -> int:
+    if refused.failure is None:                  # the resolver already worded the finished message
+        return out({"state": refused.state, "message": refused.text, **refused.extra}, 1)
+    return out({"state": refused.state, **stop_report(refused.failure, args.language, args.plugin, refused.kept), **refused.extra}, 1)
 
 
 def main(argv=None) -> int:
-    args = parse(argv)
-    try:
-        return globals()[args.cmd](args)
-    except Refused as r:
-        return out({"state": r.state, "message": str(r), **r.extra}, 1)
-    except (OSError, UnicodeError, ValueError) as error:
-        return out({"state": "stop", "message": f"a file or process operation failed ({error}). Nothing is reported as done; "
-                    "read the file and the git status before the next step"}, 1)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plugin = plugin_name_from(__file__)
+
+    def body(args, language, stream):
+        args.language, args.plugin = language, plugin
+        try:
+            return globals()[args.cmd](args)
+        except Refused as r:
+            return refusal(args, r)
+        except (OSError, UnicodeError, ValueError) as error:
+            kept = ("unsure", {}) if args.cmd in WRITING else None
+            return out({"state": "stop", **stop_report(Failure('FILE_OPERATION_FAILED', detail=str(error)), language, plugin, kept)}, 1)
+
+    return website_messages.run_command("edit", argv, plugin, configure, body, sys.stdout, sys.stderr)
 
 
 if __name__ == "__main__":

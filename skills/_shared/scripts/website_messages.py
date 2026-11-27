@@ -6,6 +6,7 @@ is a clause after "because", a fix a sentence without its final dot that starts 
 Facts are paths, addresses and names taken from the person's project; no fact is called code, language, plugin, skill,
 catalogue, changed or stopped. What was already changed is handed in as the fact `changed` (see `changed`).
 """
+import argparse
 import json
 
 import messages_base
@@ -356,6 +357,108 @@ CATALOGUE = {
     'PAGE_STALE': _entry(
         "the page at {path} does not show the current content", "die Seite unter {path} nicht den aktuellen Inhalt zeigt",
         "Please reload the website or restart its preview", "Bitte lade die Website neu oder starte ihre Vorschau neu"),
+    # ---- edit
+    'EDIT_OUTSIDE_SCOPE': _entry(
+        "{path} lies outside what edit may change ({value})", "{path} außerhalb dessen liegt, was edit ändern darf ({value})",
+        "Please order a change of the start page", "Bitte beauftrage eine Änderung der Startseite"),
+    'EDIT_SITE_PATH_INVALID': _entry(
+        "the website folder {path} is not a folder path inside the project",
+        "der Website-Ordner {path} kein Ordnerpfad innerhalb des Projekts ist", *_REPAIR_LIST),
+    'EDIT_LINK': _entry(
+        "{path} is a symbolic link, and edit never reads or writes through links",
+        "{path} ein symbolischer Link ist und edit nie durch Links liest oder schreibt",
+        "Please replace that link by a real file or folder yourself", "Bitte ersetze diesen Link selbst durch eine echte Datei oder einen Ordner"),
+    'EDIT_BACKUP_LINK': _entry(
+        "the backup area contains a symbolic link: {path}", "der Sicherungsbereich einen symbolischen Link enthält: {path}",
+        "Please move that link away yourself", "Bitte verschiebe diesen Link selbst"),
+    'EDIT_BACKUP_IN_PROJECT': _entry(
+        "the backup area {path} lies inside the website project", "der Sicherungsbereich {path} im Website-Projekt liegt",
+        "Please set TMPDIR to a folder outside of it", "Bitte setze TMPDIR auf einen Ordner außerhalb davon"),
+    'EDIT_BACKUP_IN_PLUGIN': _entry(
+        "the backup area {path} lies inside the installed plugin", "der Sicherungsbereich {path} im installierten Plugin liegt",
+        "Please set TMPDIR to a folder outside of it", "Bitte setze TMPDIR auf einen Ordner außerhalb davon"),
+    'EDIT_NO_BACKUP_FOLDER': _entry(
+        "no new backup folder could be created in {path}", "in {path} kein neuer Sicherungsordner angelegt werden konnte",
+        "Please check that folder", "Bitte prüfe diesen Ordner"),
+    'EDIT_STATE_NOT_OURS': _entry(
+        "{path} is not a backup folder of this edit", "{path} kein Sicherungsordner dieser Bearbeitung ist",
+        "Please use the folder that begin named, or begin again", "Bitte verwende den Ordner, den begin genannt hat, oder beginne neu"),
+    'EDIT_STATE_UNUSABLE': _entry(
+        "the backup folder {path} is missing, a link or damaged", "der Sicherungsordner {path} fehlt, ein Link oder beschädigt ist",
+        "Please keep what is there and begin the edit again", "Bitte behalte, was dort liegt, und beginne die Bearbeitung neu"),
+    'EDIT_STATE_OLD': _entry(
+        "the backup folder {path} comes from a format this version does not read",
+        "der Sicherungsordner {path} aus einem Format stammt, das diese Version nicht liest",
+        "Please keep that backup and begin the edit again", "Bitte behalte diese Sicherung und beginne die Bearbeitung neu"),
+    'EDIT_BACKUP_DAMAGED': _entry(
+        "the backup of the original in {path} is damaged or was replaced", "die Sicherung des Originals in {path} beschädigt oder ersetzt ist",
+        "Please compare the page with your own copy", "Bitte vergleiche die Seite mit deiner eigenen Kopie"),
+    'EDIT_CHANGED_OUTSIDE': _entry(
+        "{path} was changed or removed by someone else after edit last saw it",
+        "{path} von jemand anderem geändert oder entfernt wurde, nachdem edit die Datei zuletzt gesehen hat",
+        "Please keep the newer content and order the change again on it", "Bitte behalte den neueren Inhalt und beauftrage die Änderung darauf neu"),
+    'EDIT_PAGE_MISSING': _entry(
+        "the start page {path} does not exist", "die Startseite {path} nicht existiert",
+        "Please have setup create it", "Bitte lass sie von setup anlegen"),
+    'EDIT_TYPE_UNSUPPORTED': _entry(
+        "the website type '{value}' is not supported; edit works on astro-static only and converts nothing",
+        "der Website-Typ '{value}' nicht unterstützt wird; edit arbeitet nur mit astro-static und wandelt nichts um",
+        "Please choose a website of the type astro-static", "Bitte wähle eine Website vom Typ astro-static"),
+    'EDIT_RULE_MISSING': _entry(
+        "a binding rule file is missing: {path}", "eine verbindliche Regeldatei fehlt: {path}",
+        "Please restore that file", "Bitte stelle diese Datei wieder her"),
+    'EDIT_PACKAGE_UNUSABLE': _entry(
+        "{path} is missing, not an ordinary file or damaged", "{path} fehlt, keine normale Datei oder beschädigt ist",
+        "Please have setup set up the website", "Bitte lass die Website von setup einrichten"),
+    'EDIT_NEEDS_PACKAGES': {
+        "cause": {"en": "the packages of the website are not installed in {path}", "de": "die Pakete der Website in {path} nicht installiert sind"},
+        "fix": {"en": "Please run this in the project folder, in a terminal", "de": "Bitte führe dies im Projektordner in einem Terminal aus"},
+        "commands": ["cd {site} && npm ci"]},
+    'EDIT_NEEDS_LOCKFILE': {
+        "cause": {"en": "{path} has no package-lock.json", "de": "in {path} keine package-lock.json liegt"},
+        "fix": {"en": "Please run this in the project folder, in a terminal, and review the new file",
+                "de": "Bitte führe dies im Projektordner in einem Terminal aus und prüfe die neue Datei"},
+        "commands": ["cd {site} && npm install"]},
+    'EDIT_NEEDS_COMMAND': _entry(
+        "{path} declares no {value} command", "{path} keinen {value}-Befehl nennt",
+        "Please either have setup verify the website or add that command", "Bitte lass die Website entweder mit setup verify prüfen oder ergänze den Befehl"),
+    'EDIT_NOT_EXACT_NAME': _entry(
+        "'{value}' is not the exact name of the website {site}", "'{value}' nicht der genaue Name der Website {site} ist",
+        "Please use the name {site}", "Bitte verwende den Namen {site}"),
+    'EDIT_SITE_CHANGED': _entry(
+        "the website is no longer the one this edit began with", "die Website nicht mehr die ist, mit der diese Bearbeitung begann",
+        "Please restore the website list or begin the edit again", "Bitte stelle die Website-Liste wieder her oder beginne die Bearbeitung neu"),
+    'EDIT_RESOLVER_UNREADABLE': _entry(
+        "the website could not be determined", "die Website nicht bestimmt werden konnte",
+        "Please repeat the call and name the website", "Bitte wiederhole den Aufruf und nenne die Website"),
+    'EDIT_REPAIR_LIMIT': _entry(
+        "both repair rounds ({value}) are used up", "beide Reparaturrunden ({value}) verbraucht sind",
+        "Please have the remaining findings reported instead of writing again",
+        "Bitte lass dir die verbleibenden Befunde nennen, statt erneut zu schreiben"),
+    'EDIT_WRITE_FAILED': _entry(
+        "{path} could not be written", "{path} nicht geschrieben werden konnte",
+        "Please check that the file is writable and the disk has free space",
+        "Bitte prüfe, ob die Datei beschreibbar ist und der Datenträger Platz hat"),
+    'EDIT_CONTENT_UNREADABLE': _entry(
+        "the new content {path} cannot be read", "der neue Inhalt {path} nicht gelesen werden kann",
+        "Please provide the content again", "Bitte stelle den Inhalt erneut bereit"),
+    'EDIT_TEXT_NOT_UTF8': _entry(
+        "the search or replacement text is not valid UTF-8", "der Such- oder Ersatztext kein gültiges UTF-8 ist",
+        "Please provide the text again", "Bitte gib den Text erneut an"),
+    'EDIT_FIND_EMPTY': _entry(
+        "the text to search for is empty", "der Suchtext leer ist",
+        "Please name the text to replace", "Bitte nenne den zu ersetzenden Text"),
+    'EDIT_FIND_COUNT': _entry(
+        "the text to replace occurs {value} times in the page instead of exactly once",
+        "der zu ersetzende Text {value}-mal statt genau einmal in der Seite vorkommt",
+        "Please name a text that occurs exactly once", "Bitte nenne einen Text, der genau einmal vorkommt"),
+    'EDIT_CHECKS_FAILED': _entry(
+        "the build or the check of the website {site} failed", "der Build oder die Prüfung der Website {site} fehlgeschlagen ist",
+        "Please let the reported findings be repaired", "Bitte lass die gemeldeten Befunde beheben"),
+    'EDIT_END_CONFLICT': _entry(
+        "{path} no longer is the result of this edit", "{path} nicht mehr das Ergebnis dieser Bearbeitung ist",
+        "Please compare the file with the backup and order the change again",
+        "Bitte vergleiche die Datei mit der Sicherung und beauftrage die Änderung neu"),
 }
 
 QUESTIONS = {
@@ -380,6 +483,10 @@ CHANGED = {
     'not_restored': {"en": "These could not be restored: {paths}.", "de": "Folgendes konnte nicht wiederhergestellt werden: {paths}."},
     'registration_kept': {"en": "The written files and the entry in the website list stay.",
                           "de": "Die geschriebenen Dateien und der Eintrag in der Website-Liste bleiben erhalten."},
+    'newer_kept': {"en": "Nothing was written over it; the newer content and the backup in {path} are kept.",
+                   "de": "Es wurde nichts überschrieben; der neuere Inhalt und die Sicherung in {path} bleiben erhalten."},
+    'page_written': {"en": "The changes already written to {path} are kept.", "de": "Die schon in {path} geschriebenen Änderungen bleiben erhalten."},
+    'file_unchanged': {"en": "The file is unchanged.", "de": "Die Datei ist unverändert."},
     'not_started': {"en": "No server was started.", "de": "Es wurde kein Server gestartet."},
     'launch_written': {"en": "No server was started; only the preview entry in .claude/launch.json was written.",
                        "de": "Es wurde kein Server gestartet; nur der Vorschau-Eintrag in .claude/launch.json wurde geschrieben."},
@@ -393,6 +500,9 @@ CHANGED = {
     'site_files_kept': {"en": "No website file was changed; installed packages and build output may have been created.",
                         "de": "Keine Website-Datei wurde geändert; installierte Pakete und Build-Ausgaben können entstanden sein."},
 }
+
+
+SUPPRESS = argparse.SUPPRESS      # default of a subcommand's --language: it must not override the one given before the command
 
 
 class _Facts(dict):

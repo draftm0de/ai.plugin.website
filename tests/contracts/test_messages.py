@@ -25,6 +25,12 @@ def placeholders(text):
     return {name for _, name, _, _ in string.Formatter().parse(text) if name}
 
 
+def needed(entry, languages=messages_base.LANGUAGES):
+    """Every fact an entry uses: in its cause, its fix and its commands."""
+    texts = [entry[key][language] for key in ("cause", "fix") for language in languages] + entry.get("commands", [])
+    return set().union(*(placeholders(t) for t in texts)) - GIVEN
+
+
 def raise_sites(function):
     """(file, line, code, keyword names or None) of every call `function('CODE', ...)` in the runtime."""
     found = []
@@ -43,15 +49,14 @@ class CatalogueTests(unittest.TestCase):
     def test_every_entry_has_the_layout_in_both_languages_without_technical_words(self):
         for code, entry in OWN.items():
             for language in messages_base.LANGUAGES:
-                facts = {name: "x" for key in ("cause", "fix") for name in placeholders(entry[key][language])}
-                facts = {k: v for k, v in facts.items() if k not in GIVEN}
+                facts = {name: "x" for name in needed(entry)}
                 text = website_messages.message(website_messages.Failure(code, **facts), language, "p", "s")
                 paragraphs = text.split("\n\n")
                 if entry.get("commands"):          # the request ends with a colon, the commands stand in one bash block
                     self.assertEqual(len(paragraphs), 4, (code, language, text))
                     self.assertTrue(paragraphs[1].endswith(":"), (code, language, text))
                     block = paragraphs.pop(2)
-                    self.assertEqual(block, "```bash\n" + "\n".join(entry["commands"]) + "\n```", code)
+                    self.assertEqual(block, "```bash\n" + "\n".join(line.format(**facts) for line in entry["commands"]) + "\n```", code)
                     self.assertFalse(any("\n" in p for p in paragraphs), (code, language, text))
                 else:
                     self.assertEqual(len(paragraphs), 2, (code, language, text))
@@ -72,8 +77,7 @@ class CatalogueTests(unittest.TestCase):
             if keywords is None:
                 continue
             entry = website_messages.CATALOGUE[code]
-            needed = set().union(*(placeholders(t) for key in ("cause", "fix") for t in entry[key].values())) - GIVEN
-            self.assertLessEqual(needed, keywords, f"{file}:{line} {code}")
+            self.assertLessEqual(needed(entry), keywords, f"{file}:{line} {code}")
 
     def test_every_question_has_a_wording_in_both_languages(self):
         for file, line, code, keywords in raise_sites("Ask"):

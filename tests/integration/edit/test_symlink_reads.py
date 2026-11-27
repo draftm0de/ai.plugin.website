@@ -85,7 +85,7 @@ class SymlinksAtBegin(SpiedCase):
         self.external_before = tree(self.external)
         self.index.unlink()
         os.symlink(self.external / "index.astro", self.index)
-        self.check_refusal("target", "symlink")
+        self.check_refusal("target", "symbolic link")
 
     def test_symlinked_pages_directory(self):
         (self.external / "index.astro").write_text(SECRET)
@@ -93,7 +93,7 @@ class SymlinksAtBegin(SpiedCase):
         pages = self.site / "src" / "pages"
         shutil.rmtree(pages)
         os.symlink(self.external, pages)
-        self.check_refusal("pages dir", "symlink")
+        self.check_refusal("pages dir", "symbolic link")
 
     def test_symlinked_src_directory(self):
         (self.external / "pages").mkdir()
@@ -101,7 +101,7 @@ class SymlinksAtBegin(SpiedCase):
         self.external_before = tree(self.external)
         shutil.rmtree(self.site / "src")
         os.symlink(self.external, self.site / "src")
-        self.check_refusal("src dir", "symlink")
+        self.check_refusal("src dir", "symbolic link")
 
     def test_symlinked_site_folder(self):
         shutil.copytree(self.site, self.external / "site", symlinks=True)
@@ -109,14 +109,14 @@ class SymlinksAtBegin(SpiedCase):
         self.external_before = tree(self.external)
         shutil.rmtree(self.site)
         os.symlink(self.external / "site", self.site)
-        self.check_refusal("site dir", "symlink")
+        self.check_refusal("site dir", "symbolic link")
 
     def test_symlinked_package_json_is_not_read(self):
         (self.external / "package.json").write_text(json.dumps({"scripts": {"build": "x", "check": "x"}, "secret": SECRET}))
         self.external_before = tree(self.external)
         (self.site / "package.json").unlink()
         os.symlink(self.external / "package.json", self.site / "package.json")
-        self.check_refusal("package.json", "not a regular file")
+        self.check_refusal("package.json", "not an ordinary file")
 
     def test_a_symlinked_lockfile_or_node_modules_is_only_looked_at_never_read(self):
         (self.external / "lock").write_text(SECRET)
