@@ -84,7 +84,7 @@ Test: tests/contracts/test_documentation_contract.py
 ## R34: Auslieferung benötigter Punkt-Vorlagen
 
 Status: confirmed
-Acceptance: Das erzeugte Plugin-Paket enthält die Skeleton-Vorlagen einschließlich `.gitignore.tpl` und `.gitkeep` (nur diese exakten Dateinamen, nur unterhalb eines `templates`-Ordners eines Skills); `.env*`, Schlüsseldateien, Punktordner und generierte Dateien bleiben ausgeschlossen; `setup` läuft aus dem erzeugten Paket (Claude- und Codex-Nutzlast) und erzeugt Skeleton, Ignore-Regeln und Manifest.
+Acceptance: Das Plugin führt unter `skills/` die Skeleton-Vorlagen einschließlich `.gitignore.tpl` und `.gitkeep`. Punktnamen sind dort nur diese zwei Dateinamen und nur unterhalb eines `templates`-Ordners eines Skills. Unter `skills/` sind keine `.env*`-Dateien, Schlüsseldateien, Punktordner oder generierten Dateien committet. `setup` läuft aus den Dateien des Plugins in einem fremden Arbeitsprojekt, ohne Quellcheckout und ohne Marketplace, und erzeugt Skeleton, Ignore-Regeln und Manifest.
 Source: skills/setup/scripts/static_setup.py
 Test: tests/integration/package/test_package_setup.py
 Test: tests/contracts/test_template_files.py
