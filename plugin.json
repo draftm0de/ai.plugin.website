@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "website-manager",
-  "description": "Bearbeitung/Erstellung/Design/Wartung von Websiten",
+  "description": "Create, manage and maintain websites: guided setup of new or existing sites, brief and start page design, local preview, SEO and accessibility audits with reports and work list, editing of the start page. Publishing is not available yet.",
   "extensions": {
     "io.zyris.distribution": {
       "skillRoot": "skills",
