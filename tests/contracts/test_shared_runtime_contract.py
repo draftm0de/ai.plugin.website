@@ -68,7 +68,8 @@ class DeveloperIndependenceTests(unittest.TestCase):
                     modules = [node.module]
                 for module in modules:
                     top = module.split(".")[0]
-                    self.assertTrue(top in stdlib or top == "site_common", f"{path.name}: {module}")
+                    # messages_base is the managed shipped sibling of operator_language.py (coding standard: shared code)
+                    self.assertTrue(top in stdlib or top in ("site_common", "messages_base"), f"{path.name}: {module}")
 
     def test_no_relative_import_reaches_outside_the_package(self):
         for path in (SHARED / "scripts" / "site_common").glob("*.py"):
@@ -121,10 +122,6 @@ class IdentityTests(unittest.TestCase):
         for path in (ROOT / "skills").glob("*/SKILL.md"):
             self.assertNotIn("plugin-skeleton", path.read_text(), path)
             self.assertNotEqual(path.parent.name, "website-manager")
-
-    def test_documentation_source_skill_exists(self):
-        config = json.loads((ROOT / "docs/documentation.json").read_text())
-        self.assertTrue((ROOT / config["source_skill"] / "SKILL.md").is_file())
 
     def test_documentation_languages(self):
         doc = json.loads((ROOT / "docs/documentation.json").read_text())["documentation"]
