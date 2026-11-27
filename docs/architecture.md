@@ -6,7 +6,7 @@
 - `skills/_shared/`: optional shared runtime/rules, no extra SKILL.md.
 - `scripts/`: development, validation and distribution helpers only.
 - `tests/unit/`, `tests/integration/`, `tests/contracts/`: deterministic tests.
-- `tests/behavior/`, `tests/native/`: explicit model/isolated-host tests only.
+- `tests/behavior/`, `tests/native/`: explicitly started tests only, with a model or with real external tools.
 - `tests/fixtures/`, `tests/support/`: fictional data and shared helpers.
 - `docs/`: maintained documentation. Do not duplicate authoritative product facts.
 - `.local/marketplace.json`: ignored machine-local associations, never committed.
@@ -49,3 +49,25 @@ The plugin has eight skills; `_shared` has no `SKILL.md`.
 
 Der geführte Ablauf hat einen eigenen versionierten Zustand je Site unter `.project/website/<site-id>/`; Prototypen liegen
 außerhalb von `sites/`. Das Manifest ist Version 2 (`name` = Site-ID, optionale `domain`). Das Plugin hat acht Skills.
+
+## Prerequisites / Voraussetzungen
+
+Runtime of the skills, in addition to `docs/prerequisites.md` (managed by the plugin manager):
+
+- Python 3.10 or newer, standard library only.
+- Node 22.23.4 or newer and npm for the build and checks of a site. The person installs the dependencies in the site
+  folder (`npm install` or `npm ci`). `preview`, `optimize` and `edit` never install; `setup verify` and `--build` run the
+  install the site declares only on explicit order. No skill installs tools.
+- `ps` and `lsof` for `preview` (proof of ownership); without them `preview` starts and signals nothing.
+- No Git for local website work: no repository, commit or remote.
+- A browser tool of the host is optional for the visual check; without an actual view the check stays open.
+
+Laufzeit der Skills, zusätzlich zu `docs/prerequisites.md`:
+
+- Python 3.10 oder neuer, nur Standardbibliothek.
+- Node 22.23.4 oder neuer und npm für Build und Prüfungen einer Site. Die Abhängigkeiten installiert die Person im
+  Site-Ordner selbst (`npm install` bzw. `npm ci`). `preview`, `optimize` und `edit` installieren nie; `setup verify` und
+  `--build` führen die in der Site deklarierte Installation nur auf ausdrücklichen Auftrag aus. Kein Skill installiert Werkzeuge.
+- `ps` und `lsof` für `preview` (Besitznachweis); fehlen sie, startet und signalisiert `preview` nichts.
+- Kein Git für lokale Website-Arbeit: weder Repository noch Commit oder Remote.
+- Ein Browserwerkzeug des Hosts ist für die Sichtprüfung optional; ohne tatsächliche Ansicht bleibt sie offen.
