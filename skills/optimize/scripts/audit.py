@@ -365,7 +365,7 @@ def run_failure(component: dict, run: dict, root: Path):
     """The failure of a run that could not vouch for the site; None for a run with a result (findings are data)."""
     site = component["name"]
     if run["status"] == "readonly-violated":
-        return Failure('AUDIT_CHANGED_FILES', path=", ".join(run["changed"]))
+        return Failure('AUDIT_CHANGED_FILES', path=", ".join(run["changed"]), stopped=True)
     if run["status"] != "incomplete":
         return None
     if run["prereq"]:
@@ -528,7 +528,7 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
         s1 = source_state(root, exclude)
         stray = [c for c in state_diff(s0, s1) if c not in files and not c.startswith("git status")]
         if stray:
-            failure = Failure('APPLY_OTHER_FILES_CHANGED', path=", ".join(stray))
+            failure = Failure('APPLY_OTHER_FILES_CHANGED', path=", ".join(stray), stopped=True)
             failure.kept = ("approved_written", {})
             raise failure
     try:

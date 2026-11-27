@@ -919,6 +919,11 @@ def run(args) -> dict:
         out = _base(component, root, "unsafe-state", failure=Failure('PREVIEW_STATE_UNSAFE', path=error.path), detail=str(error))
     out["selection"] = {"reason": result["reason"], "confirm": result["confirm"]}
     failure = out.pop("failure", None)
+    if failure:
+        if getattr(args, "launch_written", False) and "changed" not in failure.facts:
+            failure.facts["changed"] = website_messages.changed("launch_written", args.language)
+        if out["state"] == "port-conflict":           # stopped on purpose: the other program is left alone
+            failure.facts["stopped"] = True
     if out["state"] in FAILURES:                      # every failure state carries its finished message (R7)
         out["code"] = failure.code
         out["message"] = website_messages.message(failure, args.language, args.plugin, "preview")

@@ -584,7 +584,7 @@ def finish(args):
         reason = (website_messages.cause(problem, args.language) if problem
                   else "the file differs from what this run last wrote or checked; its state is not attributed to this run")
         return out({**base, "outcome": "conflict: nothing complete", "technical": "invalid", "visual": "performed" if args.visual_done else "open",
-                    **stop_report(Failure('EDIT_END_CONFLICT', path=page_path(st)), args.language, args.plugin,
+                    **stop_report(Failure('EDIT_END_CONFLICT', path=page_path(st), stopped=True), args.language, args.plugin,
                                   ("newer_kept", {"path": str(args.state)})),
                     "detail": reason, "total_diff": "withheld: the file no longer is this run's result"}, 1)
     last = st["checks"][-1] if st["checks"] else None
@@ -661,6 +661,8 @@ def configure(p):
 def refusal(args, refused) -> int:
     if refused.failure is None:                  # the resolver already worded the finished message
         return out({"state": refused.state, "message": refused.text, **refused.extra}, 1)
+    if refused.state in ("conflict", "repair-limit"):                       # a deliberate stop
+        refused.failure.facts["stopped"] = True
     return out({"state": refused.state, **stop_report(refused.failure, args.language, args.plugin, refused.kept), **refused.extra}, 1)
 
 

@@ -1,6 +1,7 @@
 """preview stops: state and exit code (R10, R11) and the finished message of each (R7)."""
 import socket
 import unittest
+from unittest import mock
 
 from tests.support import preview_helpers as helpers
 from tests.support.preview_process import ControlBase, run
@@ -49,6 +50,29 @@ class MessageTests(ControlBase):
             self.assertTrue(request.endswith(":"), out["message"])
             self.assertEqual(block, "```bash\nnpm install\n```")
             self.assertIn("$website-manager:preview", then)
+
+    def test_a_busy_port_is_a_deliberate_stop(self):
+        root = self.project()
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", self.port))
+            listener.listen()
+            code, out = run(root, "start")
+        self.assertEqual((code, out["state"]), (1, "port-conflict"), out)
+        self.assertTrue(out["message"].startswith("The preview action was stopped, because "), out["message"])
+        self.assertIn("only the preview entry in .claude/launch.json was written", out["message"])
+
+    def test_a_stop_after_the_launch_entry_was_written_says_so(self):
+        root = self.project()
+
+        def unsafe(*_args):
+            raise control.UnsafeState("planted", self.tmp / "log")
+        with mock.patch.object(control, "open_log", unsafe):
+            code, out = run(root, "start")
+        self.assertEqual((code, out["state"]), (1, "unsafe-state"), out)
+        self.assertIn("only the preview entry in .claude/launch.json was written", out["message"])
+        code, out = run(root, "status")
+        self.assertEqual(code, 0, out)
 
     def test_success_states_carry_no_failure_message(self):
         code, out = run(self.project(), "status", "--language", "de")

@@ -5,6 +5,8 @@ in messages_base.py. A cause
 is a clause after "because", a fix a sentence without its final dot that starts with "Please"/"Bitte".
 Facts are paths, addresses and names taken from the person's project; no fact is called code, language, plugin, skill,
 catalogue, changed or stopped. What was already changed is handed in as the fact `changed` (see `changed`).
+A deliberate stop (a conflict that protects content, the repair limit, the read-only guard, a busy port) carries the fact
+`stopped=True`, so that the message says "was stopped".
 """
 import argparse
 import json

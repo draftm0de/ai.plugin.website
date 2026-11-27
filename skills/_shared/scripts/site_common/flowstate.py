@@ -958,7 +958,7 @@ def implement_start(root: Path, site: str, accept_current_page: bool = False) ->
     if same and impl["status"] == "done":
         if current == impl["result_sha256"]:
             return {"state": "already-implemented", "revision": approval["revision"], "variant": approval["variant"]}
-        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
+        raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
                    "the person decides whether the current page or the approved design wins.")
     if same and impl["status"] == "started":
         variant_file = f"design/r{approval['revision']:03d}/{approval['variant']}.html"
@@ -973,7 +973,7 @@ def implement_start(root: Path, site: str, accept_current_page: bool = False) ->
                            "implement-finish --edit-state <folder of that edit session>. Otherwise it may be the person's own change: "
                            "ask whether it is the new starting point (then implement-start --accept-current-page). Nothing was overwritten."}
     if current != approval["index_sha256_at_approval"] and not accept_current_page:
-        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
+        raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
                    "Show the person the difference; continue with --accept-current-page only after they agree.")
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
                                 "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None}
@@ -1038,7 +1038,7 @@ def implement_finish(root: Path, site: str, edit_state: str = None) -> dict:
     if impl["status"] == "done":
         if impl["result_sha256"] == current:
             return {"state": "unchanged", "result_sha256": current}
-        raise Failure('PAGE_CHANGED', path=str(root / component["path"] / EDIT_FILE), detail="the implementation was recorded as done for different content; the page changed afterwards and is not overwritten.")
+        raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the implementation was recorded as done for different content; the page changed afterwards and is not overwritten.")
     if current == impl["base_sha256"]:
         raise Failure('PAGE_UNCHANGED', path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro is unchanged since the start; nothing was implemented, so it is not recorded as done.")
     if not edit_state:

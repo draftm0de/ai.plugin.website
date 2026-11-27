@@ -26,7 +26,10 @@ LOCK = ".optimize.lock"
 
 
 class Conflict(Failure):
-    """The work list changed or is locked by someone else; nothing was overwritten."""
+    """The work list changed or is locked by someone else; nothing was overwritten (a deliberate stop)."""
+
+    def __init__(self, code, **facts):
+        super().__init__(code, stopped=True, **facts)
 
 
 def sha256_text(text: str) -> str:

@@ -824,6 +824,8 @@ def _result(operation, domain, state, plan=None, **extra):
 def _report(result, plan_or_opts, failures):
     """Add the codes, the causes (data) and the finished message of the first failure to a refusal result."""
     language, plugin = plan_or_opts.language, plan_or_opts.plugin
+    if result["state"] == "conflict":                      # setup stops on purpose to keep what is there
+        failures[0].facts["stopped"] = True
     result["codes"] = [f.code for f in failures]
     result["problems"] = [website_messages.cause(f, language, plugin) for f in failures]
     result["message"] = website_messages.message(failures[0], language, plugin, "setup")

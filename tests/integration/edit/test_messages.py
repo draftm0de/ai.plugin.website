@@ -38,8 +38,8 @@ class StateAndExitTests(EditCase):
 class MessageTests(EditCase):
     """R7: the finished message beside the state, in the operator language, saying what was already changed."""
 
-    def assert_message(self, text, language="en"):
-        start = ("The edit action could not be completed, because " if language == "en"
+    def assert_message(self, text, language="en", stopped=False):
+        start = (("The edit action was stopped, because " if stopped else "The edit action could not be completed, because ") if language == "en"
                  else "Die Aktion edit konnte nicht abgeschlossen werden, weil ")
         self.assertTrue(text.startswith(start), text)
         self.assertIn("/website-manager:edit", text)
@@ -58,11 +58,11 @@ class MessageTests(EditCase):
         self.index.write_text("someone else\n")
         code, d = self.write(state, "new\n")
         self.assertEqual((code, d["state"], d["code"]), (1, "conflict", "EDIT_CHANGED_OUTSIDE"), d)
-        self.assert_message(d["message"])
+        self.assert_message(d["message"], stopped=True)                      # a conflict is a deliberate stop
         self.assertIn(f"the newer content and the backup in {state} are kept", d["message"])
         code, report = self.finish(state)
         self.assertEqual((code, report["code"]), (1, "EDIT_END_CONFLICT"), report)
-        self.assert_message(report["message"])
+        self.assert_message(report["message"], stopped=True)
 
     def test_failed_checks_say_that_the_written_page_stays(self):
         state = self.begin()

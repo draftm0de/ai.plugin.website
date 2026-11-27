@@ -73,10 +73,13 @@ if __name__ == "__main__":
 class MessageTests(unittest.TestCase):
     """R7: every refusal carries the finished message (field `message` and stderr) in the operator language."""
 
-    def assert_message(self, text, language="en"):
+    def assert_message(self, text, language="en", stopped=False):
         first, second = text.split("\n\n")
-        starts = ("The setup action could not be completed, because " if language == "en"
-                  else "Die Aktion setup konnte nicht abgeschlossen werden, weil ")
+        if stopped:                                          # a conflict is a deliberate stop
+            starts = "The setup action was stopped, because " if language == "en" else "Die Aktion setup wurde abgebrochen, weil "
+        else:
+            starts = ("The setup action could not be completed, because " if language == "en"
+                      else "Die Aktion setup konnte nicht abgeschlossen werden, weil ")
         self.assertTrue(first.startswith(starts), text)
         self.assertTrue(second.startswith("Please " if language == "en" else "Bitte "), text)
         self.assertIn("/website-manager:setup", second)
@@ -95,7 +98,7 @@ class MessageTests(unittest.TestCase):
                 code, out, err = cli(root, *argv, "--json", "--language", language)
                 data = json.loads(out)
                 self.assertEqual(data["codes"][0], codes[label], (label, data))
-                self.assert_message(data["message"], language)
+                self.assert_message(data["message"], language, stopped=state == "conflict")
                 self.assertEqual(err, "", label)
                 self.assertIn("Nothing was changed." if language == "en" else "Es wurde nichts geändert.", data["message"], label)
 

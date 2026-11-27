@@ -65,6 +65,7 @@ class MessageTests(h.AuditCase):
         (self.site / "src" / "MUTATE").write_text("")
         result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
         self.assertEqual(result["code"], "AUDIT_CHANGED_FILES", result)
+        self.assertTrue(result["message"].startswith("The optimize action was stopped, because "), result["message"])
         self.assertIn("src/touched.txt", result["message"])
 
     def test_results_with_findings_carry_no_failure_message(self):
