@@ -105,11 +105,13 @@ class ResultStates(h.AuditCase):
         self.assertTrue(r["checks"]["a11y"]["complete"])
 
     def test_a_check_that_cannot_start_is_incomplete(self):
-        (self.site / "fx" / "seo-check.sh").unlink()
-        h.sh(self.root, "git", "commit", "-qam", "removed")
+        # A missing command is 127 in every POSIX shell; a missing script file is not (dash: 2, bash: 127).
+        (self.site / "fx" / "seo-check.sh").write_text("exec fx-no-such-check-tool\n")
+        h.sh(self.root, "git", "commit", "-qam", "tool missing")
         r = self.audit()
         self.assertEqual(r["status"], "incomplete")
         self.assertEqual(r["checks"]["seo"]["exit"], 127)                                 # the shell's "not found": not a defined check result
+        self.assertIn("exit code 127 is not a defined result", r["checks"]["seo"]["reason"])
         self.assertFalse(r["checks"]["seo"]["complete"])
         self.assertTrue(r["checks"]["a11y"]["complete"])
 
