@@ -76,7 +76,7 @@ Test: tests/contracts/test_documentation_contract.py
 Status: confirmed
 Acceptance: `plugin.json` ist kanonisch und trägt keine Version; das Host-Manifest wird daraus abgeleitet und weist keinen Drift auf; das Repository enthält keine Marketplace-Kataloge und keine ZIP-Verteilung.
 Source: scripts/plugin.py
-Source: scripts/verify.py
+Source: scripts/verify/structure.py
 Test: tests/contracts/test_structure.py
 Test: tests/contracts/test_shared_runtime_contract.py
 Test: tests/contracts/test_documentation_contract.py
@@ -85,8 +85,9 @@ Test: tests/contracts/test_documentation_contract.py
 
 Status: confirmed
 Acceptance: Das erzeugte Plugin-Paket enthält die Skeleton-Vorlagen einschließlich `.gitignore.tpl` und `.gitkeep` (nur diese exakten Dateinamen, nur unterhalb eines `templates`-Ordners eines Skills); `.env*`, Schlüsseldateien, Punktordner und generierte Dateien bleiben ausgeschlossen; `setup` läuft aus dem erzeugten Paket (Claude- und Codex-Nutzlast) und erzeugt Skeleton, Ignore-Regeln und Manifest.
-Source: scripts/plugin.py
+Source: skills/setup/scripts/static_setup.py
 Test: tests/integration/package/test_package_setup.py
+Test: tests/contracts/test_template_files.py
 
 ## Runtime und übergreifende Regeln
 
@@ -145,9 +146,11 @@ Test: tests/contracts/test_publish_contract.py
 ## R19: Tests und Nachweise
 
 Status: confirmed
-Acceptance: Deterministische Tests liegen unter `tests/unit/`, `tests/integration/`, `tests/contracts/` auf fiktiven Fixtures in isolierten Verzeichnissen; kein Test liest echte Website-Inhalte oder private Projektdaten; Tests werden nach tatsächlichem Verhalten klassifiziert (Netzwerk-/`npm`-Tests sind nicht automatisch native Hosttests); Preview-Tests dürfen eigene lokale Prozesse starten, `127.0.0.1`-Ports verwenden und ausschließlich eigene, eindeutig identifizierte Testprozesse beenden; echte `npm`-Tests liegen unter `tests/external/` und laufen nur nach gesonderter Freigabe; Tests mit Modell, GUI oder nativem Host liegen unter `tests/behavior/` bzw. `tests/native/` und laufen nie im Standardlauf; fehlende oder nicht gelaufene Suiten melden `NOT RUN`, nie Abnahme; strukturelle und Textprüfungen gelten nicht als Verhaltensnachweis.
+Acceptance: Deterministische Tests liegen unter `tests/unit/`, `tests/integration/`, `tests/contracts/` auf fiktiven Fixtures in isolierten Verzeichnissen; kein Test liest echte Website-Inhalte oder private Projektdaten; Tests werden nach tatsächlichem Verhalten klassifiziert (ein Netzwerk-/`npm`-Test ist kein Hostnachweis); Preview-Tests dürfen eigene lokale Prozesse starten, `127.0.0.1`-Ports verwenden und ausschließlich eigene, eindeutig identifizierte Testprozesse beenden; Tests mit echten externen Werkzeugen (Host-CLIs, `npm`) liegen unter `tests/native/` und verwenden isolierte Profile (`npm`: eigenes `HOME`, eigener Cache und eigene Konfiguration); echte `npm`-Tests laufen nur nach gesonderter Freigabe; Tests mit Modell oder GUI liegen unter `tests/behavior/`; `tests/behavior/` und `tests/native/` laufen nie im Standardlauf; fehlende oder nicht gelaufene Suiten melden `NOT RUN`, nie Abnahme; strukturelle und Textprüfungen gelten nicht als Verhaltensnachweis.
 Source: scripts/run_tests.py
+Source: scripts/run_external_tests.py
 Test: tests/contracts/test_external_separation.py
+Test: tests/unit/npm_profile/test_npm_profile.py
 Test: tests/contracts/test_shared_runtime_contract.py
 Test: tests/unit/shared/test_manifest.py
 Test: tests/integration/shared/test_which_site_entry.py
@@ -270,7 +273,7 @@ Test: tests/integration/setup/test_static_create.py
 Test: tests/integration/setup/test_review_fixes.py
 Test: tests/contracts/test_setup_contract.py
 Test: tests/contracts/test_external_separation.py
-Test: tests/external/website/test_real_tools.py
+Test: tests/native/website/test_real_tools.py
 
 ## R9: setup – übernehmen, prüfen, Ablehnungen
 
@@ -295,7 +298,7 @@ Test: tests/integration/preview/test_side_effects_and_copy.py
 Test: tests/unit/preview/test_launch.py
 Test: tests/unit/preview/test_launch_links.py
 Test: tests/integration/preview/test_state_area_and_launch_links.py
-Test: tests/external/website/test_real_tools.py
+Test: tests/native/website/test_real_tools.py
 
 ## R11: preview – Seitenprüfung und Zuständigkeit
 
@@ -328,7 +331,7 @@ Test: tests/unit/optimize/test_findings.py
 Test: tests/unit/optimize/test_findings_templates.py
 Test: tests/integration/optimize/test_isolated_copy.py
 Test: tests/contracts/test_optimize_contract.py
-Test: tests/external/website/test_real_tools.py
+Test: tests/native/website/test_real_tools.py
 
 ## R13: optimize – Entscheidungen und Umsetzung
 
@@ -383,7 +386,7 @@ Test: tests/integration/edit/test_backup_and_state.py
 Test: tests/integration/edit/test_symlink_reads.py
 Test: tests/integration/edit/test_manifest_contract.py
 Test: tests/unit/edit/test_edit_unit.py
-Test: tests/external/website/test_real_tools.py
+Test: tests/native/website/test_real_tools.py
 
 ## Skill publish
 
