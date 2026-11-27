@@ -2,10 +2,10 @@
 """Website plugin, skill `preview`: pick the site, write its dev-server entry into `.claude/launch.json`, print a JSON result.
 
 `.claude/launch.json` is a Claude-desktop-specific artifact (see references/preview.md); it is not a Codex integration.
-Exit codes: 0 resolved, 1 STOP, 2 ASK (ambiguous; options in the JSON).
+`--language` sets the language of messages and questions.
+Exit codes: 0 resolved, 1 stopped (the finished message on stderr), 2 a question (`ask` and `options` in the JSON).
 The caller starts the server with the returned launch name and opens the url. The skill's own start path is `control.py`.
 """
-import argparse
 import json
 import os
 import stat
@@ -16,24 +16,22 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (resolver, manifest validator, errors)
 
+from messages_base import Failure, plugin_name_from  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
-import website_messages  # noqa: E402
-from messages_base import Failure  # noqa: E402
-from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
+from site_common.errors import Ask  # noqa: E402
+from website_messages import changed, run_command  # noqa: E402
 
 SKILL_DIR = HERE.parent
 RES = SKILL_DIR / "templates"   # templates of this skill, inside the plugin (never a developer path, never written to)
 LAUNCH_NAME = "website-manager-{name}"
 
 
-def parse(argv):
-    p = argparse.ArgumentParser(prog="preview.py")
+def configure(p):
     p.add_argument("site", nargs="?", help="domain, folder, title or alias")
     p.add_argument("--page", default="/", help="path to open, e.g. /about.html")
     p.add_argument("--cwd", help="working directory of the conversation")
     p.add_argument("--last", help="site used last in this conversation")
     p.add_argument("--root", help="repository root (default: current directory)")
-    return p.parse_args(argv)
 
 
 def render(text: str, values: dict) -> str:
@@ -46,7 +44,7 @@ def launch_entry(component: dict) -> dict:
     """The dev-server entry of a component, rendered from the type's template."""
     template = RES / "launch" / f"{component['type']}.json.tpl"
     if not template.is_file():
-        raise Stop(f"No preview template for type '{component['type']}' ({template.name} missing).")
+        raise Failure('PLUGIN_INCOMPLETE', path=str(template))
     name = LAUNCH_NAME.format(name=component["name"])
     return json.loads(render(template.read_text(encoding="utf-8"),
                              {"launch_name": name, "path": component["path"], "port": component["port"]}))
@@ -64,16 +62,16 @@ def _checked_launch_file(root: Path) -> Path:
         except FileNotFoundError:
             continue
         except OSError as error:
-            raise Stop(f"{path} cannot be inspected ({error}); left untouched.")
+            raise Failure('LAUNCH_UNINSPECTABLE', path=str(path), detail=str(error)) from error
         if stat.S_ISLNK(mode):
-            raise Stop(f"{path} is a symbolic link (also a broken one counts); the launch configuration is neither read nor written through "
-                       "links and nothing was started. Replace it by a real file or directory yourself.")
+            raise Failure('LAUNCH_LINK', path=str(path))                       # a broken link counts too
         if not ok(mode):
-            raise Stop(f"{path} is not a {what}; left untouched and nothing was started. Remove or repair it yourself.")
+            raise Failure('LAUNCH_WRONG_KIND', path=str(path), detail=f"not a {what}")
     return file
 
 
-def write_launch(root: Path, component: dict) -> str:
+def write_launch(root: Path, component: dict, written: list = None) -> str:
+    """Write the own entry; `written` receives True when the file was actually written."""
     entry = launch_entry(component)
     name = entry["name"]
     file = _checked_launch_file(root)
@@ -86,9 +84,9 @@ def write_launch(root: Path, component: dict) -> str:
             if not isinstance(configs, list):
                 raise TypeError
         except (ValueError, KeyError, TypeError):
-            raise Stop(f"{file} is not valid launch JSON (object with a 'configurations' list); left untouched. Repair or remove it.")
+            raise Failure('LAUNCH_DAMAGED', path=str(file)) from None
         except OSError as error:
-            raise Stop(f"{file} cannot be read safely ({error}); left untouched.")
+            raise Failure('LAUNCH_UNUSABLE', path=str(file), detail=str(error)) from error
     else:
         data, configs = {"version": "0.0.1", "configurations": []}, []
     if entry in configs:      # identical own entry present: write nothing (contract D2)
@@ -99,9 +97,11 @@ def write_launch(root: Path, component: dict) -> str:
     try:
         fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o666)
     except OSError as error:
-        raise Stop(f"{file} cannot be written safely ({error}); left untouched.")
+        raise Failure('LAUNCH_UNUSABLE', path=str(file), detail=str(error)) from error
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(data, indent=2) + "\n")
+    if written is not None:
+        written.append(True)
     return name
 
 
@@ -112,7 +112,7 @@ def run(args) -> dict:
     component = result["component"]
     site_dir = root / component["path"]
     if not site_dir.is_dir():
-        raise Stop(f"Site folder missing: {site_dir}")
+        raise Failure('SITE_FOLDER_MISSING', path=str(site_dir))
     notes = manifest.require_consistent(root, component)   # contradictions stop here, before anything is written or started
     page = args.page if args.page.startswith("/") else "/" + args.page
     return {
@@ -123,19 +123,19 @@ def run(args) -> dict:
     }
 
 
-def main(argv=None) -> int:
-    try:
-        print(sites.as_json(run(parse(argv))))
-        return EXIT_OK
-    except Ask as q:
-        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
-        return EXIT_ASK
-    except Failure as failure:
-        print(website_messages.message(failure, "en", None, "preview"), file=sys.stderr)
-        return EXIT_STOP
-    except Stop as s:
-        print(f"STOP: {s}")
-        return EXIT_STOP
+def main(argv=None, out=None, err=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+
+    def body(args, language, stream):
+        try:
+            result = run(args)
+        except (Failure, Ask):
+            raise
+        except Exception as error:          # the launch entry is written: whether anything changed is not known
+            raise Failure('FILE_OPERATION_FAILED', changed=changed("unsure", language)) from error
+        stream.write(sites.as_json(result) + "\n")
+
+    return run_command("preview", argv, plugin_name_from(__file__), configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

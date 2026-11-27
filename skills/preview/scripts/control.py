@@ -37,8 +37,8 @@ sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared pack
 import preview  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
 import website_messages  # noqa: E402
-from messages_base import Failure  # noqa: E402
-from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask, Stop  # noqa: E402
+from messages_base import Failure, plugin_name_from  # noqa: E402
+from site_common.errors import EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
 READY_TIMEOUT = 60.0     # default seconds until the server must answer
 MAX_TIMEOUT = 600.0      # finite upper bound for --timeout (seconds); larger, non-finite and non-positive values are rejected
@@ -64,14 +64,18 @@ class EvidenceError(Exception):
 class UnsafeState(Exception):
     """A state path is a symlink, a foreign file or otherwise not ours; nothing was followed, written or removed."""
 
+    def __init__(self, detail, path):
+        super().__init__(detail)
+        self.path = str(path)
+
 
 def parse_timeout(value) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise Stop(f"--timeout must be a number of seconds, got {value!r}.")
+        raise Failure('TIMEOUT_INVALID', value=repr(value), most=f"{MAX_TIMEOUT:g}")
     if not math.isfinite(number) or number <= 0 or number > MAX_TIMEOUT:
-        raise Stop(f"--timeout must be a finite number of seconds greater than 0 and at most {MAX_TIMEOUT:g}, got {value!r}.")
+        raise Failure('TIMEOUT_INVALID', value=repr(value), most=f"{MAX_TIMEOUT:g}")
     return number
 
 
@@ -97,7 +101,7 @@ def ensure_state_dir(root: Path) -> Path:
     try:
         base.parent.mkdir(parents=True, exist_ok=True)
     except OSError as error:
-        raise UnsafeState(f"cannot prepare {base.parent}: {error}")
+        raise UnsafeState(f"cannot prepare {base.parent}: {error}", base.parent)
     path = base / project_hash(root)
     for d in (base, path):
         try:
@@ -105,16 +109,16 @@ def ensure_state_dir(root: Path) -> Path:
         except FileExistsError:
             pass
         except OSError as error:
-            raise UnsafeState(f"cannot create state directory {d}: {error}")
+            raise UnsafeState(f"cannot create state directory {d}: {error}", d)
         st = os.lstat(d)
         if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or not _is_mine(st) or st.st_mode & 0o022:
-            raise UnsafeState(f"state directory {d} is a symlink, not a directory, not owned by this user or writable by others; left untouched")
+            raise UnsafeState(f"state directory {d} is a symlink, not a directory, not owned by this user or writable by others; left untouched", d)
     return path
 
 
 def _check_name(site: str) -> None:
     if not site or Path(site).name != site or site in (".", ".."):
-        raise UnsafeState(f"site name {site!r} is not usable as a file name")
+        raise UnsafeState(f"site name {site!r} is not usable as a file name", site)
 
 
 def record_file(root: Path, site: str) -> Path:
@@ -143,7 +147,7 @@ def check_state_area(path: Path) -> None:
             return
         if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or not _is_mine(st) or st.st_mode & 0o022:
             raise UnsafeState(f"state directory {directory} is a symlink, not a directory, not owned by this user or writable by others; "
-                              "nothing in it was read, changed, removed or used as evidence")
+                              "nothing in it was read, changed, removed or used as evidence", directory)
 
 
 def check_target(path: Path) -> None:
@@ -151,7 +155,7 @@ def check_target(path: Path) -> None:
     check_state_area(path)
     st = _lstat(path)
     if st is not None and (not stat.S_ISREG(st.st_mode) or not _is_mine(st)):
-        raise UnsafeState(f"{path} exists and is a symlink, a non-regular file or not ours; left untouched")
+        raise UnsafeState(f"{path} exists and is a symlink, a non-regular file or not ours; left untouched", path)
 
 
 def read_record(path: Path):
@@ -160,11 +164,11 @@ def read_record(path: Path):
     if st is None:
         return None
     if not stat.S_ISREG(st.st_mode) or not _is_mine(st):
-        raise UnsafeState(f"{path} exists and is a symlink, a non-regular file or not ours; not read, not followed")
+        raise UnsafeState(f"{path} exists and is a symlink, a non-regular file or not ours; not read, not followed", path)
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except OSError as error:
-        raise UnsafeState(f"{path} cannot be opened safely: {error}")
+        raise UnsafeState(f"{path} cannot be opened safely: {error}", path)
     with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as handle:
         try:
             data = json.loads(handle.read(1_000_000))
@@ -487,6 +491,17 @@ def _remove_record_if_mine(rfile, start_id):
 
 # ---------------------------------------------------------------- the verbs
 
+def _state_failure(component, state, extra):
+    """The failure of a failure state that has no more specific one."""
+    if state == "failed-early-exit":
+        return Failure('PREVIEW_EXITED', site=component["name"], path=component["path"])
+    if state == "port-conflict":
+        return Failure('PREVIEW_PORT_BUSY', value=component["port"])
+    if state == "timeout":
+        return Failure('PREVIEW_TIMEOUT', site=component["name"], value=f"{extra.get('waited_seconds', READY_TIMEOUT):g}")
+    return Failure('PREVIEW_START_FAILED', site=component["name"])
+
+
 def _base(component, root, state, **extra):
     out = {"state": state, "started": False, "site": component["name"], "port": component["port"],
            "project_root": str(root.resolve()), "working_dir": str((root / component["path"]).resolve())}
@@ -515,8 +530,9 @@ def _wait_ready(component, root, rec, popen, timeout, path_log):
         if popen is not None and popen.poll() is not None:
             extra = {"exit_code": popen.returncode, "log_tail": log_tail(path_log)}
             if popen.returncode == 0 and port_bound(component["port"]):
-                extra.update(message="the dev command exited 0 but a server answers on the port outside our process group "
-                                     "(the dev server detached itself). It is NOT adopted and NOT stopped; stop it with the tool that started it.",
+                extra.update(detail="the dev command exited 0 but a server answers on the port outside our process group "
+                                    "(the dev server detached itself). It is NOT adopted and NOT stopped; stop it with the tool that started it.",
+                             failure=Failure('PREVIEW_DETACHED', value=component["port"]),
                              foreign=describe_foreign(component["port"]))
             return "failed-early-exit", extra
         info = proc_info(rec["pid"])
@@ -532,7 +548,8 @@ def _wait_ready(component, root, rec, popen, timeout, path_log):
         if time.monotonic() >= deadline:
             if answered:
                 return "insufficient-evidence", {"kind": "not-attributed", "tool": "lsof",
-                                                 "message": "an HTTP server answers on the port but no listening socket of our process group was seen; readiness is not reported"}
+                                                 "failure": Failure('PREVIEW_NOT_ATTRIBUTED', value=component["port"]),
+                                                 "detail": "an HTTP server answers on the port but no listening socket of our process group was seen; readiness is not reported"}
             return "timeout", {"log_tail": log_tail(path_log)}
         time.sleep(POLL_INTERVAL)
 
@@ -540,13 +557,16 @@ def _wait_ready(component, root, rec, popen, timeout, path_log):
 def cmd_start(root, component, args):
     site_dir = root / component["path"]
     if not (site_dir / "node_modules").is_dir():
-        return _base(component, root, "needs-install", message=f"Run 'npm install' in {component['path']} first.")
+        return _base(component, root, "needs-install", failure=Failure('PREVIEW_NEEDS_INSTALL', path=str(site_dir)),
+                     detail=f"Run 'npm install' in {component['path']} first.")
     probe_os_evidence()                                   # before any write or start
     directory = ensure_state_dir(root)
     rfile = record_file(root, component["name"])
     check_target(rfile)
     entry = preview.launch_entry(component)
-    preview.write_launch(root, component)
+    written = []                                        # for the sentence about what was already changed
+    preview.write_launch(root, component, written)
+    args.launch_written = bool(written)
     record = read_record(rfile)
     check = verify(root, component, record)
     url = f"http://localhost:{component['port']}{args.page if args.page.startswith('/') else '/' + args.page}"
@@ -554,12 +574,15 @@ def cmd_start(root, component, args):
         state, extra = _wait_ready(component, root, record, None, args.timeout, own_log_path(root, record))
         if state == "ready":
             return _base(component, root, "running-reused", url=url, **_evidence(record, check))
+        extra.setdefault("failure", _state_failure(component, state, {"waited_seconds": args.timeout}))
         return _base(component, root, state, url=url, **extra, **_evidence(record, check))
     if check["verdict"] == "stale":
         _drop_record(root, rfile, record)
     if port_bound(component["port"]):
         return _base(component, root, "port-conflict", url=url,
-                     message=f"port {component['port']} is in use by a process this skill did not start; nothing was signalled or adopted. "
+                     failure=Failure('PREVIEW_PORT_BUSY', value=component["port"],
+                                     changed=website_messages.changed("launch_written" if args.launch_written else "not_started", args.language)),
+                     detail=f"port {component['port']} is in use by a process this skill did not start; nothing was signalled or adopted. "
                              "It is not stopped, taken over or moved: check the page that answers there with 'inspect --expect <current text>' and open that URL; "
                              "do not start a second server (no host preview_start) and do not change the port.",
                      next_step="inspect",
@@ -577,7 +600,9 @@ def cmd_start(root, component, args):
                                      start_new_session=True)
         except OSError as error:
             remove_own(lfile)
-            return _base(component, root, "failed", message=f"nothing was started: cannot run {command[0]}: {error}")
+            return _base(component, root, "failed", detail=f"nothing was started: cannot run {command[0]}: {error}",
+                         failure=Failure('PREVIEW_NOT_STARTED', command=command[0],
+                                         changed=website_messages.changed("launch_written" if args.launch_written else "not_started", args.language)))
     finally:
         os.close(log_fd)
     # ---- from here on a process exists. Every exit path below ends in _after_start(), which ends it again or says it could not.
@@ -593,7 +618,7 @@ def cmd_start(root, component, args):
         if info is None:
             if popen.poll() is not None:
                 return _after_start(component, root, popen, lfile, rfile, ctx, "failed-early-exit", url,
-                                    {"exit_code": popen.returncode, "log_tail": log_tail(lfile)})
+                                    {"exit_code": popen.returncode, "log_tail": log_tail(lfile)}, args.language)
             raise EvidenceError("ps", "failed", f"the started process {popen.pid} is alive but could not be identified")
         rec = {"start_id": start_id, "project_root": str(root.resolve()), "site": component["name"],
                "working_dir": str(site_dir.resolve()), "launch_name": entry["name"], "port": component["port"],
@@ -613,11 +638,13 @@ def cmd_start(root, component, args):
             return _base(component, root, "running-new", started=True, url=url, **_evidence(rec, final))
         if state == "timeout":
             ctx["step"] = "final verification"
+            extra["failure"] = Failure('PREVIEW_TIMEOUT', site=component["name"], value=f"{args.timeout:g}",
+                                       changed=website_messages.changed("still_running", args.language))
             return _base(component, root, "timeout", started=True, url=url, left_running=True, waited_seconds=args.timeout, **extra,
                          **_evidence(rec, verify(root, component, rec)))
-        return _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra)
+        return _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra, args.language)
     except BaseException as error:
-        out = _after_start(component, root, popen, lfile, rfile, ctx, "failed-after-start", url, {"cause": _describe(error)})
+        out = _after_start(component, root, popen, lfile, rfile, ctx, "failed-after-start", url, {"cause": _describe(error)}, args.language)
         if not isinstance(error, Exception):
             raise
         return out
@@ -629,7 +656,7 @@ def _describe(error) -> dict:
     return {"type": type(error).__name__, "detail": str(error)}
 
 
-def _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra):
+def _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra, language):
     """End the instance this call started and report truthfully what is left. A process WAS started."""
     cleanup = terminate_own(popen)
     info = ctx.get("info") or {}
@@ -643,18 +670,23 @@ def _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra):
             _remove_record_if_mine(rfile, ctx["start_id"])
         remove_own(lfile)
         extra = {**extra, "log_tail": extra.get("log_tail") or tail}
-        message = (f"A dev server process (pid {popen.pid}, group {popen.pid}) WAS started by this call; step '{ctx['step']}' "
-                   f"did not complete.{because} The instance was ended again ({cleanup['how']}); no process of this start remains.")
+        detail = (f"A dev server process (pid {popen.pid}, group {popen.pid}) WAS started by this call; step '{ctx['step']}' "
+                  f"did not complete.{because} The instance was ended again ({cleanup['how']}); no process of this start remains.")
+        failure = extra.get("failure") or _state_failure(component, state, extra)
+        failure.facts["changed"] = website_messages.changed("started_ended", language)
+        extra = {**extra, "failure": failure}
         if state != "failed-after-start":
-            return _base(component, root, state, **{"url": url, **extra, **facts})
-        return _base(component, root, "failed-after-start", **{"url": url, **extra, **facts, "message": message})
+            return _base(component, root, state, **{"url": url, "detail": detail, **extra, **facts})
+        return _base(component, root, "failed-after-start", **{"url": url, **extra, **facts, "detail": detail})
     # cleanup incomplete: keep every start fact (record if it exists, log) and say the state is open
     kept = {"record": str(rfile) if ctx["record_written"] else None, "log": str(lfile)}
-    message = (f"A dev server process (pid {popen.pid}, group {popen.pid}, started at {info.get('start') or 'unknown'}) WAS started by this call; "
-               f"step '{ctx['step']}' did not complete.{because} The cleanup is INCOMPLETE ({'; '.join(cleanup['detail'])}). "
+    detail = (f"A dev server process (pid {popen.pid}, group {popen.pid}, started at {info.get('start') or 'unknown'}) WAS started by this call; "
+              f"step '{ctx['step']}' did not complete.{because} The cleanup is INCOMPLETE ({'; '.join(cleanup['detail'])}). "
                "The process group may still be running. Record (if written) and log were kept. Verify the process "
                "yourself before stopping it; this skill did not take it over.")
-    return _base(component, root, "failed-after-start", **{"url": url, **extra, **facts, "message": message, "cause_state": state, "kept": kept})
+    failure = Failure('PREVIEW_START_FAILED', site=component["name"], changed=website_messages.changed("started_open", language, pid=popen.pid))
+    return _base(component, root, "failed-after-start",
+                 **{"url": url, **extra, **facts, "failure": failure, "detail": detail, "cause_state": state, "kept": kept})
 
 
 def cmd_status(root, component, args):
@@ -668,16 +700,18 @@ def cmd_status(root, component, args):
             if check["attributed"]:
                 return _base(component, root, "running-reused", url=url, **_evidence(record, check))
             return _base(component, root, "insufficient-evidence", kind="not-attributed", tool="lsof", url=url,
-                         message="an HTTP server answers on the port but no listening socket of our process group was seen; not reported as running",
+                         failure=Failure('PREVIEW_NOT_ATTRIBUTED', value=component["port"]),
+                         detail="an HTTP server answers on the port but no listening socket of our process group was seen; not reported as running",
                          **_evidence(record, check))
-        return _base(component, root, "starting", url=url, message="process is ours and alive but does not answer yet", **_evidence(record, check))
+        return _base(component, root, "starting", url=url, detail="process is ours and alive but does not answer yet",
+                     failure=Failure('PREVIEW_STARTING', site=component["name"]), **_evidence(record, check))
     if check["verdict"] == "foreign":
-        return _base(component, root, "unknown-owner", reason=check["reason"],
-                     message="evidence does not prove this instance is ours; nothing was done", foreign=describe_foreign(component["port"]))
+        return _base(component, root, "unknown-owner", reason=check["reason"], failure=Failure('PREVIEW_NOT_OURS', value=component["port"]),
+                     detail="evidence does not prove this instance is ours; nothing was done", foreign=describe_foreign(component["port"]))
     extra = {}
     if port_bound(component["port"]):
         extra = {"foreign_candidate": describe_foreign(component["port"]),
-                 "message": f"port {component['port']} is in use, but not by an instance this skill started for this project"}
+                 "detail": f"port {component['port']} is in use, but not by an instance this skill started for this project"}
     return _base(component, root, "not-running", reason=check["reason"], stale_record=check["verdict"] == "stale", **extra)
 
 
@@ -687,22 +721,25 @@ def cmd_stop(root, component, args):
     record = read_record(rfile)
     check = verify(root, component, record)
     if check["verdict"] == "foreign":
-        return _base(component, root, "unknown-owner", reason=check["reason"],
-                     message="refused: the evidence does not prove this instance is ours; no signal was sent. Stop it yourself.",
+        return _base(component, root, "unknown-owner", reason=check["reason"], failure=Failure('PREVIEW_NOT_OURS', value=component["port"]),
+                     detail="refused: the evidence does not prove this instance is ours; no signal was sent. Stop it yourself.",
                      foreign=describe_foreign(component["port"]))
     if check["verdict"] != "ours":
         if check["verdict"] == "stale":
             _drop_record(root, rfile, record)
         extra = {"foreign_candidate": describe_foreign(component["port"])} if port_bound(component["port"]) else {}
         return _base(component, root, "not-running", reason=check["reason"], stale_record=check["verdict"] == "stale",
-                     message="nothing of ours to stop; no signal was sent", **extra)
+                     detail="nothing of ours to stop; no signal was sent", **extra)
     recheck = verify(root, component, record)             # immediately before the signal
     if recheck["verdict"] != "ours":
-        return _base(component, root, "unknown-owner", reason=recheck["reason"], message="evidence changed; no signal was sent")
+        return _base(component, root, "unknown-owner", reason=recheck["reason"], detail="evidence changed; no signal was sent",
+                     failure=Failure('PREVIEW_NOT_OURS', value=component["port"]))
     how = stop_group(record["pgid"])
     gone = not group_alive(record["pgid"]) and not port_bound(component["port"])
     if not gone:
-        return _base(component, root, "failed", message=f"stop ended with '{how}' but the instance or its port is still alive", **_evidence(record, check))
+        return _base(component, root, "failed", detail=f"stop ended with '{how}' but the instance or its port is still alive",
+                     failure=Failure('PREVIEW_STOP_FAILED', value=component["port"], changed=website_messages.changed("stop_sent", args.language)),
+                     **_evidence(record, check))
     _drop_record(root, rfile, record)
     return _base(component, root, "stopped", how=how, **_evidence(record, check))
 
@@ -828,31 +865,31 @@ def cmd_inspect(root, component, args):
     base = {"url": url, "process": process, "expected_checked": list(args.expect or [])}
     status, doc = fetch_page(component["port"], page)
     if status is None or not (200 <= status < 400):
-        return _base(component, root, "page-not-reachable", message="no page answers on the site's port", detail=str(doc)[:200], **base)
+        return _base(component, root, "page-not-reachable", failure=Failure('PAGE_NOT_REACHABLE', path=url), detail=str(doc)[:200], **base)
     site_url, site_name = site_identity(root / component["path"])
     canonical = _meta(doc, r'<link[^>]+rel="canonical"[^>]+href="([^"]*)"')
     served_name = _meta(doc, r'<meta[^>]+property="og:site_name"[^>]+content="([^"]*)"')
     domainless = site_url == ""
     if site_url is None or not site_name or served_name is None or (canonical is None and not domainless):
-        return _base(component, root, "page-identity-unknown",
-                     message="the identity of the page or of the site could not be read; the page is not used as evidence", **base)
+        return _base(component, root, "page-identity-unknown", failure=Failure('PAGE_IDENTITY_UNKNOWN', path=url),
+                     detail="the identity of the page or of the site could not be read; the page is not used as evidence", **base)
     if (domainless and canonical) or (not domainless and not same_site_url(canonical, site_url)) or served_name != site_name:
-        return _base(component, root, "page-other-site",
-                     message="the page on this port belongs to a different site; it is not used as evidence",
+        return _base(component, root, "page-other-site", failure=Failure('PAGE_OTHER_SITE', path=url),
+                     detail="the page on this port belongs to a different site; it is not used as evidence",
                      served_site=served_name, served_canonical=canonical, **base)
     if domainless:
         base["identity_basis"] = "site name only (the site has no domain, so the page has no canonical address to compare)"
     expected = list(args.expect or [])
     if not expected or any(not e.strip() for e in expected):
-        return _base(component, root, "page-identity-only",
-                     message="the page belongs to this site, but no (or an empty) expected content was given, so the current editing state is not confirmed", **base)
+        return _base(component, root, "page-identity-only", failure=Failure('PAGE_IDENTITY_ONLY', path=url),
+                     detail="the page belongs to this site, but no (or an empty) expected content was given, so the current editing state is not confirmed", **base)
     seen = visible_text(doc)
     missing = [e for e in expected if " ".join(e.split()) not in seen]
     if missing:
-        return _base(component, root, "page-stale",
-                     message="the page belongs to this site but does not show the current content in its text; it is not used as evidence",
+        return _base(component, root, "page-stale", failure=Failure('PAGE_STALE', path=url),
+                     detail="the page belongs to this site but does not show the current content in its text; it is not used as evidence",
                      missing_count=len(missing), **base)
-    return _base(component, root, "page-confirmed", message="the page text of this site contains the expected current content; this is a pre-check, display and visibility still need the browser", visibility_checked=False, **base)
+    return _base(component, root, "page-confirmed", detail="the page text of this site contains the expected current content; this is a pre-check, display and visibility still need the browser", visibility_checked=False, **base)
 
 
 VERBS = {"start": cmd_start, "status": cmd_status, "stop": cmd_stop, "inspect": cmd_inspect}
@@ -868,23 +905,27 @@ def run(args) -> dict:
                   [{"name": result["component"]["name"]}], site=result["component"]["name"])
     component = result["component"]
     if not (root / component["path"]).is_dir():
-        raise Stop(f"Site folder missing: {root / component['path']}")
+        raise Failure('SITE_FOLDER_MISSING', path=str(root / component["path"]))
     if args.verb == "start":     # stopping or inspecting never needs a consistent configuration; starting does
         manifest.require_consistent(root, component)
     try:
         out = VERBS[args.verb](root, component, args)
     except EvidenceError as error:
         out = _base(component, root, "insufficient-evidence", tool=error.tool, kind=error.kind,
-                    message=f"{error.tool} is {error.kind}: {error.detail}. Without it ownership and readiness cannot be proven; nothing was started, "
+                    failure=Failure('PREVIEW_TOOL_UNAVAILABLE', tool=error.tool),
+                    detail=f"{error.tool} is {error.kind}: {error.detail}. Without it ownership and readiness cannot be proven; nothing was started, "
                             "adopted or signalled by this check.")
     except UnsafeState as error:
-        out = _base(component, root, "unsafe-state", message=str(error))
+        out = _base(component, root, "unsafe-state", failure=Failure('PREVIEW_STATE_UNSAFE', path=error.path), detail=str(error))
     out["selection"] = {"reason": result["reason"], "confirm": result["confirm"]}
+    failure = out.pop("failure", None)
+    if out["state"] in FAILURES:                      # every failure state carries its finished message (R7)
+        out["code"] = failure.code
+        out["message"] = website_messages.message(failure, args.language, args.plugin, "preview")
     return out
 
 
-def parse(argv):
-    p = argparse.ArgumentParser(prog="control.py")
+def configure(p):
     p.add_argument("verb", choices=sorted(VERBS))
     p.add_argument("site", nargs="?", help="domain, folder, title or alias")
     p.add_argument("--page", default="/")
@@ -894,23 +935,24 @@ def parse(argv):
     p.add_argument("--root")
     p.add_argument("--timeout", default=str(READY_TIMEOUT),
                    help=f"seconds to wait for readiness (start): finite, > 0, at most {MAX_TIMEOUT:g}; default {READY_TIMEOUT:g}")
-    return p.parse_args(argv)
 
 
-def main(argv=None) -> int:
-    try:
-        out = run(parse(argv))
-        print(sites.as_json(out))
-        return EXIT_STOP if out["state"] in FAILURES else EXIT_OK
-    except Ask as q:
-        print(sites.as_json({"ask": website_messages.question(q.code, "en", q.facts), "options": q.options}))
-        return EXIT_ASK
-    except Failure as failure:
-        print(website_messages.message(failure, "en", None, "preview"), file=sys.stderr)
-        return EXIT_STOP
-    except Stop as s:
-        print(f"STOP: {s}")
-        return EXIT_STOP
+def main(argv=None, out=None, err=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plugin = plugin_name_from(__file__)
+
+    def body(args, language, stream):
+        args.language, args.plugin = language, plugin
+        try:
+            result = run(args)
+        except (Failure, Ask):
+            raise
+        except Exception as error:      # start and stop write and signal: whether anything changed is not known
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+        stream.write(sites.as_json(result) + "\n")
+        return EXIT_STOP if result["state"] in FAILURES else EXIT_OK
+
+    return website_messages.run_command("preview", argv, plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

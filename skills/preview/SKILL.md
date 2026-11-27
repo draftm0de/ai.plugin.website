@@ -44,8 +44,8 @@ If one of these files cannot be read, say so and do not reconstruct its content 
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" <start|status|stop> [site] [--page /about.html] [--cwd <dir>] [--last <site-id>] [--root <dir>] [--timeout 60]
-python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" inspect [site] [--page /] --expect <text the current page must show> [--expect ...] [--root <dir>]
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" <start|status|stop> [site] [--page /about.html] [--cwd <dir>] [--last <site-id>] [--root <dir>] [--timeout 60] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" inspect [site] [--page /] --expect <text the current page must show> [--expect ...] [--root <dir>] --language <operator language>
 ```
 
 Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/scripts/control.py"` (Codex: the same check with the absolute script path).
@@ -58,10 +58,10 @@ The site is never guessed. The shared resolver (called by `control.py`) decides:
 
 Verbs: `start` (default), `status`, `stop`, `inspect`.
 
-1. Run the verb. Read the exit code and the JSON `state`:
+1. Run the verb. Read the exit code and the JSON `state`. Every failure state and every stop carries the finished message (field `message`, or on stderr): write it unchanged; `detail` and the other fields are diagnosis.
    - `0`: `running-new`, `running-reused` (`url`), `not-running`, `stopped`, `page-confirmed`.
    - `2`: JSON with `ask` and `options`: ask exactly that, run again with the answer as `site`.
-   - `1`: evaluate `state` and `message`/`reason`; tell the person the problem and the next step. `needs-install` (dependencies missing: the person runs `npm install` in the site folder, then start again; this skill never installs), `port-conflict` (something this skill did not start holds the port: step 3), `failed-early-exit`, `timeout` (the instance stays running and ours; `status` says `starting`), `unknown-owner` (the evidence does not prove ownership; nothing was done), `insufficient-evidence` (`ps` or `lsof` unavailable or blind: nothing was started or signalled; the person must make the tool available), `unsafe-state`, `failed-after-start`, `failed`, and the `STOP:` messages (invalid manifest, unknown site). Do not retry blindly and never signal a process yourself.
+   - `1`: evaluate `state` and `message`/`reason`; tell the person the problem and the next step. `needs-install` (dependencies missing: the person runs `npm install` in the site folder, then start again; this skill never installs), `port-conflict` (something this skill did not start holds the port: step 3), `failed-early-exit`, `timeout` (the instance stays running and ours; `status` says `starting`), `unknown-owner` (the evidence does not prove ownership; nothing was done), `insufficient-evidence` (`ps` or `lsof` unavailable or blind: nothing was started or signalled; the person must make the tool available), `unsafe-state`, `failed-after-start`, `failed`, and a stop on stderr without a state (invalid manifest, unknown site). Do not retry blindly and never signal a process yourself.
 2. **Who does what (binding).** Starting, reusing and stopping a server is done **only** by `control.py`. A browser tool of the host may open and look at the URL the controller returned (`running-*`) or confirmed (`inspect` -> `page-confirmed`). It must not start a dev server (no host preview/start tool for a site of this plugin) and must not change the port; a port change is never a workaround. An instance that `control.py` proves to be its own is reused no matter which application started it.
 3. **Port taken by something that is not ours** (`port-conflict`, `next_step: inspect`): do not stop, adopt or replace it, do not change the manifest or port, do not start anything else. Run `inspect`. With `page-confirmed` open **that existing URL** and look there. Without confirmation, say it plainly in one sentence, finish all work that does not depend on the look, and do not loop.
 4. Stop only when the person asks, with `control.py stop`.
@@ -75,7 +75,7 @@ Write in the person's language, short and plain; the JSON and all evidence stay 
 - Success: `The preview of <title> is open: [View website](<url>).` only if a browser tool actually opened it; otherwise `The preview of <title> is running: [View website](<url>) (not looked at yet).` Mention the console only if it was read and say what it showed.
 - `running-reused`: `The existing preview is being reused.`; `stopped`: confirm briefly; `not-running`: say that no preview is running.
 - URLs are clickable Markdown links. No PID, start ID, process start time, internal states, exit codes, log paths or `matched_on` unless the person asks for a diagnosis.
-- Failure: name the problem in one sentence and the next sensible step. Never claim "nothing was started" when a process may exist (`started` in the JSON tells).
+- Failure: write the finished `message` unchanged; it names the problem, what was already changed and the next step. Never claim "nothing was started" when a process may exist (`started` in the JSON tells).
 
 ## Rules
 

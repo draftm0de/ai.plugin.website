@@ -117,7 +117,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("astro-static", out)
 
-    def test_type_without_preview_template_keeps_the_existing_stop_message(self):
+    def test_type_without_preview_template_is_reported_as_an_incomplete_plugin(self):
         import tempfile
         from pathlib import Path
         from unittest import mock
@@ -125,7 +125,7 @@ class StaticSiteTests(unittest.TestCase):
         with mock.patch.object(preview, "RES", Path(tempfile.mkdtemp())):
             code, out = call(root)
         self.assertEqual(code, 1)
-        self.assertIn("No preview template for type 'astro-static'", out)
+        self.assertIn("the plugin installation is incomplete", out)
 
 
 if __name__ == "__main__":

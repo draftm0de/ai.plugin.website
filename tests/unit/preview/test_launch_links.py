@@ -113,19 +113,19 @@ class LaunchLinkProtectionTests(unittest.TestCase):
                 with AccessSpy(external) as spy:
                     code, out = call(root, "alpha.example")
                 self.assertEqual(code, 1, out)
-                self.assertTrue(out.startswith("STOP:"), out)
+                self.assertTrue(out.startswith("The preview action could not be completed, because "), out)
                 self.assertNotIn("Traceback", out)
                 self.assertTrue("symbolic link" in out or "is not a" in out, out)
                 self.assertEqual(spy.hits, [], "content behind the link was accessed")
                 self.assertEqual(tree(external), before_external)          # external files unchanged, nothing created (also not for a broken link)
                 self.assertEqual(tree(root), before_project)
 
-    def test_write_launch_itself_raises_a_controlled_stop(self):
-        from site_common.errors import Stop
+    def test_write_launch_itself_raises_a_coded_failure(self):
+        from messages_base import Failure
         for name in CASES:
             with self.subTest(case=name):
                 root, external = getattr(LaunchLinkCases, name)()
-                with AccessSpy(external) as spy, self.assertRaises(Stop):
+                with AccessSpy(external) as spy, self.assertRaises(Failure):
                     preview.write_launch(root, helpers.ONE_SITE["components"][0])
                 self.assertEqual(spy.hits, [])
 
@@ -136,7 +136,7 @@ class LaunchLinkProtectionTests(unittest.TestCase):
         (root / ".claude" / "launch.json").symlink_to(root / "real.json")
         before = tree(root)
         code, out = call(root, "alpha.example")
-        self.assertEqual((code, out.startswith("STOP:")), (1, True), out)
+        self.assertEqual((code, out.startswith("The preview action could not be completed, because ")), (1, True), out)
         self.assertEqual(tree(root), before)
 
     def test_a_normal_launch_file_keeps_independent_entries_and_replaces_only_the_own_one(self):
@@ -186,7 +186,7 @@ class LaunchLinkProtectionTests(unittest.TestCase):
         launch.write_text("{ not json")
         code, out = call(root, "alpha.example")
         self.assertEqual((code, launch.read_text()), (1, "{ not json"))
-        self.assertIn("not valid launch JSON", out)
+        self.assertIn("is damaged; it was left untouched", out)
 
 
 if __name__ == "__main__":

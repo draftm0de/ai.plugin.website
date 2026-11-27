@@ -47,8 +47,15 @@ class CatalogueTests(unittest.TestCase):
                 facts = {k: v for k, v in facts.items() if k not in GIVEN}
                 text = website_messages.message(website_messages.Failure(code, **facts), language, "p", "s")
                 paragraphs = text.split("\n\n")
-                self.assertEqual(len(paragraphs), 2, (code, language, text))
-                self.assertFalse(any("\n" in p for p in paragraphs), (code, language, text))
+                if entry.get("commands"):          # the request ends with a colon, the commands stand in one bash block
+                    self.assertEqual(len(paragraphs), 4, (code, language, text))
+                    self.assertTrue(paragraphs[1].endswith(":"), (code, language, text))
+                    block = paragraphs.pop(2)
+                    self.assertEqual(block, "```bash\n" + "\n".join(entry["commands"]) + "\n```", code)
+                    self.assertFalse(any("\n" in p for p in paragraphs), (code, language, text))
+                else:
+                    self.assertEqual(len(paragraphs), 2, (code, language, text))
+                    self.assertFalse(any("\n" in p for p in paragraphs), (code, language, text))
                 self.assertNotRegex(text, r"[{}]", (code, language))
                 self.assertTrue(paragraphs[1].startswith("Please " if language == "en" else "Bitte "), (code, language, text))
                 for key in ("cause", "fix"):

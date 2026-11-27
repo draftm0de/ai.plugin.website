@@ -92,7 +92,8 @@ class StateAreaLinkTests(StateAreaBase):
                         with AccessSpy(self.external) as spy:
                             code, out = run(root, verb, "--timeout", "3")
                         self.assertEqual((code, out["state"]), (1, "unsafe-state"), out)
-                        self.assertIn("symlink", out["message"])
+                        self.assertIn("symlink", out["detail"])
+                        self.assertIn("is a link, a foreign entry or open to other users", out["message"])
                         self.check_untouched(spy, before, pid if live else None, info)
                         self.assertFalse(control.port_bound(self.port))
 
@@ -211,7 +212,7 @@ class LaunchLinksThroughTheControllerTests(ControlBase):
                 with AccessSpy(external) as spy:
                     code, out = run(root, "start", "--timeout", "3")
                 self.assertEqual(code, 1, out)
-                self.assertTrue(isinstance(out, str) and out.startswith("STOP:"), out)
+                self.assertTrue(isinstance(out, str) and out.startswith("The preview action could not be completed, because "), out)
                 self.assertNotIn("Traceback", out)
                 self.assertEqual(spy.hits, [])
                 self.assertEqual(self.spawned, [], "a dev server was started")

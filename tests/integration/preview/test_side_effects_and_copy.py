@@ -190,7 +190,7 @@ class IsolatedPluginCopy(ControlBase):
         (self.copy / "skills" / "preview" / "templates" / "launch" / "astro-static.json.tpl").unlink()
         code, out = self.call("start", "--root", str(root))
         self.assertEqual(code, 1)
-        self.assertIn("No preview template for type 'astro-static'", out)
+        self.assertIn("the plugin installation is incomplete", out)
         self.assertFalse((root / ".claude").exists())
         self.assertEqual(list((self.tmp / "state").rglob("*.json")), [])
         self.assertFalse(control.port_bound(self.port))

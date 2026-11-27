@@ -3,6 +3,7 @@
 Every test uses a temporary fictional project and a temporary state dir; no real site is touched. Process base class:
 tests/support/preview_process.py."""
 import io
+import argparse
 import json
 import os
 import shutil
@@ -20,6 +21,13 @@ from unittest import mock
 from tests.support import preview_helpers as helpers
 from tests.support.preview_process import ControlBase, FAKE_NPM, free_port, manifest, run
 import control
+
+
+def parsed(argv):
+    """The arguments as control.py parses them."""
+    parser = argparse.ArgumentParser()
+    control.configure(parser)
+    return parser.parse_args(argv)
 
 
 class StartStatusStopTests(ControlBase):
@@ -71,7 +79,8 @@ class StartStatusStopTests(ControlBase):
         if pidfile.exists():
             self.extra_pids.append((int(pidfile.read_text()), str(pidfile)))     # identity: its command line carries our pidfile path
         self.assertEqual((code, out["state"]), (1, "failed-early-exit"), out)
-        self.assertIn("NOT adopted", out["message"])
+        self.assertIn("NOT adopted", out["detail"])
+        self.assertIn("neither taken over nor stopped", out["message"])
         self.assertFalse(control.record_file(root, "site.test").exists())
         self.assertTrue(control.port_bound(self.port))                  # left alone
 
@@ -225,7 +234,7 @@ class LaunchJsonTests(ControlBase):
         f.write_text("{ not json")
         code, out = run(root, "start")
         self.assertEqual(code, 1)
-        self.assertIn("STOP", out)
+        self.assertTrue(out.startswith("The preview action could not be completed, because the preview settings file "), out)
         self.assertEqual(f.read_text(), "{ not json")
         self.assertFalse(control.port_bound(self.port))
 
@@ -324,7 +333,7 @@ class SafeStateTests(ControlBase):
             code, out = run(root, "start", "--timeout", "10")
         self.assertEqual((code, out["state"], out["started"]), (1, "failed-after-start", True), out)
         self.assertEqual(out["cleanup"]["result"], "stopped")
-        self.assertIn("disk says no", out["message"])
+        self.assertIn("disk says no", out["detail"])
         self.assertEqual(planted.read_text(), "not ours")
         self.assertFalse(control.record_file(root, "site.test").exists())
         self.assertEqual([p.name for p in directory.iterdir() if p.name.endswith(".tmp")], [planted.name])
@@ -512,7 +521,7 @@ class TimeoutTests(ControlBase):
             with self.subTest(value=value):
                 code, out = run(root, "start", f"--timeout={value}")
                 self.assertEqual(code, 1, out)
-                self.assertTrue(out.startswith("STOP: --timeout"), out)
+                self.assertTrue(out.startswith("The preview action could not be completed, because the waiting time "), out)
         self.assertEqual(self.spawned, [])
         self.assertFalse((root / ".claude").exists())
         self.assertFalse((self.tmp / "state").exists())
@@ -534,7 +543,7 @@ class TimeoutTests(ControlBase):
 
     def test_default_is_finite_and_inside_the_bound(self):
         self.assertTrue(0 < control.READY_TIMEOUT <= control.MAX_TIMEOUT)
-        self.assertEqual(control.parse_timeout(control.parse(["start"]).timeout), control.READY_TIMEOUT)
+        self.assertEqual(control.parse_timeout(parsed(["start"]).timeout), control.READY_TIMEOUT)
 
 
 class PostStartFailureTests(ControlBase):
@@ -556,9 +565,9 @@ class PostStartFailureTests(ControlBase):
     def assert_ended(self, root, out, step):
         self.assertEqual((out["state"], out["started"], out["failed_step"]), ("failed-after-start", True, step), out)
         self.assertEqual(out["cleanup"]["result"], "stopped", out)
-        self.assertIn("WAS started", out["message"])
+        self.assertIn("A server was started and has been ended again", out["message"])
         self.assertIn("no process of this start remains", out["message"])
-        self.assertNotIn("nothing was started", out["message"])
+        self.assertNotIn("No server was started", out["message"])
         pid = out["pid"]
         self.assertEqual(self.spawned, [pid])
         with self.assertRaises(ProcessLookupError):
@@ -575,7 +584,7 @@ class PostStartFailureTests(ControlBase):
         self.assertEqual(code, 1)
         self.assert_ended(root, out, "identify the started process")
         self.assertEqual(out["cause"]["tool"], "ps")
-        self.assertIn("injected", out["message"])
+        self.assertIn("injected", out["detail"])
 
     def test_live_child_that_cannot_be_identified_is_ended(self):
         root = self.project(mode="hang")
@@ -584,7 +593,7 @@ class PostStartFailureTests(ControlBase):
             code, out = run(root, "start", "--timeout", "10")
         self.assertEqual(code, 1)
         self.assert_ended(root, out, "identify the started process")
-        self.assertIn("could not be identified", out["message"])
+        self.assertIn("could not be identified", out["detail"])
 
     def test_evidence_error_during_readiness(self):
         root = self.project(mode="hang")
@@ -650,10 +659,11 @@ class PostStartFailureTests(ControlBase):
         self.assertEqual((code, out["state"], out["started"]), (1, "failed-after-start", True), out)
         self.assertEqual(out["cleanup"]["result"], "incomplete", out)
         self.assertIn("SIGTERM", " ".join(out["cleanup"]["detail"]))
-        self.assertIn("INCOMPLETE", out["message"])
+        self.assertIn("INCOMPLETE", out["detail"])
+        self.assertIn(f"(process {out['pid']})", out["message"])
         self.assertIn("may still be running", out["message"])
         self.assertNotIn("no process of this start remains", out["message"])
-        self.assertNotIn("nothing was started", out["message"])
+        self.assertNotIn("No server was started", out["message"])
         # the facts needed to find it again are kept
         pid = out["pid"]
         self.assertTrue(pid and out["pgid"] == pid and out["process_start_time"] and out["start_id"])
@@ -679,7 +689,7 @@ class PostStartFailureTests(ControlBase):
         self.assertEqual((out["state"], out["cleanup"]["result"], out["kept"]["record"]), ("failed-after-start", "incomplete", None), out)
         self.assertTrue(Path(out["kept"]["log"]).is_file())
         self.assertIsNone(out["process_start_time"])                       # identification was what failed; said so, not invented
-        self.assertIn("unknown", out["message"])
+        self.assertIn("unknown", out["detail"])
         self.assertIsNotNone(control.proc_info(out["pid"]))
 
     def test_terminate_own_never_signals_a_reaped_and_empty_group(self):
@@ -697,7 +707,7 @@ class PostStartFailureTests(ControlBase):
         with mock.patch.dict(os.environ, {"PATH": str(self.tools)}):
             code, out = run(root, "start")
         self.assertEqual((out["state"], out["started"]), ("failed", False))
-        self.assertIn("nothing was started", out["message"])
+        self.assertIn("No server was started", out["message"])
         s = self.foreign_listener()
         code, out = run(root, "start")
         self.assertEqual((out["state"], out["started"]), ("port-conflict", False))

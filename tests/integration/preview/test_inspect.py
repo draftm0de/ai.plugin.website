@@ -172,8 +172,9 @@ class InspectTests(ControlBase):
         code, start = run(root, "start", "site.test", "--timeout", "3")
         self.assertEqual((code, start["state"]), (1, "port-conflict"))
         self.assertEqual(start["next_step"], "inspect")
-        self.assertIn("do not start a second server", start["message"])
-        self.assertNotIn("Stop that process", start["message"])
+        self.assertIn("do not start a second server", start["detail"])
+        self.assertNotIn("Stop that process", start["detail"])
+        self.assertIn("it was not stopped or taken over", start["message"])
         code, out = run(root, "inspect", "site.test", "--expect", "Brand new greeting")
         self.assertEqual((code, out["state"]), (0, "page-confirmed"))
         self.assertTrue(out["url"].endswith(f":{self.port}/"))                      # the existing URL, no other port

@@ -29,7 +29,7 @@ CATALOGUE = {
     # ---- shared: project files, site list, site selection
     'PLUGIN_INCOMPLETE': _entry(
         "the plugin installation is incomplete: {path} is missing", "die Plugin-Installation unvollständig ist: {path} fehlt",
-        "Please reinstall the {plugin} plugin", "Bitte installiere das Plugin {plugin} neu"),
+        "Please reinstall this plugin", "Bitte installiere dieses Plugin neu"),
     'FILE_NOT_JSON': _entry(
         "the file {path} is damaged and cannot be read", "die Datei {path} beschädigt ist und nicht gelesen werden kann", *_REPAIR_FILE),
     'FILE_WRONG_CONTENT': _entry(
@@ -233,7 +233,7 @@ CATALOGUE = {
     'PLANNED_INCONSISTENT': _entry(
         "the files setup would write for {site} do not agree with each other",
         "die Dateien, die setup für {site} schreiben würde, nicht zueinander passen",
-        "Please reinstall the {plugin} plugin", "Bitte installiere das Plugin {plugin} neu"),
+        "Please reinstall this plugin", "Bitte installiere dieses Plugin neu"),
     'NOT_AVAILABLE': _entry(
         "{value} is not available (not implemented)", "{value} nicht verfügbar ist (nicht umgesetzt)",
         "Please use create, adopt, plan, set-domain or verify", "Bitte verwende create, adopt, plan, set-domain oder verify"),
@@ -262,6 +262,100 @@ CATALOGUE = {
     'FILE_OPERATION_FAILED': _entry(
         "a file or process operation failed", "eine Datei- oder Prozessoperation fehlgeschlagen ist",
         "Please check that the project folder is readable and writable", "Bitte prüfe, ob der Projektordner lesbar und beschreibbar ist"),
+    # ---- preview
+    'TIMEOUT_INVALID': _entry(
+        "the waiting time {value} is not a number of seconds above 0 and at most {most}",
+        "die Wartezeit {value} keine Sekundenzahl über 0 und höchstens {most} ist",
+        "Please name a number of seconds in that range", "Bitte nenne eine Sekundenzahl in diesem Bereich"),
+    'LAUNCH_UNINSPECTABLE': _entry(
+        "{path} cannot be inspected", "{path} nicht untersucht werden kann",
+        "Please check that you may read that entry", "Bitte prüfe, dass du diesen Eintrag lesen darfst"),
+    'LAUNCH_LINK': _entry(
+        "{path} is a symbolic link, and the preview settings are never read or written through links",
+        "{path} ein symbolischer Link ist und die Vorschau-Einstellungen nie durch Links gelesen oder geschrieben werden",
+        "Please replace it by a real file or folder yourself", "Bitte ersetze ihn selbst durch eine echte Datei oder einen echten Ordner"),
+    'LAUNCH_WRONG_KIND': _entry(
+        "{path} is not a folder or file of the expected kind", "{path} kein Ordner und keine Datei der erwarteten Art ist",
+        "Please move or repair that entry yourself", "Bitte verschiebe oder repariere diesen Eintrag selbst"),
+    'LAUNCH_DAMAGED': _entry(
+        "the preview settings file {path} is damaged; it was left untouched",
+        "die Vorschau-Einstellungsdatei {path} beschädigt ist; sie wurde nicht angefasst",
+        "Please either repair or remove that file", "Bitte repariere oder entferne diese Datei"),
+    'LAUNCH_UNUSABLE': _entry(
+        "{path} cannot be read or written safely; it was left untouched",
+        "{path} nicht sicher gelesen oder geschrieben werden kann; die Datei wurde nicht angefasst",
+        "Please check the access rights of that file", "Bitte prüfe die Zugriffsrechte dieser Datei"),
+    'PREVIEW_NEEDS_INSTALL': {
+        "cause": {"en": "the packages of the website are not installed in {path}",
+                  "de": "die Pakete der Website in {path} nicht installiert sind"},
+        "fix": {"en": "Please run this in the folder {path}, in a terminal", "de": "Bitte führe dies im Ordner {path} in einem Terminal aus"},
+        "commands": ["npm install"]},
+    'PREVIEW_PORT_BUSY': _entry(
+        "the port {value} is already used by a program this plugin did not start; it was not stopped or taken over",
+        "der Port {value} schon von einem Programm belegt ist, das dieses Plugin nicht gestartet hat; es wurde weder beendet noch übernommen",
+        "Please either let the page that answers there be checked or stop that program yourself",
+        "Bitte lass entweder die Seite prüfen, die dort antwortet, oder beende dieses Programm selbst"),
+    'PREVIEW_EXITED': _entry(
+        "the development server of the website {site} ended before it answered",
+        "der Entwicklungsserver der Website {site} endete, bevor er antwortete",
+        "Please run the website once in {path} to see why it ends", "Bitte starte die Website einmal in {path}, um den Grund zu sehen"),
+    'PREVIEW_DETACHED': _entry(
+        "the development server on port {value} detached itself and is neither taken over nor stopped",
+        "der Entwicklungsserver auf Port {value} sich selbst abgekoppelt hat und weder übernommen noch beendet wird",
+        "Please stop it with the tool that started it", "Bitte beende ihn mit dem Werkzeug, das ihn gestartet hat"),
+    'PREVIEW_TIMEOUT': _entry(
+        "the development server of the website {site} did not answer within {value} seconds",
+        "der Entwicklungsserver der Website {site} nicht innerhalb von {value} Sekunden geantwortet hat",
+        "Please either ask for the preview state in a moment or stop the preview",
+        "Bitte frage entweder gleich nach dem Stand der Vorschau oder beende die Vorschau"),
+    'PREVIEW_STARTING': _entry(
+        "the development server of the website {site} runs but does not answer yet",
+        "der Entwicklungsserver der Website {site} läuft, aber noch nicht antwortet",
+        "Please wait a moment", "Bitte warte einen Moment"),
+    'PREVIEW_NOT_OURS': _entry(
+        "it cannot be shown that the program on port {value} was started by this plugin for this project",
+        "sich nicht zeigen lässt, dass das Programm auf Port {value} von diesem Plugin für dieses Projekt gestartet wurde",
+        "Please stop that program yourself if you no longer need it", "Bitte beende dieses Programm selbst, wenn du es nicht mehr brauchst"),
+    'PREVIEW_TOOL_UNAVAILABLE': _entry(
+        "the tool {tool} is missing or cannot answer, so it cannot be told which program uses the port",
+        "das Werkzeug {tool} fehlt oder nicht antwortet und sich daher nicht sagen lässt, welches Programm den Port nutzt",
+        "Please make {tool} available", "Bitte stelle {tool} bereit"),
+    'PREVIEW_NOT_ATTRIBUTED': _entry(
+        "a server answers on port {value}, but it cannot be told whether it is the one of this preview",
+        "auf Port {value} ein Server antwortet, sich aber nicht sagen lässt, ob es der dieser Vorschau ist",
+        "Please make sure that no other program uses that port", "Bitte stelle sicher, dass kein anderes Programm diesen Port nutzt"),
+    'PREVIEW_STATE_UNSAFE': _entry(
+        "{path}, which the preview uses to remember its server, is a link, a foreign entry or open to other users; it was left untouched",
+        "{path}, womit sich die Vorschau ihren Server merkt, ein Link, ein fremder Eintrag oder für andere offen ist; es wurde nicht angefasst",
+        "Please move that entry away yourself", "Bitte verschiebe diesen Eintrag selbst"),
+    'PREVIEW_NOT_STARTED': _entry(
+        "the command '{command}' could not be started", "der Befehl '{command}' nicht gestartet werden konnte",
+        "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
+    'PREVIEW_STOP_FAILED': _entry(
+        "the development server or its port {value} is still active after the stop",
+        "der Entwicklungsserver oder sein Port {value} nach dem Beenden noch aktiv ist",
+        "Please check the running programs yourself", "Bitte prüfe selbst die laufenden Programme"),
+    'PREVIEW_START_FAILED': _entry(
+        "the start of the preview of the website {site} did not complete", "der Start der Vorschau der Website {site} nicht abgeschlossen wurde",
+        "Please check that ps and lsof work and that the website starts on its own",
+        "Bitte prüfe, dass ps und lsof funktionieren und die Website für sich allein startet"),
+    'PAGE_NOT_REACHABLE': _entry(
+        "no page answers at {path}", "unter {path} keine Seite antwortet",
+        "Please start the preview first", "Bitte starte zuerst die Vorschau"),
+    'PAGE_OTHER_SITE': _entry(
+        "the page at {path} belongs to a different website", "die Seite unter {path} zu einer anderen Website gehört",
+        "Please stop the other website yourself", "Bitte beende selbst die andere Website"),
+    'PAGE_IDENTITY_UNKNOWN': _entry(
+        "it cannot be read which website the page at {path} belongs to", "sich nicht lesen lässt, zu welcher Website die Seite unter {path} gehört",
+        "Please check that the website names itself in src/lib/site.ts",
+        "Bitte prüfe, dass sich die Website in src/lib/site.ts selbst benennt"),
+    'PAGE_IDENTITY_ONLY': _entry(
+        "no expected text was given, so the current content of the page at {path} is not confirmed",
+        "kein erwarteter Text genannt wurde und der aktuelle Inhalt der Seite unter {path} damit nicht bestätigt ist",
+        "Please name a text the page must show now", "Bitte nenne einen Text, den die Seite jetzt zeigen muss"),
+    'PAGE_STALE': _entry(
+        "the page at {path} does not show the current content", "die Seite unter {path} nicht den aktuellen Inhalt zeigt",
+        "Please reload the website or restart its preview", "Bitte lade die Website neu oder starte ihre Vorschau neu"),
 }
 
 QUESTIONS = {
@@ -286,6 +380,16 @@ CHANGED = {
     'not_restored': {"en": "These could not be restored: {paths}.", "de": "Folgendes konnte nicht wiederhergestellt werden: {paths}."},
     'registration_kept': {"en": "The written files and the entry in the website list stay.",
                           "de": "Die geschriebenen Dateien und der Eintrag in der Website-Liste bleiben erhalten."},
+    'not_started': {"en": "No server was started.", "de": "Es wurde kein Server gestartet."},
+    'launch_written': {"en": "No server was started; only the preview entry in .claude/launch.json was written.",
+                       "de": "Es wurde kein Server gestartet; nur der Vorschau-Eintrag in .claude/launch.json wurde geschrieben."},
+    'still_running': {"en": "The server was started and is still running.", "de": "Der Server wurde gestartet und läuft noch."},
+    'started_ended': {"en": "A server was started and has been ended again; no process of this start remains.",
+                      "de": "Ein Server wurde gestartet und wieder beendet; von diesem Start läuft kein Prozess mehr."},
+    'started_open': {"en": "A server was started (process {pid}) and may still be running; what is needed to find it again was kept.",
+                     "de": "Ein Server wurde gestartet (Prozess {pid}) und läuft vielleicht noch; was zum Wiederfinden nötig ist, wurde aufbewahrt."},
+    'stop_sent': {"en": "A stop signal was sent; the server may still be running.",
+                  "de": "Ein Beenden-Signal wurde gesendet; der Server läuft vielleicht noch."},
     'site_files_kept': {"en": "No website file was changed; installed packages and build output may have been created.",
                         "de": "Keine Website-Datei wurde geändert; installierte Pakete und Build-Ausgaben können entstanden sein."},
 }
