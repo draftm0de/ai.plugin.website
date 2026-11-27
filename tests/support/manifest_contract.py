@@ -128,7 +128,7 @@ class Sandbox:
         self.env = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "WEBSITE_MANAGER_STATE_DIR": str(self.state)}
 
     def run(self, script, *argv, cwd=None):
-        result = subprocess.run([sys.executable, str(SCRIPTS / script), *argv], cwd=cwd, env=self.env, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, "-B", str(SCRIPTS / script), *argv], cwd=cwd, env=self.env, capture_output=True, text=True)
         return result.returncode, result.stdout + result.stderr
 
     def npm_calls(self):

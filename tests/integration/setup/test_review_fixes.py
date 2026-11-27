@@ -214,7 +214,7 @@ class AdoptRepetitionTests(unittest.TestCase):
 
 
 def cli(root, *argv):
-    result = subprocess.run([sys.executable, str(SCRIPT), *argv, "--root", str(root)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, "-B", str(SCRIPT), *argv, "--root", str(root)], capture_output=True, text=True)
     return result.returncode, result.stdout, result.stderr
 
 
