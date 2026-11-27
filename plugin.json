@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "website-manager",
+  "description": "Bearbeitung/Erstellung/Design/Wartung von Websiten",
+  "extensions": {
+    "io.zyris.distribution": {
+      "skillRoot": "skills",
+      "catalogs": false
+    },
+    "com.openai": {
+      "interface": {
+        "displayName": "Website Manager"
+      }
+    }
+  },
+  "repository": "https://github.com/draftm0de/ai.plugin.website",
+  "author": {
+    "name": "Peter Fux"
+  },
+  "license": "MIT"
+}

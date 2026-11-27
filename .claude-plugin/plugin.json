@@ -1,0 +1,10 @@
+{
+  "name": "website-manager",
+  "description": "Bearbeitung/Erstellung/Design/Wartung von Websiten",
+  "author": {
+    "name": "Peter Fux"
+  },
+  "repository": "https://github.com/draftm0de/ai.plugin.website",
+  "license": "MIT",
+  "displayName": "Website Manager"
+}
