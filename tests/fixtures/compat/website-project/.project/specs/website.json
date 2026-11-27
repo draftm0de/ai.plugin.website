@@ -1,0 +1,17 @@
+{
+  "$schema": "./website.schema.json",
+  "version": 2,
+  "components": [
+    {
+      "name": "atelier-beispiel",
+      "title": "Atelier Beispiel",
+      "aliases": [
+        "atelier"
+      ],
+      "port": 4321,
+      "path": "sites/atelier-beispiel",
+      "type": "astro-static",
+      "domain": "atelier-beispiel.example"
+    }
+  ]
+}
