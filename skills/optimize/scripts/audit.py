@@ -115,8 +115,8 @@ def prerequisites(root: Path, site_path: str, npm) -> tuple:
             m = re.match(r"v(\d+)\.(\d+)\.(\d+)", out)
             if not m or tuple(int(x) for x in m.groups()) < NODE_MIN:
                 least = ".".join(map(str, NODE_MIN))
-                problems.append(Gap(f"Node {out or 'unknown'} is older than {least} (package.json engines)",
-                                    Failure('NODE_TOO_OLD', value=out or "unknown", least=least)))
+                failure = Failure('NODE_TOO_OLD', value=out, least=least) if out else Failure('NODE_VERSION_UNKNOWN', least=least)
+                problems.append(Gap(f"Node {out or 'unknown'} is older than {least} (package.json engines)", failure))
     pkg = site / "package.json"
     scripts = {}
     if not pkg.is_file():
@@ -315,6 +315,21 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
         if not f or f["status"] != "approved" or f["resolution"]:
             raise Failure('APPLIED_NOT_APPROVED', value=fid)
     run = execute(root, component, npm, hooks)
+    written = []                                       # the report, once it exists
+    try:
+        return _commit(root, component, run, written, sha0, now=now, proposals=proposals, editorial=editorial, applied=applied,
+                       mode=mode, applied_info=applied_info, hooks=hooks)
+    except Exception as error:         # say what this run left behind (read by main)
+        if written:
+            error.kept = ("report_without_list", {"path": str(written[0])})
+        elif run["build"]:
+            error.kept = ("unsure" if run["changed"] else "site_files_kept", {})
+        raise
+
+
+def _commit(root, component, run, written, sha0, *, now, proposals, editorial, applied, mode, applied_info, hooks) -> dict:
+    """Write the immutable report and reconcile the work list with one audit run."""
+    site = component["name"]
     if hooks and hooks.get("before_commit"):
         hooks["before_commit"]()
     with store.Lock(root, site):
@@ -337,15 +352,12 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
                                  changes=changes, prev=prev, applied_info=applied_info, rebased=rebased)
 
         report_path, report_name = store.write_snapshot(root, site, stamp_of(now), compose, (hooks or {}).get("before_link"))
+        written.append(report_path)
         new_state = result["state"]
         text = wl.render(new_state)
         if hooks and hooks.get("before_replace"):
             hooks["before_replace"]()
-        try:
-            store.replace_worklist(root, site, text, sha)
-        except store.Conflict as error:
-            error.kept = ("report_without_list", {"path": str(report_path)})
-            raise
+        store.replace_worklist(root, site, text, sha)
     wl_path = store.worklist_path(root, site)
     counts = {s: sum(1 for f in new_state["findings"] if wl.section_of(f) == s) for s in ("open", "parked", "history")}
     result_of_run = {"site": site, "status": run["status"], "exit_code": 0 if run["status"] in ("clean", "clean-with-warnings") else 1,
@@ -356,7 +368,10 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
             "readonly_violations": run["changed"]}
     failure = run_failure(component, run, root)
     if failure:                      # incomplete or readonly-violated: the finished message is added where it is printed (R7)
-        failure.kept = ("approved_written" if mode == "apply" else "report_written", {})
+        if run["changed"]:
+            failure.kept = ("approved_files_changed" if mode == "apply" else "files_changed_report", {})
+        else:
+            failure.kept = ("approved_written" if mode == "apply" else "report_written", {})
         result_of_run["code"], result_of_run["failure"] = failure.code, failure
     return result_of_run
 
@@ -374,7 +389,7 @@ def run_failure(component: dict, run: dict, root: Path):
     if not run["build"] or run["build"]["exit"] != 0 or not (root / component["path"] / "dist").is_dir():
         return Failure('AUDIT_BUILD_FAILED', site=site)
     family = next(name for name, result in run["families"].items() if not result["complete"])
-    return Failure('AUDIT_CHECK_INCOMPLETE', value=family, site=site)
+    return Failure('AUDIT_CHECK_INCOMPLETE', value=website_messages.term(family), site=site)
 
 
 # ------------------------------------------------------------------ decide / apply / show
@@ -437,7 +452,7 @@ def _read_exact(path: Path, rel: str) -> str:
     try:
         return path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        raise Failure('APPLY_FILE_NOT_TEXT', path=rel, detail=str(error)) from error
+        raise Failure('APPLY_FILE_NOT_TEXT', path=rel, more=str(error)) from error
 
 
 def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None) -> dict:
@@ -461,7 +476,7 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
             if f["resolution"]:
                 raise Failure('FINDING_DONE', value=fid)
             if f["status"] != "approved":
-                raise Failure('APPLY_NOT_APPROVED', value=fid, status=f["status"])
+                raise Failure('APPLY_NOT_APPROVED', value=fid, status=website_messages.term(f["status"]))
             if f["approved_basis"] != wl.basis_hash(f):
                 raise Failure('APPLY_APPROVAL_VOID', value=fid)
             if not f["proposal"]["edits"]:
@@ -470,7 +485,8 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
         problems, _ = prerequisites(root, site_path, npm)
         if problems:
             first = problems[0].failure                    # a change that cannot be verified is not written
-            raise Failure(first.code, detail="; ".join(problems), **first.facts)
+            more = {"more": "; ".join(problems)} if len(problems) > 1 else {}
+            raise Failure(first.code, **more, **first.facts)
         originals, spans = {}, {}
         for f in plan:
             for e in f["proposal"]["edits"]:
@@ -492,7 +508,7 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
             items.sort()
             for (s1, e1, _, id1, rel), (s2, e2, _, id2, _) in zip(items, items[1:]):
                 if s2 < e1:
-                    raise Failure('APPLY_OVERLAP', value=f"{id1} and {id2}", path=rel)
+                    raise Failure('APPLY_OVERLAP', first=id1, second=id2, path=rel)
         exclude = f"{store.REPORTS.as_posix()}/{site}/"
         s0 = source_state(root, exclude)
         contents = dict(originals)
@@ -516,26 +532,36 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
                     Path(tmp).unlink(missing_ok=True)
                     raise
                 written.append(path)
-        except BaseException:
+        except BaseException as error:
             for path in written:
                 path.write_bytes(originals[path].encode("utf-8"))
+            error.kept = ("restored", {})                      # not reached when restoring itself fails: then "not known"
             raise
-        files = sorted(p.relative_to(root).as_posix() for p in written)
-        diff = ""
-        for p in written:
-            rel = p.relative_to(root).as_posix()
-            diff += "".join(difflib.unified_diff(originals[p].splitlines(True), contents[p].splitlines(True), f"a/{rel}", f"b/{rel}"))
-        s1 = source_state(root, exclude)
-        stray = [c for c in state_diff(s0, s1) if c not in files and not c.startswith("git status")]
-        if stray:
-            failure = Failure('APPLY_OTHER_FILES_CHANGED', path=", ".join(stray), stopped=True)
-            failure.kept = ("approved_written", {})
-            raise failure
+        try:
+            files = sorted(p.relative_to(root).as_posix() for p in written)
+            diff = ""
+            for p in written:
+                rel = p.relative_to(root).as_posix()
+                diff += "".join(difflib.unified_diff(originals[p].splitlines(True), contents[p].splitlines(True), f"a/{rel}", f"b/{rel}"))
+            s1 = source_state(root, exclude)
+            stray = [c for c in state_diff(s0, s1) if c not in files and not c.startswith("git status")]
+            if stray:
+                failure = Failure('APPLY_OTHER_FILES_CHANGED', path=", ".join(stray), stopped=True)
+                failure.kept = ("approved_files_changed", {})
+                raise failure
+        except Exception as error:                     # the source change is already on disk
+            if not hasattr(error, "kept"):
+                error.kept = ("approved_written", {})
+            raise
     try:
         return do_audit(root, component, npm=npm, now=now, applied=tuple(ids), mode="apply",
                         applied_info={"ids": list(ids), "files": files, "diff": diff}, hooks=hooks)
-    except Failure as failure:
-        failure.kept = ("approved_written", {})          # the source change is already on disk
+    except Exception as error:                         # the source change is already on disk
+        kept = getattr(error, "kept", None)
+        if kept and kept[0] == "report_without_list":
+            error.kept = ("approved_and_report", kept[1])
+        else:
+            error.kept = ("approved_written", {})
         raise
 
 
@@ -574,7 +600,7 @@ def read_json(path):
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise Failure('INPUT_UNREADABLE', path=str(path), detail=str(error)) from error
+        raise Failure('INPUT_UNREADABLE', path=str(path), more=str(error)) from error
 
 
 def run(args) -> dict:
@@ -619,7 +645,9 @@ def main(argv=None, out=None, err=None) -> int:
         except Ask:
             raise
         except Exception as error:      # reports or sources may be written already
-            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+            kept = getattr(error, "kept", ("unsure", {}))
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed(kept[0], language, **kept[1]),
+                          more=str(error)) from error
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)

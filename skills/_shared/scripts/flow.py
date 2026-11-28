@@ -142,10 +142,16 @@ def main(argv=None, out=None, err=None) -> int:
             stream.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
             return status
 
+        def written(error):
+            done = getattr(error, "written", None)
+            return website_messages.changed("written", language, paths=", ".join(done)) if done else None
+
         def stopped(failure):
+            if written(failure):
+                failure.facts["changed"] = written(failure)
             report = {"state": "stop", "code": failure.code, "message": website_messages.message(failure, language, plugin, skill)}
-            if failure.facts.get("detail"):
-                report["detail"] = failure.facts["detail"]
+            if failure.facts.get("detail") or failure.facts.get("more"):
+                report["detail"] = failure.facts.get("detail") or failure.facts["more"]
             return answer(report, EXIT_STOP)
         try:
             return answer(run(args), EXIT_OK)
@@ -155,7 +161,10 @@ def main(argv=None, out=None, err=None) -> int:
         except Failure as failure:
             return stopped(failure)
         except OSError as error:      # a file operation failed part-way: nothing is reported as done
-            return stopped(Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language), detail=str(error)))
+            return stopped(Failure('FILE_OPERATION_FAILED', changed=written(error) or website_messages.changed("unsure", language),
+                                   detail=str(error)))
+        except Exception as error:      # an unexpected error of an operation that writes
+            raise Failure('UNKNOWN', changed=written(error) or website_messages.changed("unsure", language)) from error
 
     return website_messages.run_command(skill, argv, plugin, configure, body, out or sys.stdout, err or sys.stderr)
 

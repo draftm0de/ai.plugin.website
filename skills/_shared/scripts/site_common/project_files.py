@@ -37,7 +37,7 @@ def read_regular(path, *, root=None):
                 raise Failure('FILE_NOT_REGULAR', path=str(path))
             return stream.read()
     except OSError as error:
-        raise Failure('FILE_UNREADABLE', path=str(path)) from error
+        raise Failure('FILE_UNREADABLE', path=str(path), more=str(error)) from error
     finally:
         if directory is not None:
             os.close(directory)
@@ -84,7 +84,7 @@ def pattern_regex(pattern):
     try:
         return re.compile('^' + result + '$')
     except re.error as error:
-        raise Failure('IGNORE_UNSUPPORTED', pattern=pattern) from error
+        raise Failure('IGNORE_UNSUPPORTED', pattern=pattern, more=str(error)) from error
 
 
 class IgnoreRules:
@@ -181,7 +181,7 @@ def snapshot(root, exclude=()):
         finally:
             os.close(directory)
     except OSError as error:
-        raise Failure('PROJECT_UNREADABLE', path=str(root)) from error
+        raise Failure('PROJECT_UNREADABLE', path=str(root), more=str(error)) from error
     return result
 
 

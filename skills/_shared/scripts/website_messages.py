@@ -24,6 +24,13 @@ _SETUP_FIRST = ("Please call /{plugin}:setup (in Codex: ${plugin}:setup) first",
 _REPAIR_FILE = ("Please repair that file by hand", "Bitte repariere diese Datei von Hand")
 _REPAIR_LIST = ("Please correct that entry in the file yourself; nothing is converted automatically",
                 "Bitte korrigiere diesen Eintrag selbst in der Datei; nichts wird automatisch umgewandelt")
+
+
+def _call(operation):
+    """A setup call named inside a request, in both call forms."""
+    return "/{plugin}:setup " + operation + " (in Codex: ${plugin}:setup " + operation + ")"
+
+
 _REPAIR_ADDRESS = ("Please make both places name the same address yourself; nothing is repaired automatically",
                    "Bitte sorge selbst dafür, dass beide Stellen dieselbe Adresse nennen; nichts wird automatisch repariert")
 
@@ -48,19 +55,26 @@ CATALOGUE = {
         "the website list {path} uses the website type {value}, which is not supported (only astro-static is)",
         "die Website-Liste {path} den Website-Typ {value} verwendet, der nicht unterstützt wird (nur astro-static)", *_REPAIR_LIST),
     'SITE_LIST_UNKNOWN_SETTING': _entry(
-        "the website list {path} contains the setting {name}, which is not supported",
-        "die Website-Liste {path} die Einstellung {name} enthält, die nicht unterstützt wird", *_REPAIR_LIST),
+        "the website list {path} contains an entry that is not supported",
+        "die Website-Liste {path} einen Eintrag enthält, der nicht unterstützt wird",
+        "Please remove {name} from that file yourself; nothing is converted automatically",
+        "Bitte entferne {name} selbst aus dieser Datei; nichts wird automatisch umgewandelt"),
     'SITE_LIST_VERSION': _entry(
         "the website list {path} has a format this version does not read",
         "die Website-Liste {path} ein Format hat, das diese Version nicht liest", *_REPAIR_LIST),
     'SITE_LIST_MISSING_SETTING': _entry(
-        "the website list {path} lacks the setting {name}", "in der Website-Liste {path} die Einstellung {name} fehlt", *_REPAIR_LIST),
+        "the website list {path} is incomplete",
+        "die Website-Liste {path} unvollständig ist",
+        "Please add {name} to that file yourself; nothing is converted automatically",
+        "Bitte ergänze {name} selbst in dieser Datei; nichts wird automatisch umgewandelt"),
     'SITE_LIST_TAKEN': _entry(
         "the website list {path} uses {value} for more than one website",
         "die Website-Liste {path} den Wert {value} für mehr als eine Website verwendet", *_REPAIR_LIST),
     'SITE_LIST_BAD_VALUE': _entry(
-        "the setting {name} in the website list {path} has a value that is not allowed",
-        "die Einstellung {name} in der Website-Liste {path} einen unzulässigen Wert hat", *_REPAIR_LIST),
+        "the website list {path} contains a value that is not allowed",
+        "die Website-Liste {path} einen unzulässigen Wert enthält",
+        "Please correct the value of {name} in that file yourself; nothing is converted automatically",
+        "Bitte korrigiere den Wert von {name} selbst in dieser Datei; nichts wird automatisch umgewandelt"),
     'SITE_ADDRESS_DIFFERS': _entry(
         "{path} contradicts the website list for the website {site}: it has the address {have} instead of {want}",
         "{path} der Website-Liste für die Website {site} widerspricht: dort steht die Adresse {have} statt {want}", *_REPAIR_ADDRESS),
@@ -164,8 +178,8 @@ CATALOGUE = {
         "{path} von der Fassung des Plugins abweicht und nicht von setup stammt; sie wird nie automatisch ersetzt",
         "Please move that file away yourself if you no longer need it", "Bitte verschiebe diese Datei selbst, wenn du sie nicht mehr brauchst"),
     'ADOPT_FOLDER_MISSING': _entry(
-        "the folder {path} does not exist, and adopt needs an existing folder",
-        "der Ordner {path} nicht existiert und adopt einen vorhandenen Ordner braucht",
+        "the folder {path} does not exist, but taking a website over needs an existing folder",
+        "der Ordner {path} nicht existiert, zum Übernehmen einer Website aber ein vorhandener Ordner nötig ist",
         "Please either name an existing website folder or create a new website",
         "Bitte nenne entweder einen vorhandenen Website-Ordner oder lege eine neue Website an"),
     'PACKAGE_MISSING': _entry(
@@ -177,32 +191,44 @@ CATALOGUE = {
         "the build output {path} is not excluded by a .gitignore file", "die Build-Ausgabe {path} durch keine .gitignore-Datei ausgeschlossen ist",
         "Please add that folder to the .gitignore file of the website", "Bitte trage diesen Ordner in die .gitignore-Datei der Website ein"),
     'FOLDER_OCCUPIED': _entry(
-        "{path} already exists, is not registered, and create never writes into an existing folder",
-        "{path} schon existiert, nicht eingetragen ist und create nie in einen vorhandenen Ordner schreibt",
-        "Please either use adopt to register that folder or choose another site ID",
-        "Bitte nimm den Ordner entweder mit adopt auf oder wähle eine andere Site-ID"),
+        "{path} already exists, is not registered, and a new website is never written into an existing folder",
+        "{path} schon existiert, nicht eingetragen ist und eine neue Website nie in einen vorhandenen Ordner geschrieben wird",
+        "Please either take that folder over with " + _call("adopt") + " or choose another site ID",
+        "Bitte übernimm den Ordner entweder mit " + _call("adopt") + " oder wähle eine andere Site-ID"),
     'REGISTERED_FOLDER_MISSING': _entry(
         "{path} is registered but the folder is missing", "{path} eingetragen ist, der Ordner aber fehlt",
         "Please restore the folder or correct the website list by hand; setup does not repair it",
         "Bitte stelle den Ordner wieder her oder korrigiere die Website-Liste von Hand; setup repariert das nicht"),
     'REGISTERED_DIFFERENTLY': _entry(
-        "{site} is already registered and differs from this call: {what}", "{site} schon eingetragen ist und von diesem Aufruf abweicht: {what}",
-        "Please either repeat the call with the stored values or run setup verify to check the website; update is not available",
-        "Bitte wiederhole den Aufruf entweder mit den gespeicherten Werten oder prüfe die Website mit setup verify; update gibt es nicht"),
+        "{site} is already registered and differs from this call",
+        "{site} schon eingetragen ist und von diesem Aufruf abweicht",
+        "Please either repeat the call with the stored values for {options} or check the website with " + _call("verify") + "; changing stored values is not available",
+        "Bitte wiederhole den Aufruf entweder mit den gespeicherten Werten für {options} oder prüfe die Website mit " + _call("verify") + "; gespeicherte Werte lassen sich nicht ändern"),
+    'REGISTERED_SCHEMA_DIFFERS': _entry(
+        "{site} is already registered and this call would replace the file {path}",
+        "{site} schon eingetragen ist und dieser Aufruf die Datei {path} ersetzen würde",
+        "Please check the website with " + _call("verify"),
+        "Bitte prüfe die Website mit " + _call("verify")),
     'REGISTERED_FILES_CHANGED': _entry(
         "{site} is already registered and generated files were changed or removed: {what}",
         "{site} schon eingetragen ist und erzeugte Dateien geändert oder entfernt wurden: {what}",
-        "Please run setup verify to check the website; setup never regenerates a file",
-        "Bitte prüfe die Website mit setup verify; setup erzeugt keine Datei neu"),
-    'REGISTERED_OTHER_MODE': _entry(
-        "{site} was registered as {value}, which this call does not repeat", "{site} als {value} eingetragen ist, was dieser Aufruf nicht wiederholt",
-        "Please either repeat the original call or run setup verify to check the website",
-        "Bitte wiederhole entweder den ursprünglichen Aufruf oder prüfe die Website mit setup verify"),
+        "Please check the website with " + _call("verify") + "; setup never regenerates a file",
+        "Bitte prüfe die Website mit " + _call("verify") + "; setup erzeugt keine Datei neu"),
+    'REGISTERED_WAS_CREATED': _entry(
+        "{site} was registered as a new website, which this call does not repeat",
+        "{site} als neue Website eingetragen ist, was dieser Aufruf nicht wiederholt",
+        "Please either repeat the original call with " + _call("create") + " or check the website with " + _call("verify"),
+        "Bitte wiederhole entweder den ursprünglichen Aufruf mit " + _call("create") + " oder prüfe die Website mit " + _call("verify")),
+    'REGISTERED_WAS_ADOPTED': _entry(
+        "{site} was registered as an existing website, which this call does not repeat",
+        "{site} als vorhandene Website eingetragen ist, was dieser Aufruf nicht wiederholt",
+        "Please either repeat the original call with " + _call("adopt") + " or check the website with " + _call("verify"),
+        "Bitte wiederhole entweder den ursprünglichen Aufruf mit " + _call("adopt") + " oder prüfe die Website mit " + _call("verify")),
     'REGISTERED_NO_RECORD': _entry(
         "{site} is registered, but setup has no record of creating it",
         "{site} eingetragen ist, setup aber keinen Nachweis hat, sie angelegt zu haben",
-        "Please use adopt to register the existing folder or choose another site ID",
-        "Bitte nimm den vorhandenen Ordner mit adopt auf oder wähle eine andere Site-ID"),
+        "Please take the existing folder over with " + _call("adopt") + " or choose another site ID",
+        "Bitte übernimm den vorhandenen Ordner mit " + _call("adopt") + " oder wähle eine andere Site-ID"),
     'NAME_TAKEN': _entry(
         "'{value}' is already a name or alias of the website {site}", "'{value}' schon Name oder Alias der Website {site} ist",
         "Please choose another name", "Bitte wähle einen anderen Namen"),
@@ -241,24 +267,26 @@ CATALOGUE = {
         "{value} is not available (not implemented)", "{value} nicht verfügbar ist (nicht umgesetzt)",
         "Please use create, adopt, plan, set-domain or verify", "Bitte verwende create, adopt, plan, set-domain oder verify"),
     'PLAN_NEEDS_OPERATION': _entry(
-        "plan needs the operation: plan create or plan adopt", "plan die Operation braucht: plan create oder plan adopt",
-        "Please name create or adopt after plan", "Bitte nenne create oder adopt nach plan"),
+        "it is not said whether the preview of setup is for a new or an existing website",
+        "nicht gesagt ist, ob die Vorschau von setup eine neue oder eine vorhandene Website betrifft",
+        "Please name create or adopt after plan",
+        "Bitte nenne create oder adopt nach plan"),
     'WRITE_FAILED': _entry(
         "writing the files of the website {site} failed", "das Schreiben der Dateien der Website {site} fehlgeschlagen ist",
         "Please check that the project folder is writable and has free space",
         "Bitte prüfe, ob der Projektordner beschreibbar ist und genug Platz hat"),
     'INSTALL_FAILED': _entry(
         "installing the packages of the website {site} failed", "das Installieren der Pakete der Website {site} fehlgeschlagen ist",
-        "Please resolve the reported problem in {path} and then run setup verify",
-        "Bitte behebe das gemeldete Problem in {path} und prüfe dann mit setup verify"),
+        "Please resolve the reported problem in {path} and then run " + _call("verify"),
+        "Bitte behebe das gemeldete Problem in {path} und prüfe dann mit " + _call("verify")),
     'BUILD_FAILED': _entry(
         "the build of the website {site} failed", "der Build der Website {site} fehlgeschlagen ist",
-        "Please repair the reported error in {path} and then run setup verify",
-        "Bitte behebe den gemeldeten Fehler in {path} und prüfe dann mit setup verify"),
+        "Please repair the reported error in {path} and then run " + _call("verify"),
+        "Bitte behebe den gemeldeten Fehler in {path} und prüfe dann mit " + _call("verify")),
     'CHECK_FAILED': _entry(
         "the checks of the website {site} failed", "die Prüfungen der Website {site} fehlgeschlagen sind",
-        "Please repair the reported findings in {path} and then run setup verify",
-        "Bitte behebe die gemeldeten Befunde in {path} und prüfe dann mit setup verify"),
+        "Please repair the reported findings in {path} and then run " + _call("verify"),
+        "Bitte behebe die gemeldeten Befunde in {path} und prüfe dann mit " + _call("verify")),
     'TOOL_NOT_STARTED': _entry(
         "the command '{command}' could not be started", "der Befehl '{command}' nicht gestartet werden konnte",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
@@ -400,8 +428,10 @@ CATALOGUE = {
         "{path} von jemand anderem geändert oder entfernt wurde, nachdem edit die Datei zuletzt gesehen hat",
         "Please keep the newer content and order the change again on it", "Bitte behalte den neueren Inhalt und beauftrage die Änderung darauf neu"),
     'EDIT_PAGE_MISSING': _entry(
-        "the start page {path} does not exist", "die Startseite {path} nicht existiert",
-        "Please have setup create it", "Bitte lass sie von setup anlegen"),
+        "the start page {path} does not exist",
+        "die Startseite {path} nicht existiert",
+        "Please create it with " + _call("create"),
+        "Bitte lege sie mit " + _call("create") + " an"),
     'EDIT_TYPE_UNSUPPORTED': _entry(
         "the website type '{value}' is not supported; edit works on astro-static only and converts nothing",
         "der Website-Typ '{value}' nicht unterstützt wird; edit arbeitet nur mit astro-static und wandelt nichts um",
@@ -422,8 +452,10 @@ CATALOGUE = {
                 "de": "Bitte führe dies im Projektordner in einem Terminal aus und prüfe die neue Datei"},
         "commands": ["cd {site} && npm install"]},
     'EDIT_NEEDS_COMMAND': _entry(
-        "{path} declares no {value} command", "{path} keinen {value}-Befehl nennt",
-        "Please either have setup verify the website or add that command", "Bitte lass die Website entweder mit setup verify prüfen oder ergänze den Befehl"),
+        "{path} lacks a command that is needed to check the website",
+        "in {path} ein Befehl fehlt, der zum Prüfen der Website nötig ist",
+        "Please either check the website with " + _call("verify") + " or add the command {value} to that file",
+        "Bitte prüfe die Website entweder mit " + _call("verify") + " oder ergänze den Befehl {value} in dieser Datei"),
     'EDIT_NOT_EXACT_NAME': _entry(
         "'{value}' is not the exact name of the website {site}", "'{value}' nicht der genaue Name der Website {site} ist",
         "Please use the name {site}", "Bitte verwende den Namen {site}"),
@@ -517,9 +549,10 @@ CATALOGUE = {
         "no open finding '{value}' exists for this proposal", "es für diesen Vorschlag keinen offenen Befund '{value}' gibt",
         "Please name an open finding", "Bitte nenne einen offenen Befund"),
     'DECISION_UNKNOWN_STATUS': _entry(
-        "'{value}' is not a decision; there are proposed, approved, deferred and wont-do",
-        "'{value}' keine Entscheidung ist; es gibt proposed, approved, deferred und wont-do",
-        "Please name one of these decisions", "Bitte nenne eine dieser Entscheidungen"),
+        "'{value}' is not one of the possible decisions",
+        "'{value}' keine der möglichen Entscheidungen ist",
+        "Please name one of these: proposed, approved, deferred or wont-do",
+        "Bitte nenne eine davon: proposed, approved, deferred oder wont-do"),
     'FINDING_UNKNOWN': _entry(
         "there is no finding '{value}'", "es keinen Befund '{value}' gibt",
         "Please name a finding from the work list", "Bitte nenne einen Befund aus der Arbeitsliste"),
@@ -559,9 +592,10 @@ CATALOGUE = {
         "Please check whether it was applied already or the file changed, then renew the proposal",
         "Bitte prüfe, ob er schon umgesetzt wurde oder sich die Datei geändert hat, und erneuere dann den Vorschlag"),
     'APPLY_OVERLAP': _entry(
-        "{value} change overlapping text in {path}, which contradicts itself",
-        "{value} überlappenden Text in {path} ändern und sich damit widersprechen",
-        "Please approve only one of them or renew a proposal", "Bitte gib nur einen davon frei oder erneuere einen Vorschlag"),
+        "{first} and {second} change overlapping text in {path}, which contradicts itself",
+        "{first} und {second} überlappenden Text in {path} ändern und sich damit widersprechen",
+        "Please approve only one of them or renew a proposal",
+        "Bitte gib nur einen davon frei oder erneuere einen Vorschlag"),
     'APPLY_OTHER_FILES_CHANGED': _entry(
         "files outside the approved scope changed while applying: {path}",
         "sich beim Umsetzen Dateien außerhalb des freigegebenen Umfangs geändert haben: {path}",
@@ -594,6 +628,11 @@ CATALOGUE = {
     'TOOL_MISSING': _entry(
         "the tool {tool} was not found", "das Werkzeug {tool} nicht gefunden wurde",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
+    'NODE_VERSION_UNKNOWN': _entry(
+        "the version of Node cannot be read, so it is not known whether it is at least {least}",
+        "sich die Version von Node nicht lesen lässt und daher offen ist, ob sie mindestens {least} ist",
+        "Please install a newer Node.js",
+        "Bitte installiere ein neueres Node.js"),
     'NODE_TOO_OLD': _entry(
         "Node {value} is older than the required {least}", "Node {value} älter als die verlangte Version {least} ist",
         "Please install a newer Node.js", "Bitte installiere ein neueres Node.js"),
@@ -611,9 +650,10 @@ CATALOGUE = {
         "the build of the website {site} failed or produced no output", "der Build der Website {site} fehlgeschlagen ist oder nichts erzeugt hat",
         "Please repair the reported error", "Bitte behebe den gemeldeten Fehler"),
     'AUDIT_CHECK_INCOMPLETE': _entry(
-        "the check {value} of the website {site} could not be carried out or read",
-        "die Prüfung {value} der Website {site} nicht ausgeführt oder gelesen werden konnte",
-        "Please look at the reason in the report and repair it", "Bitte sieh dir den Grund im Bericht an und behebe ihn"),
+        "the {value} of the website {site} could not be carried out or read",
+        "die {value} der Website {site} nicht ausgeführt oder gelesen werden konnte",
+        "Please look at the reason in the report and repair it",
+        "Bitte sieh dir den Grund im Bericht an und behebe ihn"),
     'AUDIT_CHANGED_FILES': _entry(
         "the checks changed project files although they may only read: {path}",
         "die Prüfungen Projektdateien geändert haben, obwohl sie nur lesen dürfen: {path}",
@@ -748,9 +788,10 @@ CATALOGUE = {
         "the check result does not belong to the current content of {path}", "das Prüfergebnis nicht zum aktuellen Inhalt von {path} gehört",
         "Please run the checks again", "Bitte führe die Prüfungen erneut aus"),
     'VISUAL_VALUE': _entry(
-        "'{value}' is not a result of the visual check; there are open, passed and failed",
-        "'{value}' kein Ergebnis der Sichtprüfung ist; es gibt open, passed und failed",
-        "Please name one of these results", "Bitte nenne eines dieser Ergebnisse"),
+        "'{value}' is not a result of the visual check",
+        "'{value}' kein Ergebnis der Sichtprüfung ist",
+        "Please name one of these: open, passed or failed",
+        "Bitte nenne eines davon: open, passed oder failed"),
     'VISUAL_NEEDS_NOTE': _entry(
         "a passed visual check needs a note of what was looked at", "eine bestandene Sichtprüfung eine Notiz braucht, was angesehen wurde",
         "Please say what was looked at", "Bitte sage, was angesehen wurde"),
@@ -801,9 +842,59 @@ CHANGED = {
                      "de": "Ein Server wurde gestartet (Prozess {pid}) und läuft vielleicht noch; was zum Wiederfinden nötig ist, wurde aufbewahrt."},
     'stop_sent': {"en": "A stop signal was sent; the server may still be running.",
                   "de": "Ein Beenden-Signal wurde gesendet; der Server läuft vielleicht noch."},
+    'lockfile_written': {"en": "npm wrote package-lock.json; installed packages and build output may have been created.",
+                         "de": "npm hat package-lock.json geschrieben; installierte Pakete und Build-Ausgaben können entstanden sein."},
+    'files_changed_report': {"en": "A report was written; the changed files stay as they are.",
+                             "de": "Ein Bericht wurde geschrieben; die geänderten Dateien bleiben, wie sie sind."},
+    'approved_files_changed': {"en": "The approved changes were written to the website; the other changed files stay as they are.",
+                               "de": "Die freigegebenen Änderungen wurden in die Website geschrieben; die anderen geänderten Dateien bleiben, wie sie sind."},
+    'approved_and_report': {"en": "The approved changes were written to the website and the report {path} was written; the work list was not updated.",
+                            "de": "Die freigegebenen Änderungen wurden in die Website geschrieben und der Bericht {path} angelegt; die Arbeitsliste wurde nicht aktualisiert."},
+    'earlier_unknown': {"en": "This call changed nothing; whether the edit changed the page before is not known.",
+                        "de": "Dieser Aufruf hat nichts geändert; ob die Bearbeitung die Seite vorher geändert hat, ist nicht bekannt."},
+    'written': {"en": "These were already written: {paths}.", "de": "Folgendes wurde bereits geschrieben: {paths}."},
     'site_files_kept': {"en": "No website file was changed; installed packages and build output may have been created.",
                         "de": "Keine Website-Datei wurde geändert; installierte Pakete und Build-Ausgaben können entstanden sein."},
 }
+
+
+# Words of the plugin itself (decisions, check names, points of the brief) that a message mentions: never the stored
+# value or field name, always the wording of the language of the message. Raise sites pass `term(key)` or `terms(keys)`.
+def _words(**entries):
+    return {key.replace("__", "-"): {"en": en, "de": de} for key, (en, de) in entries.items()}
+
+
+TERMS = _words(
+    proposed=("only proposed", "nur vorgeschlagen"), approved=("approved", "freigegeben"), deferred=("deferred", "zurückgestellt"),
+    wont__do=("rejected", "abgelehnt"), none=("none", "keine"), seo=("SEO check", "SEO-Prüfung"),
+    a11y=("accessibility check", "Prüfung der Barrierefreiheit"),
+    purpose=("purpose", "Zweck"), audience=("target audience", "Zielgruppe"), offer=("offer", "Angebot"),
+    message=("core message", "Kernbotschaft"), visitor_action=("what visitors should do", "gewünschte Aktion der Besucher"),
+    tone=("tone", "Tonfall"), site_language=("language of the website", "Sprache der Website"),
+    design_direction=("design direction", "Gestaltungsrichtung"), palette=("colour palette", "Farbpalette"))
+
+
+class Term(str):
+    """One word of TERMS, named by its key."""
+
+
+class Terms(tuple):
+    """Several words of TERMS, listed with commas."""
+
+
+def term(key) -> Term:
+    return Term(key)
+
+
+def terms(keys) -> Terms:
+    return Terms(keys)
+
+
+def _worded(facts, language) -> dict:
+    language = pick_language(language)
+    word = lambda key: TERMS[key][language] if key in TERMS else key
+    return {name: word(value) if isinstance(value, Term) else ", ".join(map(word, value)) if isinstance(value, Terms) else value
+            for name, value in facts.items()}
 
 
 SUPPRESS = argparse.SUPPRESS      # default of a subcommand's --language: it must not override the one given before the command
@@ -816,13 +907,13 @@ class _Facts(dict):
 
 def message(failure, language, plugin, skill) -> str:
     """The finished two-paragraph message of a failure, for a result field or a stream."""
-    return render_failure(CATALOGUE, failure.code, language, plugin, skill, **failure.facts)
+    return render_failure(CATALOGUE, failure.code, language, plugin, skill, **_worded(failure.facts, language))
 
 
 def cause(failure, language, plugin=None) -> str:
     """Only the cause clause of a failure, for a result that lists several problems beside its message."""
     entry = CATALOGUE.get(failure.code, CATALOGUE['UNKNOWN'])
-    return entry["cause"][pick_language(language)].format_map(_Facts(failure.facts, plugin=plugin or ''))
+    return entry["cause"][pick_language(language)].format_map(_Facts(_worded(failure.facts, language), plugin=plugin or ''))
 
 
 def question(code, language, facts) -> str:
@@ -837,7 +928,8 @@ def changed(key, language, **facts) -> str:
 def run_command(skill, argv, plugin, configure, body, out, err, ask_type=None) -> int:
     """The command frame of every script: messages_base.run with this catalogue. `body(args, language, out)` returns the
     exit status (None = 0), so that a refusal result keeps its status. A question (`ask_type`) is printed as the `ask` JSON
-    and ends with status 2."""
+    and ends with status 2. The fact `more` of a failure holds what the message cannot say (all further problems, the raw
+    error text): it is put on `out` as `{"code", "detail"}` beside the message on `err`, and shown only when the person asks."""
     status = []
 
     def framed(args, language, stream):
@@ -845,6 +937,10 @@ def run_command(skill, argv, plugin, configure, body, out, err, ask_type=None) -
             status.append(body(args, language, stream) or 0)
         except Exception as error:
             if ask_type is None or not isinstance(error, ask_type):
+                if isinstance(error, Failure):
+                    if error.facts.get("more"):
+                        stream.write(json.dumps({"code": error.code, "detail": error.facts["more"]}, indent=2, ensure_ascii=False) + "\n")
+                    error.facts = _worded(error.facts, language)      # the managed frame renders these facts as they are
                 raise
             stream.write(json.dumps({"ask": question(error.code, language, error.facts), "options": error.options},
                                     indent=2, ensure_ascii=False) + "\n")

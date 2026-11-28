@@ -138,10 +138,11 @@ class ConflictTests(unittest.TestCase):                                       # 
     def test_registered_domain_with_different_values(self):
         create(self.root, title="One")
         before = h.snapshot(self.root)
-        self.assert_conflict(create(self.root, title="Two"), "differs from this call: title")
-        self.assert_conflict(create(self.root, port=4999), "port")
-        self.assert_conflict(create(self.root, aliases=("x",)), "aliases")
-        self.assert_conflict(create(self.root, title="One", environment="production"), "environment")
+        for option, values in (("--title", {"title": "Two"}), ("--port", {"port": 4999}), ("--alias", {"aliases": ("x",)}),
+                               ("--environment", {"title": "One", "environment": "production"})):
+            result = create(self.root, **values)
+            self.assert_conflict(result, "differs from this call")
+            self.assertIn(option, result["message"])            # the request names the option, the cause no setting (R7)
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_existing_unregistered_folder_is_never_written(self):
@@ -150,7 +151,7 @@ class ConflictTests(unittest.TestCase):                                       # 
         (site / "mine.txt").write_text("keep")
         before = h.snapshot(self.root)
         result = create(self.root)
-        self.assert_conflict(result, "create never writes into an existing folder")
+        self.assert_conflict(result, "a new website is never written into an existing folder")
         self.assertIn("adopt", result["message"])
         self.assertEqual(h.snapshot(self.root), before)
 
@@ -587,7 +588,7 @@ class CliTests(unittest.TestCase):                                            # 
         for argv in (("plan", "example.com"), ("plan",)):
             code, out = cli(self.root, *argv)
             self.assertEqual(code, 1)
-            self.assertIn("needs the operation", out)
+            self.assertIn("Please name create or adopt after plan", out)
         self.assertEqual(h.snapshot(self.root), before)
 
     def test_unimplemented_commands_are_refused_clearly(self):

@@ -17,6 +17,7 @@ import re
 
 import findings as fx
 from messages_base import Failure
+import website_messages
 
 FORMAT = "website-manager-optimize-worklist"
 VERSION = 1
@@ -337,14 +338,14 @@ def decide(state: dict, ids, status: str, *, now, reason=None, change=False) -> 
     for fid in ids:
         f = by_id.get(fid)
         if f is None:
-            raise Failure('FINDING_UNKNOWN', value=fid, detail="known: " + (", ".join(sorted(by_id)) or "none"))
+            raise Failure('FINDING_UNKNOWN', value=fid, more="known: " + (", ".join(sorted(by_id)) or "none"))
         if f["resolution"]:
             raise Failure('FINDING_DONE', value=fid)
         if status == f["status"]:
             messages.append(f"{fid}: already {status}, nothing changed")
             continue
         if f["status"] != "proposed" and not change:
-            raise Failure('DECISION_NEEDS_CHANGE', value=fid, status=f["status"])
+            raise Failure('DECISION_NEEDS_CHANGE', value=fid, status=website_messages.term(f["status"]))
         f["status"] = status
         f["approved_basis"] = basis_hash(f) if status == "approved" else None
         f["attention"] = None
@@ -466,15 +467,16 @@ def parse(text: str, site: str) -> dict:
     try:
         state = json.loads(m.group(2))
     except json.JSONDecodeError as error:
-        raise Failure('WORKLIST_DAMAGED', path=path, detail=f"state block is not valid JSON ({error})") from error
+        raise Failure('WORKLIST_DAMAGED', path=path, more=f"state block is not valid JSON ({error})") from error
     problems = validate(state, site)
     if problems:
         detail = "; ".join(problems)
+        more = {"more": detail} if len(problems) > 1 else {}
         if problems[0].startswith("unsupported version"):
-            raise Failure('WORKLIST_VERSION', path=path, detail=detail)
+            raise Failure('WORKLIST_VERSION', path=path, detail=detail, **more)
         if problems[0].startswith("belongs to site"):
-            raise Failure('WORKLIST_OTHER_SITE', path=path, detail=detail)
-        raise Failure('WORKLIST_INVALID', path=path, detail=detail)
+            raise Failure('WORKLIST_OTHER_SITE', path=path, detail=detail, **more)
+        raise Failure('WORKLIST_INVALID', path=path, detail=detail, **more)
     if render(state) != text:
         raise Failure('WORKLIST_EDITED', path=path, detail="the text differs from its state block")
     return state

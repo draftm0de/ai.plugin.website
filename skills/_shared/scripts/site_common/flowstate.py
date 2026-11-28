@@ -22,6 +22,7 @@ import os
 import re
 import stat
 import tempfile
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -101,6 +102,18 @@ def write_atomic(root: Path, path: Path, data: bytes):
             os.unlink(tmp)
         except OSError:
             pass
+        raise
+
+
+@contextmanager
+def _tracked():
+    """For an operation that writes several files: what was already written goes with a failure (`written`)."""
+    done = []
+    try:
+        yield done
+    except (Failure, OSError) as error:
+        if done:
+            error.written = [str(path) for path in done]
         raise
 
 
@@ -676,11 +689,14 @@ def brief_save(root: Path, site: str, document: dict) -> dict:
     if kept is not None and kept != data:
         raise Failure('BRIEF_HISTORY_DIFFERS', path=str(history), detail=f"brief-history/r{revision:03d}.json already exists with different content (an earlier write was interrupted?). "
                    "History is never overwritten; nothing was saved. Compare the files and resolve it by hand.")
-    if kept is None:
-        write_atomic(root, history, data)
-    write_atomic(root, folder / BRIEF, data)
-    record["brief"]["revision"] = revision
-    save_record(root, site, record)
+    with _tracked() as done:
+        if kept is None:
+            write_atomic(root, history, data)
+            done.append(history)
+        write_atomic(root, folder / BRIEF, data)
+        done.append(folder / BRIEF)
+        record["brief"]["revision"] = revision
+        save_record(root, site, record)
     return {"state": "saved", "revision": revision, "open_items": brief_open_items(candidate),
             "invalidates": ["confirmation"] if record["brief"]["confirmed"] else []}
 
@@ -699,7 +715,7 @@ def brief_confirm(root: Path, site: str, statement: str) -> dict:
         raise Failure('BRIEF_INVALID', detail="the brief is invalid: " + "; ".join(errors))
     open_items = brief_open_items(document)
     if open_items:
-        raise Failure('BRIEF_OPEN_FIELDS', value=", ".join(open_items), detail="the brief cannot be confirmed while required fields are not confirmed: " + ", ".join(open_items))
+        raise Failure('BRIEF_OPEN_FIELDS', value=website_messages.terms(item.split(":", 1)[0] for item in open_items), detail="the brief cannot be confirmed while required fields are not confirmed: " + ", ".join(open_items))
     confirmed = record["brief"]["confirmed"]
     if confirmed and confirmed["sha256"] == sha:
         return {"state": "unchanged", "revision": document["revision"]}
@@ -732,9 +748,11 @@ def design_new(root: Path, site: str, feedback: str = None) -> dict:
     if revisions and not (record["design"]["approval"] or _feedback_count(root, site, revisions[-1]["revision"]) or
                           revisions[-1]["brief_sha256"] != brief_sha):
         raise Failure('DESIGN_NEEDS_FEEDBACK', value=revisions[-1]["revision"], detail=f"revision {revisions[-1]['revision']} has no feedback yet; record the person's feedback (design-feedback) before a new revision.")
-    target.mkdir(parents=True)
-    if feedback and revisions:
-        write_atomic(root, target / "from-feedback.txt", feedback.strip().encode("utf-8") + b"\n")
+    with _tracked() as done:
+        target.mkdir(parents=True)
+        done.append(target)
+        if feedback and revisions:
+            write_atomic(root, target / "from-feedback.txt", feedback.strip().encode("utf-8") + b"\n")
     return {"state": "created", "revision": number, "path": str(target.relative_to(root)), "brief_revision": document["revision"],
             "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"]}
 
@@ -882,13 +900,16 @@ def design_register(root: Path, site: str, revision: int) -> dict:
     kept = read_bytes(root, folder / "manifest.json")
     if kept is not None:
         raise Failure('DESIGN_LEFTOVER', path=str(folder / "manifest.json"), detail=f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")
-    write_atomic(root, folder / "index.html", comparison_page(revision, names).encode("utf-8"))
-    variants = {n: {"file": f"{n}.html", "sha256": sha256(read_bytes(root, folder / f"{n}.html"))} for n in names}
-    entry = {"revision": revision, "brief_revision": document["revision"], "brief_sha256": brief_sha, "variants": variants,
-             "comparison_sha256": sha256(read_bytes(root, folder / "index.html"))}
-    write_atomic(root, folder / "manifest.json", dumps(entry))
-    record["design"]["revisions"].append(entry)
-    save_record(root, site, record)
+    with _tracked() as done:
+        write_atomic(root, folder / "index.html", comparison_page(revision, names).encode("utf-8"))
+        done.append(folder / "index.html")
+        variants = {n: {"file": f"{n}.html", "sha256": sha256(read_bytes(root, folder / f"{n}.html"))} for n in names}
+        entry = {"revision": revision, "brief_revision": document["revision"], "brief_sha256": brief_sha, "variants": variants,
+                 "comparison_sha256": sha256(read_bytes(root, folder / "index.html"))}
+        write_atomic(root, folder / "manifest.json", dumps(entry))
+        done.append(folder / "manifest.json")
+        record["design"]["revisions"].append(entry)
+        save_record(root, site, record)
     return {"state": "registered", "revision": revision, "variants": names, "comparison": str((folder / "index.html").relative_to(root))}
 
 
@@ -919,7 +940,7 @@ def design_approve(root: Path, site: str, revision: int, variant: str, statement
         raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; nothing is approved.")
     revisions = record["design"]["revisions"]
     if not revisions or revisions[-1]["revision"] != revision:
-        raise Failure('APPROVAL_NOT_LATEST', value=revision, latest=revisions[-1]["revision"] if revisions else "none", detail=f"revision {revision} is not the latest shown revision ({revisions[-1]['revision'] if revisions else 'none'}); an approval is bound to the revision the person saw.")
+        raise Failure('APPROVAL_NOT_LATEST', value=revision, latest=revisions[-1]["revision"] if revisions else website_messages.term("none"), detail=f"revision {revision} is not the latest shown revision ({revisions[-1]['revision'] if revisions else 'none'}); an approval is bound to the revision the person saw.")
     latest = revisions[-1]
     if variant not in latest["variants"]:
         raise Failure('VARIANT_MISSING', value=variant, revision=revision, detail=f"variant {variant} does not exist in revision {revision}")

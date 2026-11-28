@@ -9,6 +9,7 @@ from unittest import mock
 from tests.support import optimize_helpers as h
 from messages_base import Failure
 import worklist as wl
+from tests.support.message_output import without_detail
 
 
 def tree_state(case):
@@ -192,7 +193,7 @@ class EditTarget(h.AuditCase):
         self.refused("APPLY_FILE_NOT_TEXT")
         code, out = self.cli("apply", "SEO-001", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
+        self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
 
     def test_bd9_a_failed_replace_restores_the_files_and_leaves_no_temp_file_in_the_site(self):
@@ -229,7 +230,7 @@ class EditTarget(h.AuditCase):
             self.skipTest("directory permissions are not enforced for this user")
         code, out = self.cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
+        self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
         self.assertFalse((folder.parent / ".optimize.lock").exists())
 

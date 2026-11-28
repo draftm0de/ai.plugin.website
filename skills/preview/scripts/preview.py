@@ -62,7 +62,7 @@ def _checked_launch_file(root: Path) -> Path:
         except FileNotFoundError:
             continue
         except OSError as error:
-            raise Failure('LAUNCH_UNINSPECTABLE', path=str(path), detail=str(error)) from error
+            raise Failure('LAUNCH_UNINSPECTABLE', path=str(path), more=str(error)) from error
         if stat.S_ISLNK(mode):
             raise Failure('LAUNCH_LINK', path=str(path))                       # a broken link counts too
         if not ok(mode):
@@ -86,7 +86,7 @@ def write_launch(root: Path, component: dict, written: list = None) -> str:
         except (ValueError, KeyError, TypeError):
             raise Failure('LAUNCH_DAMAGED', path=str(file)) from None
         except OSError as error:
-            raise Failure('LAUNCH_UNUSABLE', path=str(file), detail=str(error)) from error
+            raise Failure('LAUNCH_UNUSABLE', path=str(file), more=str(error)) from error
     else:
         data, configs = {"version": "0.0.1", "configurations": []}, []
     if entry in configs:      # identical own entry present: write nothing (contract D2)
@@ -97,7 +97,7 @@ def write_launch(root: Path, component: dict, written: list = None) -> str:
     try:
         fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o666)
     except OSError as error:
-        raise Failure('LAUNCH_UNUSABLE', path=str(file), detail=str(error)) from error
+        raise Failure('LAUNCH_UNUSABLE', path=str(file), more=str(error)) from error
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(data, indent=2) + "\n")
     if written is not None:
@@ -132,7 +132,7 @@ def main(argv=None, out=None, err=None) -> int:
         except (Failure, Ask):
             raise
         except Exception as error:          # the launch entry is written: whether anything changed is not known
-            raise Failure('FILE_OPERATION_FAILED', changed=changed("unsure", language)) from error
+            raise Failure('FILE_OPERATION_FAILED', changed=changed("unsure", language), more=str(error)) from error
         stream.write(sites.as_json(result) + "\n")
 
     return run_command("preview", argv, plugin_name_from(__file__), configure, body, out or sys.stdout, err or sys.stderr, Ask)

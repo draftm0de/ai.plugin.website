@@ -83,9 +83,18 @@ def stop_report(failure, language="en", plugin=None, kept=None) -> dict:
     if kept:
         failure.facts["changed"] = website_messages.changed(kept[0], language, **kept[1])
     report = {"code": failure.code, "message": website_messages.message(failure, language, plugin, "edit")}
-    if failure.facts.get("detail"):
-        report["detail"] = failure.facts["detail"]
+    if failure.facts.get("detail") or failure.facts.get("more"):
+        report["detail"] = failure.facts.get("detail") or failure.facts["more"]
     return report
+
+
+def resolver_stop(state, res, kind=Refused):
+    """The stop the shared resolver reported: its finished message is passed on, its technical detail stays beside it."""
+    try:
+        extra = {"detail": json.loads(res.stdout)["detail"]}
+    except (ValueError, KeyError, TypeError):
+        extra = {}
+    return kind(state, text=(res.stderr or res.stdout).strip(), **extra)
 
 
 def safe_target(root: Path, site_rel: str, rel: str) -> Path:
@@ -240,7 +249,7 @@ def bound_target(st, language="en") -> Path:
     written = str(root / st["site_path"] / st["file"]) if st.get("writes") else None
     res = resolve(root, st["site"], language=language, written=written)
     if res.returncode != 0:
-        raise SiteRefused("refused", text=(res.stderr or res.stdout).strip())
+        raise resolver_stop("refused", res, SiteRefused)
     site = site_json(res)
     if site["site"] != st["site"] or site["path"] != st["site_path"] or site.get("type") != SUPPORTED_TYPE:
         raise SiteRefused("refused", Failure('EDIT_SITE_CHANGED'))
@@ -311,7 +320,7 @@ def preflight(args):
             return 2
         raise Refused("stop", Failure('EDIT_RESOLVER_UNREADABLE', detail=(res.stdout + res.stderr).strip()[:300]))
     if res.returncode != 0:
-        raise Refused("stop", text=(res.stderr or res.stdout).strip())
+        raise resolver_stop("stop", res)
     return out(*check_site(root, site_json(res), args.language, args.plugin))
 
 
@@ -365,7 +374,7 @@ def begin(args):
     root = Path(args.root).resolve()
     res = resolve(root, args.site, language=args.language)
     if res.returncode != 0:
-        raise Refused("stop", text=(res.stderr or res.stdout).strip())
+        raise resolver_stop("stop", res)
     site = site_json(res)
     if site["site"] != args.site:
         raise Refused("refused", Failure('EDIT_NOT_EXACT_NAME', value=args.site, site=site["site"]))
@@ -419,6 +428,7 @@ def guarded_write(args, new_bytes_fn):
         atomic_replace(target, new)
     except OSError as error:                          # the private temp file is removed; the target was not replaced
         raise Refused("stop", Failure('EDIT_WRITE_FAILED', path=str(target), detail=str(error)), kept=("file_unchanged", {}))
+    args.earlier = ("page_written", {"path": page_path(st)})
     st["expected_sha"] = sha(new)
     st["writes"].append(st["expected_sha"])
     st["check_failed_since_write"] = False
@@ -490,7 +500,7 @@ def check(args):
     report = {"state": "checked" if ok else "not-run" if unavailable else "failed", "build": build, "check": chk, "checked_sha": st["expected_sha"],
               "repair_rounds_used": st["repair_rounds"], "repair_rounds_left": max(0, REPAIR_LIMIT - st["repair_rounds"])}
     if not ok:
-        kept = ("page_written", {"path": page_path(st)}) if st["writes"] else None
+        kept = ("page_written", {"path": page_path(st)}) if st["writes"] else ("site_files_kept", {}) if build["ran"] else None
         failure = (Failure('TOOL_NOT_STARTED', command=args.npm) if unavailable
                    else Failure('EDIT_CHECKS_FAILED', site=st["site"]))
         report.update(stop_report(failure, args.language, args.plugin, kept))
@@ -658,12 +668,35 @@ def configure(p):
         s.add_argument("--language", default=website_messages.SUPPRESS)
 
 
+def earlier_changes(args):
+    """What earlier calls of this session left changed, as (key, facts) of the sentence; None when nothing or no session."""
+    if not getattr(args, "state", None):
+        return None
+    try:
+        st = load_state(args.state)
+        return ("page_written", {"path": page_path(st)}) if st["writes"] else None
+    except Exception:                # the command itself reports why the session cannot be used
+        return ("earlier_unknown", {})
+
+
+def after_error(args, language) -> dict:
+    """The fact `changed` after an unexpected error."""
+    if args.earlier and args.earlier[0] == "page_written":
+        kept = args.earlier
+    else:
+        kept = ("unsure", {}) if args.cmd in WRITING else args.earlier
+    return {"changed": website_messages.changed(kept[0], language, **kept[1])} if kept else {}
+
+
 def refusal(args, refused) -> int:
     if refused.failure is None:                  # the resolver already worded the finished message
         return out({"state": refused.state, "message": refused.text, **refused.extra}, 1)
     if refused.state in ("conflict", "repair-limit"):                       # a deliberate stop
         refused.failure.facts["stopped"] = True
-    return out({"state": refused.state, **stop_report(refused.failure, args.language, args.plugin, refused.kept), **refused.extra}, 1)
+    kept = refused.kept
+    if not kept or (kept[0] == "file_unchanged" and args.earlier and args.earlier[0] == "page_written"):
+        kept = args.earlier or kept
+    return out({"state": refused.state, **stop_report(refused.failure, args.language, args.plugin, kept), **refused.extra}, 1)
 
 
 def main(argv=None) -> int:
@@ -672,13 +705,20 @@ def main(argv=None) -> int:
 
     def body(args, language, stream):
         args.language, args.plugin = language, plugin
+        args.earlier = earlier_changes(args)
         try:
             return globals()[args.cmd](args)
         except Refused as r:
             return refusal(args, r)
         except (OSError, UnicodeError, ValueError) as error:
-            kept = ("unsure", {}) if args.cmd in WRITING else None
-            return out({"state": "stop", **stop_report(Failure('FILE_OPERATION_FAILED', detail=str(error)), language, plugin, kept)}, 1)
+            failure = Failure('FILE_OPERATION_FAILED', detail=str(error), **after_error(args, language))
+            return out({"state": "stop", **stop_report(failure, language, plugin)}, 1)
+        except Failure as failure:
+            if args.earlier:
+                failure.facts.setdefault("changed", website_messages.changed(args.earlier[0], language, **args.earlier[1]))
+            raise
+        except Exception as error:
+            raise Failure('UNKNOWN', **after_error(args, language)) from error
 
     return website_messages.run_command("edit", argv, plugin, configure, body, sys.stdout, sys.stderr)
 

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from tests.support import projects as P
+from tests.support.message_output import without_detail
 
 ENTRY = P.SHARED / "scripts" / "which_site.py"
 
@@ -20,7 +21,7 @@ def expected_parts(project):
         "schema copy missing": (f"the file {specs}/website.schema.json is missing", "fehlt"),
         "empty site list": ("names no website yet", "noch keine Website nennt"),
         "removed type": ("uses the website type astro, which is not supported", "den Website-Typ astro"),
-        "removed setting": ("contains the setting serve, which is not supported", "die Einstellung serve"),
+        "removed setting": ("contains an entry that is not supported", "einen Eintrag enthält"),   # the name stands in the request
         "unknown site": ("no website matches nope; this project has alpha.example, beta.example", "keine Website zu nope passt"),
         "site folder missing": (f"the website folder {project}/sites/alpha.example does not exist", "nicht existiert"),
         "domain contradiction": (f"{project}/sites/alpha.example/astro.config.mjs contradicts the website list for the website alpha.example: "
@@ -60,15 +61,17 @@ class MessageTests(unittest.TestCase):
         for label, project, argv in broken_projects():
             english, german = expected_parts(project)[label]
             code, out, err = run(*argv, "--root", str(project))
-            self.assertEqual((code, out), (1, ""), (label, err))
+            self.assertEqual((code, without_detail(out)), (1, ""), (label, err))
             first, second = err.rstrip("\n").split("\n\n")
             self.assertTrue(first.startswith("The optimize action could not be completed, because "), (label, err))
             self.assertIn(english, first, label)
             self.assertTrue(first.endswith("Nothing was changed."), (label, err))
             self.assertTrue(second.startswith("Please "), (label, err))
+            if label == "removed setting":
+                self.assertTrue(second.startswith("Please remove serve from that file yourself"), err)
             self.assertTrue(second.endswith("Then call /website-manager:optimize (in Codex: $website-manager:optimize) again."), (label, err))
             code, out, err = run(*argv, "--root", str(project), "--language", "de", "--skill", "edit")
-            self.assertEqual((code, out), (1, ""), (label, err))
+            self.assertEqual((code, without_detail(out)), (1, ""), (label, err))
             self.assertTrue(err.startswith("Die Aktion edit konnte nicht abgeschlossen werden, weil "), (label, err))
             self.assertIn(german, err, label)
             self.assertIn("Es wurde nichts geändert.\n\nBitte ", err, label)
@@ -91,6 +94,15 @@ class MessageTests(unittest.TestCase):
             ("alpha.example", "alpha.beta.example"))), "--language", "de")
         self.assertEqual(code, 2, (out, err))
         self.assertTrue(json.loads(out)["ask"].startswith("alpha passt auf mehrere Websites."), out)
+
+
+    def test_further_problems_stay_beside_the_message_as_detail(self):
+        project = P.make_project({"version": 2, "components": [{**P.component("alpha.example"), "serve": {}, "extra": 1}]})
+        code, out, err = run("--root", str(project))
+        self.assertEqual((code, len(err.rstrip("\n").split("\n\n"))), (1, 2), err)
+        detail = json.loads(out)["detail"]
+        self.assertIn("serve", detail)
+        self.assertIn("extra", detail)
 
 
 class ExitCodeTests(unittest.TestCase):

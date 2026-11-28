@@ -950,10 +950,14 @@ def main(argv=None, out=None, err=None) -> int:
         args.language, args.plugin = language, plugin
         try:
             result = run(args)
-        except (Failure, Ask):
+        except Ask:
+            raise
+        except Failure as failure:
+            if getattr(args, "launch_written", False):
+                failure.facts.setdefault("changed", website_messages.changed("launch_written", language))
             raise
         except Exception as error:      # start and stop write and signal: whether anything changed is not known
-            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language), more=str(error)) from error
         stream.write(sites.as_json(result) + "\n")
         return EXIT_STOP if result["state"] in FAILURES else EXIT_OK
 

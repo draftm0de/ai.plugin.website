@@ -8,7 +8,7 @@ Make SEO and accessibility of one site checkable, keep a durable record of every
 
 ## 2. Modes and the approval flow
 
-Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr and nothing to stdout (a failed file operation included). Findings are data, not messages.
+Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|

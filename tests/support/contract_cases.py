@@ -2,6 +2,7 @@
 import json
 
 from tests.support import manifest_contract as mc
+from tests.support.message_output import without_detail
 
 NEEDLE = {                     # a word the message must contain so the cause is traceable
     "old manifest + old project schema": "type",
@@ -25,9 +26,10 @@ class ContractMixin:
 
     def assert_refused(self, root, before, code, out, needle, label):
         self.assertEqual(code, 1, (label, out))
-        self.assertTrue(out.lstrip().startswith(self.START), (label, out))
+        message = without_detail(out.lstrip())                  # further problems may stand before the message (R7)
+        self.assertTrue(message.startswith(self.START), (label, out))
         self.assertNotIn("Traceback", out, label)
-        self.assertIn(needle, out, (label, out))
+        self.assertIn(needle, message, (label, out))
         self.assertEqual(mc.snapshot(root), before, f"{label}: files changed")           # manifest, schema, site: byte for byte
         self.assertEqual(self.sb.npm_calls(), [], f"{label}: npm was called")                # no install, build or check
         self.assertEqual(self.sb.state_files(), [], f"{label}: a process record was written")

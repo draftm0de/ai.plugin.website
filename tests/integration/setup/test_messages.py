@@ -151,3 +151,34 @@ class MessageTests(unittest.TestCase):
         self.assertIn("Every file was restored, so nothing was changed.", data["message"])
         self.assertIn("injected", data["error"])
         self.assertEqual(h.snapshot(root), {})
+
+    def test_every_refusal_ends_in_the_command_frame(self):
+        import messages_base
+        for argv in (("update", "example.com"), ("verify", "example.com", "--adopt-edits", "--json"), ("plan", "example.com")):
+            with mock.patch.object(messages_base, "run", wraps=messages_base.run) as frame:
+                self.assertEqual(cli(h.repo(), *argv, "--language", "de")[0], 1, argv)
+            self.assertEqual(frame.call_count, 1, argv)
+        err = cli(h.repo(), "plan", "example.com", "--language", "de")[2]
+        self.assert_message(err.rstrip("\n"), "de")
+
+    def test_a_package_lock_written_by_npm_is_not_called_unchanged(self):
+        root = created()
+
+        def writes_lock(argv, cwd):
+            if argv[1] == "install":
+                (Path(cwd) / "package-lock.json").write_text("{}\n")
+                return True, 0, ""
+            return True, 1, "boom"
+        code, out, _ = cli(root, "create", "example.com", "--type", "astro-static", "--build", "--json", runner=writes_lock)
+        data = json.loads(out)
+        self.assertEqual((code, data["state"]), (1, "failed-build"), data)
+        self.assertIn("npm wrote package-lock.json", data["message"])
+        self.assertNotIn("No website file was changed", data["message"])
+
+    def test_differences_to_the_stored_values_are_named_as_options_in_the_request(self):
+        root = created()
+        data = json.loads(cli(root, "create", "example.com", "--type", "astro-static", "--title", "Other", "--json")[1])
+        self.assertEqual(data["codes"], ["REGISTERED_DIFFERENTLY"], data)
+        first, second = data["message"].split("\n\n")
+        self.assertNotIn("title", first)
+        self.assertIn("--title", second)

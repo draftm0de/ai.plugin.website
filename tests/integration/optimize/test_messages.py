@@ -3,8 +3,10 @@ import json
 import shutil
 import subprocess
 import sys
+from unittest import mock
 
 from tests.support import optimize_helpers as h
+from tests.support.message_output import without_detail
 
 
 class StateAndExitTests(h.AuditCase):
@@ -41,7 +43,7 @@ class MessageTests(h.AuditCase):
         self.audit()
         done = subprocess.run([sys.executable, "-B", str(h.AUDIT), "--root", str(self.root), "decide", "SEO-999",
                                "--status", "approved", "--language", "de"], capture_output=True, text=True, cwd=self.tmp)
-        self.assertEqual((done.returncode, done.stdout), (1, ""), done.stderr)
+        self.assertEqual((done.returncode, without_detail(done.stdout)), (1, ""), done.stderr)
         self.assert_message(done.stderr, "de")
         self.assertIn("es keinen Befund 'SEO-999' gibt. Es wurde nichts geändert.", done.stderr)
 
@@ -67,6 +69,74 @@ class MessageTests(h.AuditCase):
         self.assertEqual(result["code"], "AUDIT_CHANGED_FILES", result)
         self.assertTrue(result["message"].startswith("The optimize action was stopped, because "), result["message"])
         self.assertIn("src/touched.txt", result["message"])
+
+    def test_decision_words_are_worded_in_the_operator_language(self):
+        self.audit()
+        self.decide(["SEO-001"], "deferred")
+        done = subprocess.run([sys.executable, "-B", str(h.AUDIT), "--root", str(self.root), "apply", "SEO-001",
+                               "--language", "de"], capture_output=True, text=True, cwd=self.tmp)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("SEO-001 nicht freigegeben, sondern zurückgestellt ist", done.stderr)
+
+    def test_a_check_that_changed_files_is_never_reported_as_changing_nothing(self):
+        (self.site / "src" / "MUTATE").write_text("")
+        message = json.loads(self.cli("audit", "--npm", str(self.npm))[1])["message"]
+        self.assertIn("A report was written; the changed files stay as they are.", message)
+        self.assertNotIn("no website file was changed", message)
+
+    def run_main(self, *args):
+        import io
+        import audit
+        out, err = io.StringIO(), io.StringIO()
+        code = audit.main(["--root", str(self.root), *args, "--npm", str(self.npm)], out, err)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_list_failure_after_the_report_names_the_report(self):
+        import store
+        from messages_base import Failure
+        for error in (Failure("FILE_NOT_REGULAR", path="x"), OSError("disk full")):
+            with mock.patch.object(store, "replace_worklist", side_effect=error):
+                code, _, err = self.run_main("audit")
+            self.assertEqual(code, 1, err)
+            self.assertIn("the work list was not updated.", err)
+            self.assertNotIn("Nothing was changed", err)
+
+    def test_a_stop_after_the_build_does_not_claim_that_nothing_happened(self):
+        import store
+        with mock.patch.object(store.Lock, "__enter__", side_effect=store.Conflict("WORKLIST_LOCKED", path="x")):
+            code, _, err = self.run_main("audit")
+        self.assertEqual(code, 1, err)
+        self.assertIn("No website file was changed; installed packages and build output may have been created.", err)
+
+    def approved(self):
+        self.audit()
+        self.audit(minutes=1, proposals={"SEO-001": self.proposal_for(h.GOOD_A)})
+        self.decide(["SEO-001"], "approved")
+
+    def test_a_failure_after_the_approved_change_says_that_it_was_written(self):
+        import audit
+        self.approved()
+        real, calls = audit.source_state, []
+
+        def after_the_write(*args):
+            calls.append(None)
+            if len(calls) == 2:
+                raise OSError("injected")
+            return real(*args)
+        with mock.patch.object(audit, "source_state", after_the_write):
+            code, _, err = self.run_main("apply", "SEO-001")
+        self.assertEqual(code, 1, err)
+        self.assertIn("The approved changes were written to the website.", err)
+
+    def test_a_failed_write_of_the_approved_change_says_that_it_was_restored(self):
+        import audit
+        self.approved()
+        before = self.tracked_hashes()
+        with mock.patch.object(audit.os, "replace", side_effect=OSError("injected")):
+            code, _, err = self.run_main("apply", "SEO-001")
+        self.assertEqual(code, 1, err)
+        self.assertIn("Every file was restored, so nothing was changed.", err)
+        self.assertEqual(self.tracked_hashes(), before)
 
     def test_results_with_findings_carry_no_failure_message(self):
         result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])

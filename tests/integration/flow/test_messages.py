@@ -1,12 +1,16 @@
 """Guided flow refusals: JSON state and exit code (R30 to R33) and the finished message of each (R7)."""
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.support import flow_helpers as f
+from site_common import flowstate
+import flow
 
 
 def run(root, *argv):
@@ -65,6 +69,35 @@ class MessageTests(unittest.TestCase):
         code, out, err = run(f.project(), "nonsense", "--language", "de", "--skill", "brief")
         self.assertEqual((code, out), (1, ""), err)
         self.assertTrue(err.startswith("Die Aktion brief konnte nicht abgeschlossen werden, weil der Aufruf"), err)
+
+    def test_a_save_that_failed_part_way_names_what_was_written(self):
+        root = f.project()
+        real, calls = flowstate.write_atomic, []
+
+        def second_fails(*args):
+            calls.append(None)
+            if len(calls) == 2:
+                raise OSError("injected")
+            return real(*args)
+        document = root / "brief.json"
+        document.write_text(json.dumps(f.brief()))
+        out = io.StringIO()
+        with mock.patch.object(flowstate, "write_atomic", second_fails):
+            code = flow.main(["brief-save", "--root", str(root), "--site", f.SITE, "--file", str(document)], out, io.StringIO())
+        report = json.loads(out.getvalue())
+        self.assertEqual((code, report["state"]), (1, "stop"), report)
+        history = root / ".project" / "website" / f.SITE / "brief-history" / "r001.json"
+        self.assertTrue(history.is_file())
+        self.assertIn(f"These were already written: {history}.", report["message"])
+
+    def test_open_points_of_the_brief_are_named_in_the_operator_language(self):
+        root = f.project()
+        flowstate.brief_save(root, f.SITE, f.brief(site_language=f.field(None, "open"), tone=f.field(None, "open")))
+        code, out, _ = run(root, "brief-confirm", "--site", f.SITE, "--statement", "ja", "--language", "de")
+        report = json.loads(out)
+        self.assertEqual((code, report["code"]), (1, "BRIEF_OPEN_FIELDS"), out)
+        self.assertIn("Tonfall, Sprache der Website", report["message"])
+        self.assertIn("site_language", report["detail"])
 
 
 if __name__ == "__main__":

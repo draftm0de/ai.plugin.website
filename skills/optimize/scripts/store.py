@@ -95,7 +95,7 @@ def read_worklist(root: Path, site: str):
     try:
         text = path.read_bytes().decode("utf-8")     # no newline translation: carriage returns inside proposal text are part of the stored text
     except (OSError, UnicodeDecodeError) as error:
-        raise Failure('WORKLIST_UNREADABLE', path=str(path), detail=str(error)) from error
+        raise Failure('WORKLIST_UNREADABLE', path=str(path), more=str(error)) from error
     return text, sha256_text(text)
 
 

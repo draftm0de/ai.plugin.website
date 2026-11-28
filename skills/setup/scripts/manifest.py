@@ -18,8 +18,8 @@ def files(root: Path) -> tuple:
 def load(file: Path):
     try:
         return json.loads(file.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise Failure('FILE_NOT_JSON', path=str(file)) from None
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise Failure('FILE_NOT_JSON', path=str(file), more=str(error)) from None
 
 
 PLUGIN_SCHEMA = shared.PLUGIN_SCHEMA

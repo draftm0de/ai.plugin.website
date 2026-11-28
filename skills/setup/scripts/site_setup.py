@@ -73,14 +73,14 @@ def options_from(args, operation, language, plugin) -> static_setup.Options:
                                 language=language, plugin=plugin)
 
 
-def refuse(failure, language, plugin, as_json, out, err) -> int:
-    """A command that does not exist: nothing is read or written."""
-    text = website_messages.message(failure, language, plugin, "setup")
-    if as_json:
-        out.write(json.dumps({"state": "not-available", "exit": 1, "problems": [website_messages.cause(failure, language, plugin)],
-                              "codes": [failure.code], "message": text}, indent=2, ensure_ascii=False) + "\n")
-    else:
-        err.write(text + "\n")
+def refuse(failure, language, plugin, as_json, out) -> int:
+    """A command that does not exist: nothing is read or written. Runs inside the command frame, which prints the message of
+    the raised failure; a JSON result carries it as the field `message`."""
+    if not as_json:
+        raise failure
+    out.write(json.dumps({"state": "not-available", "exit": 1, "problems": [website_messages.cause(failure, language, plugin)],
+                          "codes": [failure.code], "message": website_messages.message(failure, language, plugin, "setup")},
+                         indent=2, ensure_ascii=False) + "\n")
     return 1
 
 
@@ -102,17 +102,21 @@ def main(argv=None, runner=None, out=None, err=None) -> int:
     unavailable = next((word for word in NOT_AVAILABLE if word in (argv[:1] if word == "update" else argv)), None)
     if unavailable:
         failure = Failure('NOT_AVAILABLE', value="setup update" if unavailable == "update" else unavailable)
-        return refuse(failure, language_in(argv), plugin, "--json" in argv, out, err)
+
+        def not_available(args, language, stream):
+            return refuse(failure, language, plugin, "--json" in argv, stream)
+        # the words of such a call are not parsed: only its language goes into the command frame
+        return website_messages.run_command("setup", ["--language", language_in(argv)], plugin, lambda p: None, not_available, out, err)
 
     def body(args, language, stream):
         if args.command == "plan" and args.target not in ("create", "adopt"):
-            return refuse(Failure('PLAN_NEEDS_OPERATION'), language, plugin, args.json, stream, err)
+            return refuse(Failure('PLAN_NEEDS_OPERATION'), language, plugin, args.json, stream)
         try:
             result = run(args, language, plugin, runner)
         except Failure:
             raise
         except Exception as error:        # a command that writes: whether anything changed is not known
-            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language)) from error
+            raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed("unsure", language), more=str(error)) from error
         stream.write((json.dumps(result, indent=2, ensure_ascii=False) if args.json else static_setup.render_text(result)) + "\n")
         if result.get("message") and not args.json:
             err.write(result["message"] + "\n")

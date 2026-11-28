@@ -5,6 +5,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import preview_helpers as helpers
 import preview
+from tests.support.message_output import without_detail
 
 
 def call(root, *argv):
@@ -66,7 +67,7 @@ class PreviewTests(unittest.TestCase):
         root = helpers.make_repo({"version": 2, "components": [helpers._removed_type_site("alpha.example")]}, ("alpha.example",))
         code, out = call(root)
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("The preview action could not be completed, because the website list "), out)
+        self.assertTrue(without_detail(out).startswith("The preview action could not be completed, because the website list "), out)
         self.assertIn("astro-static", out)
         self.assertFalse((root / ".claude" / "launch.json").exists())
 

@@ -88,3 +88,29 @@ class MessageTests(EditCase):
         done = self.run_edit("create", "--language", "de")
         self.assertEqual((done.returncode, done.stdout), (1, ""), done.stderr)
         self.assert_message(done.stderr, "de")
+
+    def test_a_later_stop_in_a_session_names_the_change_already_written(self):
+        state = self.begin()
+        self.assertEqual(self.replace(state, "Training twice a week.", "Once.")[0], 0)
+        kept = f"The changes already written to {self.index} are kept."
+        for argv in (("replace", "--state", state, "--find", "does not occur", "--replace", "x"),
+                     ("write", "--state", state, "--content-file", str(self.tmpdir / "missing"))):
+            code, d = self.edit(*argv)
+            self.assertEqual(code, 1, d)
+            self.assertIn(kept, d["message"], argv)
+        manifest = self.root / ".project" / "specs" / "website.json"
+        manifest.write_text(manifest.read_text().replace('"sites/club.test"', '"sites/other"'))
+        code, d = self.edit("diff", "--state", state)
+        self.assertEqual(code, 1, d)
+        self.assertIn(kept, d["message"])
+
+    def test_an_unusable_session_does_not_claim_that_nothing_was_ever_changed(self):
+        code, d = self.edit("diff", "--state", str(self.tmpdir), "--language", "de")
+        self.assertEqual(code, 1, d)
+        self.assertIn("Dieser Aufruf hat nichts geändert; ob die Bearbeitung die Seite vorher geändert hat, ist nicht bekannt.", d["message"])
+
+    def test_a_tool_that_never_started_changed_nothing(self):
+        state = self.begin()
+        code, d = self.check(state, npm=self.tmpdir / "nonexistent")
+        self.assertEqual(code, 1, d)
+        self.assertIn("Nothing was changed.", d["message"])

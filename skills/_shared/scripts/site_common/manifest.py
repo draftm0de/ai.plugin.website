@@ -14,8 +14,8 @@ SCHEMA = "website.schema.json"
 def load(file: Path):
     try:
         return json.loads(file.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise Failure('FILE_NOT_JSON', path=str(file)) from None
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise Failure('FILE_NOT_JSON', path=str(file), more=str(error)) from None
 
 
 PLUGIN_SCHEMA = Path(__file__).resolve().parents[2] / "resources" / "website.schema.json"
@@ -39,7 +39,7 @@ def require_consistent(root: Path, component: dict) -> list:
     """Stop with concrete conflicts before any change, build or process; returns the unverifiable notes for the caller to report."""
     found = consistency_problems(root, component)
     if found["conflicts"]:
-        raise contradiction(root, component, found["conflicts"][0])
+        raise contradictions(root, component, found["conflicts"])
     return found["unverifiable"]
 
 
@@ -54,12 +54,22 @@ def contradiction(root: Path, component: dict, conflict) -> Failure:
     return Failure('SITE_ADDRESS_DIFFERS', **facts)
 
 
+def contradictions(root: Path, component: dict, conflicts: list) -> Failure:
+    """The failure of the first contradiction; all of them stay in `detail` when there are several."""
+    failure = contradiction(root, component, conflicts[0])
+    if len(conflicts) > 1:
+        failure.facts["more"] = "\n".join(conflicts)
+    return failure
+
+
 def invalid(file: Path, errors: list) -> Failure:
     """The failure of a manifest with violations: it names the most telling one (a removed type first)."""
     order = ("type", "unknown", "version", "missing", "taken", "value")
     first = min(errors, key=lambda e: order.index(getattr(e, "kind", "value")))
     kind, facts = getattr(first, "kind", "value"), {"path": str(file), "name": getattr(first, "name", None), "value": getattr(first, "value", None),
                                                     "detail": "\n".join(errors)}
+    if len(errors) > 1:                            # the message names one of them
+        facts["more"] = facts["detail"]
     if kind == "type":
         return Failure('SITE_LIST_KIND', **facts)
     if kind == "unknown":

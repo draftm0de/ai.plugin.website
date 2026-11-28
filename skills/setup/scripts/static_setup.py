@@ -37,6 +37,8 @@ SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 ENV_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 TAIL_LINES = 40
 STEPS = ("install", "build", "check")
+OPTION_OF = {"type": "--type", "title": "--title", "aliases": "--alias", "port": "--port", "environment": "--environment",
+             "domain": "--domain", "path": "--path"}     # stored setting -> the option of the call that names it
 
 # Injection points for tests (a failing write/rename/removal must roll back).
 _replace = os.replace          # commit step: temp file -> final name
@@ -339,9 +341,12 @@ def _plan_registered(plan, opts, record, existing, expected, target, schema_acti
     if entry is None:
         failures.append(Failure('REGISTERED_NO_RECORD', site=domain))
     elif entry["mode"] != want_mode:
-        failures.append(Failure('REGISTERED_OTHER_MODE', site=domain, value=entry["mode"]))
+        if entry["mode"] == "created":
+            failures.append(Failure('REGISTERED_WAS_CREATED', site=domain))
+        else:
+            failures.append(Failure('REGISTERED_WAS_ADOPTED', site=domain))
     elif entry["type"] != expected["type"]:
-        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, what="type"))
+        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, options="--type"))
     else:
         files = []
         for rel, recorded in sorted(entry["files"].items()):
@@ -352,10 +357,11 @@ def _plan_registered(plan, opts, record, existing, expected, target, schema_acti
             failures.append(Failure('REGISTERED_FILES_CHANGED', site=domain, what=", ".join(files)))
     diff = _existing_differences(existing, expected)
     different = sorted({line.split(":", 1)[0] for line in diff})
-    if schema_action is not None:
-        different.append("website.schema.json")
     if different:
-        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, what=", ".join(different), detail="\n".join(diff)))
+        options = ", ".join(OPTION_OF.get(key, key) for key in different)
+        failures.append(Failure('REGISTERED_DIFFERENTLY', site=domain, options=options, detail="\n".join(diff)))
+    if schema_action is not None:
+        failures.append(Failure('REGISTERED_SCHEMA_DIFFERS', site=domain, path=str(schema_action.path)))
     if failures:
         for failure in failures:
             plan.add("conflict", failure)
@@ -541,7 +547,7 @@ def _plan_set_domain(opts, plan):
     if component.get("domain") == domain:
         found = consistency.check(root, component)
         if found["conflicts"]:
-            plan.add("invalid", shared_manifest.contradiction(root, component, found["conflicts"][0]))
+            plan.add("invalid", shared_manifest.contradictions(root, component, found["conflicts"]))
             return
         plan.unchanged = True
         plan.change(".project/specs/website.json", "keep", f"domain is already {domain}")
@@ -556,7 +562,7 @@ def _plan_set_domain(opts, plan):
     before = consistency.check(root, component)
     if before["conflicts"] or before["unverifiable"]:
         if before["conflicts"]:
-            plan.add("invalid", shared_manifest.contradiction(root, component, before["conflicts"][0]))
+            plan.add("invalid", shared_manifest.contradictions(root, component, before["conflicts"]))
         else:
             plan.add("invalid", Failure('ADDRESS_UNCHECKABLE', site=site, detail="\n".join(before["unverifiable"])))
         return
@@ -829,7 +835,7 @@ def _report(result, plan_or_opts, failures):
     result["codes"] = [f.code for f in failures]
     result["problems"] = [website_messages.cause(f, language, plugin) for f in failures]
     result["message"] = website_messages.message(failures[0], language, plugin, "setup")
-    details = [f.facts["detail"] for f in failures if f.facts.get("detail")]
+    details = [f.facts.get("detail") or f.facts["more"] for f in failures if f.facts.get("detail") or f.facts.get("more")]
     if details:
         result["details"] = details
     return result
@@ -875,8 +881,9 @@ def _attach_build(result, outcome, success_state, plan, site_dir):
         result["notes"].append("generated files and registration stay; restart with `setup verify " + result["site"] + "`")
         step = outcome["failed"]
         written = success_state in ("created", "adopted")
-        facts = {"site": result["site"], "path": str(site_dir),
-                 "changed": website_messages.changed("registration_kept" if written else "site_files_kept", plan.language)}
+        kept = ("registration_kept" if written else "lockfile_written" if outcome["lockfile"] in ("created", "changed")
+                else "site_files_kept")
+        facts = {"site": result["site"], "path": str(site_dir), "changed": website_messages.changed(kept, plan.language)}
         if not outcome["steps"][step]["ran"]:
             failure = Failure('TOOL_NOT_STARTED', command=outcome["steps"][step]["command"], **facts)
         elif step == "install":

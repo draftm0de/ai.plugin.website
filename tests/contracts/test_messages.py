@@ -89,6 +89,34 @@ class CatalogueTests(unittest.TestCase):
         used = {code for _, _, code, _ in raise_sites("Failure") + raise_sites("Conflict") + raise_sites("Ask")}
         self.assertEqual(sorted((set(OWN) | set(website_messages.QUESTIONS)) - used), [])
 
+    def test_causes_name_no_setting_option_or_decision_word(self):
+        """Field names and words a person must type belong in the request, not in the cause."""
+        both = re.compile(r"--[a-z]|\b(wont-do|site_language|visitor_action|design_direction|seo|a11y)\b")
+        german = re.compile(r"\b(approved|deferred|proposed|created|adopted|create|adopt|open|passed|failed|none|unknown|and)\b")
+        for code, entry in OWN.items():
+            if code == "NOT_AVAILABLE":            # names the very call the person made
+                continue
+            for language in messages_base.LANGUAGES:
+                cause = re.sub(r"\S*[./]\S*(?<![.,:;])", " ", entry["cause"][language])
+                self.assertIsNone(both.search(cause), (code, language, cause))
+            self.assertIsNone(german.search(entry["cause"]["de"]), (code, entry["cause"]["de"]))
+        for code in ("SITE_LIST_UNKNOWN_SETTING", "SITE_LIST_MISSING_SETTING", "SITE_LIST_BAD_VALUE"):
+            self.assertNotIn("name", set().union(*(placeholders(t) for t in OWN[code]["cause"].values())), code)
+
+    def test_a_named_setup_call_has_both_call_forms(self):
+        for code, entry in OWN.items():
+            for language in messages_base.LANGUAGES:
+                text = entry["fix"][language]
+                self.assertNotRegex(text, r"(?<![:$/\w])setup (verify|adopt|create|plan)\b", (code, language))
+
+    def test_values_of_the_plugin_are_worded_in_the_language_of_the_message(self):
+        failure = website_messages.Failure("APPLY_NOT_APPROVED", value="SEO-001", status=website_messages.term("deferred"))
+        self.assertIn("zurückgestellt ist", website_messages.message(failure, "de", "p", "optimize"))
+        self.assertIn("is deferred", website_messages.message(failure, "en", "p", "optimize"))
+        failure = website_messages.Failure("BRIEF_OPEN_FIELDS", value=website_messages.terms(["site_language", "visitor_action"]))
+        self.assertIn("Sprache der Website, gewünschte Aktion der Besucher", website_messages.message(failure, "de", "p", "brief"))
+        self.assertNotIn("_", website_messages.cause(failure, "en"))
+
 
 if __name__ == "__main__":
     unittest.main()
