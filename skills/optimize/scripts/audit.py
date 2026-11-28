@@ -366,7 +366,7 @@ def _commit(root, component, run, written, sha0, *, now, proposals, editorial, a
             "build_exit": run["build"]["exit"] if run["build"] else None,
             "changes": {k: v for k, v in result["changes"].items() if v}, "counts": counts, "rebased": rebased,
             "readonly_violations": run["changed"]}
-    failure = run_failure(component, run, root)
+    failure = run_failure(component, run, root, str(report_path.relative_to(root)))
     if failure:                      # incomplete or readonly-violated: the finished message is added where it is printed (R7)
         if run["changed"]:
             failure.kept = ("approved_files_changed" if mode == "apply" else "files_changed_report", {})
@@ -376,7 +376,7 @@ def _commit(root, component, run, written, sha0, *, now, proposals, editorial, a
     return result_of_run
 
 
-def run_failure(component: dict, run: dict, root: Path):
+def run_failure(component: dict, run: dict, root: Path, report: str):
     """The failure of a run that could not vouch for the site; None for a run with a result (findings are data)."""
     site = component["name"]
     if run["status"] == "readonly-violated":
@@ -387,9 +387,9 @@ def run_failure(component: dict, run: dict, root: Path):
         first = run["prereq"][0].failure
         return Failure(first.code, **first.facts)
     if not run["build"] or run["build"]["exit"] != 0 or not (root / component["path"] / "dist").is_dir():
-        return Failure('AUDIT_BUILD_FAILED', site=site)
+        return Failure('AUDIT_BUILD_FAILED', site=site, report=report)
     family = next(name for name, result in run["families"].items() if not result["complete"])
-    return Failure('AUDIT_CHECK_INCOMPLETE', value=website_messages.term(family), site=site)
+    return Failure('AUDIT_CHECK_INCOMPLETE', value=website_messages.term(family), site=site, report=report)
 
 
 # ------------------------------------------------------------------ decide / apply / show

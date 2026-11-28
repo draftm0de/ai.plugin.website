@@ -62,6 +62,7 @@ class MessageTests(h.AuditCase):
         h.sh(self.root, "git", "add", "-A")
         result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
         self.assertEqual(result["code"], "AUDIT_BUILD_FAILED", result)
+        self.assertIn(result["report"], result["message"])           # the request names the file to look into
         self.assert_message(result["message"])
         (self.site / "src" / "BREAK").unlink()
         (self.site / "src" / "MUTATE").write_text("")

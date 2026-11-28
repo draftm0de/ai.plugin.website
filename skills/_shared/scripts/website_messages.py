@@ -277,16 +277,16 @@ CATALOGUE = {
         "Bitte prüfe, ob der Projektordner beschreibbar ist und genug Platz hat"),
     'INSTALL_FAILED': _entry(
         "installing the packages of the website {site} failed", "das Installieren der Pakete der Website {site} fehlgeschlagen ist",
-        "Please resolve the reported problem in {path} and then run " + _call("verify"),
-        "Bitte behebe das gemeldete Problem in {path} und prüfe dann mit " + _call("verify")),
+        "Please ask for the output of the failed step, repair the cause in {path} and then run " + _call("verify"),
+        "Bitte lass dir die Ausgabe des fehlgeschlagenen Schritts zeigen, behebe die Ursache in {path} und prüfe dann mit " + _call("verify")),
     'BUILD_FAILED': _entry(
         "the build of the website {site} failed", "der Build der Website {site} fehlgeschlagen ist",
-        "Please repair the reported error in {path} and then run " + _call("verify"),
-        "Bitte behebe den gemeldeten Fehler in {path} und prüfe dann mit " + _call("verify")),
+        "Please ask for the output of the failed step, repair the cause in {path} and then run " + _call("verify"),
+        "Bitte lass dir die Ausgabe des fehlgeschlagenen Schritts zeigen, behebe die Ursache in {path} und prüfe dann mit " + _call("verify")),
     'CHECK_FAILED': _entry(
         "the checks of the website {site} failed", "die Prüfungen der Website {site} fehlgeschlagen sind",
-        "Please repair the reported findings in {path} and then run " + _call("verify"),
-        "Bitte behebe die gemeldeten Befunde in {path} und prüfe dann mit " + _call("verify")),
+        "Please ask for the output of the failed step, repair the cause in {path} and then run " + _call("verify"),
+        "Bitte lass dir die Ausgabe des fehlgeschlagenen Schritts zeigen, behebe die Ursache in {path} und prüfe dann mit " + _call("verify")),
     'TOOL_NOT_STARTED': _entry(
         "the command '{command}' could not be started", "der Befehl '{command}' nicht gestartet werden konnte",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
@@ -412,7 +412,8 @@ CATALOGUE = {
         "Please check that folder", "Bitte prüfe diesen Ordner"),
     'EDIT_STATE_NOT_OURS': _entry(
         "{path} is not a backup folder of this edit", "{path} kein Sicherungsordner dieser Bearbeitung ist",
-        "Please use the folder that begin named, or begin again", "Bitte verwende den Ordner, den begin genannt hat, oder beginne neu"),
+        "Please begin the edit again",
+        "Bitte beginne die Bearbeitung neu"),
     'EDIT_STATE_UNUSABLE': _entry(
         "the backup folder {path} is missing, a link or damaged", "der Sicherungsordner {path} fehlt, ein Link oder beschädigt ist",
         "Please keep what is there and begin the edit again", "Bitte behalte, was dort liegt, und beginne die Bearbeitung neu"),
@@ -488,7 +489,8 @@ CATALOGUE = {
         "Please name a text that occurs exactly once", "Bitte nenne einen Text, der genau einmal vorkommt"),
     'EDIT_CHECKS_FAILED': _entry(
         "the build or the check of the website {site} failed", "der Build oder die Prüfung der Website {site} fehlgeschlagen ist",
-        "Please let the reported findings be repaired", "Bitte lass die gemeldeten Befunde beheben"),
+        "Please ask for the output of the build and the check and have the cause repaired",
+        "Bitte lass dir die Ausgabe von Build und Prüfung zeigen und die Ursache beheben"),
     'EDIT_END_CONFLICT': _entry(
         "{path} no longer is the result of this edit", "{path} nicht mehr das Ergebnis dieser Bearbeitung ist",
         "Please compare the file with the backup and order the change again",
@@ -648,12 +650,13 @@ CATALOGUE = {
         "commands": ["npm install"]},
     'AUDIT_BUILD_FAILED': _entry(
         "the build of the website {site} failed or produced no output", "der Build der Website {site} fehlgeschlagen ist oder nichts erzeugt hat",
-        "Please repair the reported error", "Bitte behebe den gemeldeten Fehler"),
+        "Please look for the error of the build in {report} and repair it",
+        "Bitte sieh dir den Fehler des Builds in {report} an und behebe ihn"),
     'AUDIT_CHECK_INCOMPLETE': _entry(
         "the {value} of the website {site} could not be carried out or read",
         "die {value} der Website {site} nicht ausgeführt oder gelesen werden konnte",
-        "Please look at the reason in the report and repair it",
-        "Bitte sieh dir den Grund im Bericht an und behebe ihn"),
+        "Please look for the reason in {report} and repair it",
+        "Bitte sieh dir den Grund in {report} an und behebe ihn"),
     'AUDIT_CHANGED_FILES': _entry(
         "the checks changed project files although they may only read: {path}",
         "die Prüfungen Projektdateien geändert haben, obwohl sie nur lesen dürfen: {path}",
@@ -675,7 +678,8 @@ CATALOGUE = {
         "Please restore it from brief-history", "Bitte stelle es aus brief-history wieder her"),
     'BRIEF_INVALID': _entry(
         "the brief is incomplete or has a wrong form", "das Briefing unvollständig ist oder die falsche Form hat",
-        "Please have the named points corrected and save it again", "Bitte lass die genannten Punkte korrigieren und speichere es erneut"),
+        "Please have these points corrected and save the brief again: {points}",
+        "Bitte lass diese Punkte korrigieren und speichere das Briefing erneut: {points}"),
     'BRIEF_FILE_MISSING': _entry(
         "a brief was saved before, but {path} is missing; nothing is overwritten",
         "schon ein Briefing gespeichert war, {path} aber fehlt; nichts wird überschrieben",
@@ -724,7 +728,8 @@ CATALOGUE = {
         "Please add the missing variants", "Bitte ergänze die fehlenden Varianten"),
     'DESIGN_REJECTED': _entry(
         "the design variants do not meet the rules for prototypes", "die Entwurfsvarianten die Regeln für Prototypen nicht erfüllen",
-        "Please correct the named points in the variants", "Bitte korrigiere die genannten Punkte in den Varianten"),
+        "Please correct these points and have the variants checked again: {points}",
+        "Bitte korrigiere diese Punkte und lass die Varianten erneut prüfen: {points}"),
     'DESIGN_LEFTOVER': _entry(
         "{path} exists although the revision is not registered; it is not overwritten",
         "{path} existiert, obwohl die Runde nicht erfasst ist; die Datei wird nicht überschrieben",
@@ -771,7 +776,8 @@ CATALOGUE = {
         "Please name its backup folder before edit finishes that session", "Bitte nenne ihren Sicherungsordner, bevor edit die Sitzung beendet"),
     'EDIT_SESSION_FOLDER': _entry(
         "{path} is not the backup folder of an edit session", "{path} kein Sicherungsordner einer edit-Sitzung ist",
-        "Please name the folder that edit returned at its start", "Bitte nenne den Ordner, den edit beim Start genannt hat"),
+        "Please implement the design again with a new edit session",
+        "Bitte setze den Entwurf mit einer neuen edit-Sitzung erneut um"),
     'EDIT_SESSION_FOREIGN': _entry(
         "the edit session {path} does not belong to this project", "die edit-Sitzung {path} nicht zu diesem Projekt gehört",
         "Please name the session of this project", "Bitte nenne die Sitzung dieses Projekts"),
@@ -871,7 +877,12 @@ TERMS = _words(
     purpose=("purpose", "Zweck"), audience=("target audience", "Zielgruppe"), offer=("offer", "Angebot"),
     message=("core message", "Kernbotschaft"), visitor_action=("what visitors should do", "gewünschte Aktion der Besucher"),
     tone=("tone", "Tonfall"), site_language=("language of the website", "Sprache der Website"),
-    design_direction=("design direction", "Gestaltungsrichtung"), palette=("colour palette", "Farbpalette"))
+    design_direction=("design direction", "Gestaltungsrichtung"), palette=("the colour palette", "die Farbpalette"),
+    materials=("materials", "Materialien"), notes=("notes", "Notizen"),
+    price=("a price", "ein Preis"), percentage=("a percentage", "ein Prozentwert"), year=("a founding year", "ein Gründungsjahr"),
+    count=("a count or duration", "eine Anzahl oder Dauer"),
+    claim=("a qualification, award or guarantee", "eine Qualifikation, Auszeichnung oder Garantie"),
+    phone=("a phone number", "eine Telefonnummer"))
 
 
 class Term(str):
@@ -890,11 +901,83 @@ def terms(keys) -> Terms:
     return Terms(keys)
 
 
+# One point a person has to correct (brief, design variants), said in plain words. The text of a Point is the technical
+# line kept as detail; the message takes the wording of `point` and its facts.
+def _both(en, de):
+    return {"en": en, "de": de}
+
+
+POINTS = {
+    'FORM': _both("the brief needs the expected form", "das Briefing braucht die erwartete Form"),
+    'EXTRA': _both("entries that do not belong in a brief need to be removed", "Einträge, die nicht ins Briefing gehören, müssen entfernt werden"),
+    'ENTRY': _both("{label} needs a value and a state", "{label} braucht einen Wert und einen Stand"),
+    'STATE': _both("{label} needs to be marked as confirmed, proposed or still open",
+                   "{label} muss als bestätigt, vorgeschlagen oder noch offen gekennzeichnet sein"),
+    'VALUE': _both("{label} needs a value", "{label} braucht einen Wert"),
+    'LANGUAGE_CODE': _both("the language of the website needs a short code such as de, en or pt-BR",
+                           "die Sprache der Website braucht ein Kürzel wie de, en oder pt-BR"),
+    'PALETTE_FORM': _both("{where} needs a name, colours and a reason", "{where} braucht einen Namen, Farben und eine Begründung"),
+    'PALETTE_NAME': _both("{where} needs a name", "{where} braucht einen Namen"),
+    'PALETTE_BASE': _both("{where} needs at least a main and a background colour", "{where} braucht mindestens eine Haupt- und eine Hintergrundfarbe"),
+    'PALETTE_HEX': _both("the colours of {where} need the form #rrggbb", "die Farben ({where}) brauchen die Form #rrggbb"),
+    'PALETTE_REASON': _both("{where} needs a short reason", "{where} braucht eine kurze Begründung"),
+    'PROPOSAL': _both("colour proposal {number}", "Farbvorschlag {number}"),
+    'VARIANT_SIZE': _both("variant {variant} needs to be smaller", "Variante {variant} muss kleiner werden"),
+    'VARIANT_START': _both("variant {variant} needs the declaration of an HTML page at its start",
+                           "Variante {variant} braucht am Anfang die Kennzeichnung als HTML-Seite"),
+    'VARIANT_FILLER': _both("variant {variant} needs a real text instead of filler text", "Variante {variant} braucht echten Text statt Blindtext"),
+    'VARIANT_PROGRAM': _both("variant {variant} must do without program code", "Variante {variant} muss ohne Programmcode auskommen"),
+    'VARIANT_EXTERNAL': _both("variant {variant} must not load anything from outside", "Variante {variant} darf nichts von außen laden"),
+    'VARIANT_LANGUAGE': _both("variant {variant} needs {language} as the language of its page", "Variante {variant} braucht {language} als Seitensprache"),
+    'VARIANT_COLOUR': _both("variant {variant} needs to use the confirmed main colour {colour}",
+                            "Variante {variant} braucht die bestätigte Hauptfarbe {colour}"),
+    'VARIANT_UNMARKED': _both("in variant {variant} {what} needs to be marked as an open fact ('{quote}')",
+                              "in Variante {variant} muss {what} als offene Angabe markiert sein ('{quote}')"),
+    'VARIANT_EMPTY_FACT': _both("variant {variant} needs visible text in every place marked as an open fact",
+                                "Variante {variant} braucht an jeder als offene Angabe markierten Stelle sichtbaren Text"),
+    'VARIANT_HEADING': _both("variant {variant} needs exactly one main heading", "Variante {variant} braucht genau eine Hauptüberschrift"),
+    'VARIANT_SAME': _both("variants {first} and {second} need clearly different page structures",
+                          "die Varianten {first} und {second} brauchen deutlich verschiedene Seitenaufbauten"),
+}
+SHOWN_POINTS = 3
+MORE_POINTS = (_both("and 1 more point", "dazu 1 weiterer Punkt"), _both("and {n} more points", "dazu {n} weitere Punkte"))
+
+
+class Point(str):
+    def __new__(cls, text, point, **facts):
+        self = super().__new__(cls, text)
+        self.point, self.facts = point, facts
+        return self
+
+
+class Points(tuple):
+    """Several points, listed in one sentence; only the first few are named, the others are counted."""
+
+
+def _worded_point(point, language) -> str:
+    return POINTS[point.point][language].format_map(_Facts(_worded(point.facts, language)))
+
+
+def _worded_value(value, language):
+    word = lambda key: TERMS[key][language] if key in TERMS else key
+    if isinstance(value, Term):
+        return word(value)
+    if isinstance(value, Terms):
+        return ", ".join(map(word, value))
+    if isinstance(value, Point):
+        return _worded_point(value, language)
+    if isinstance(value, Points):
+        said = list(dict.fromkeys(_worded_point(point, language) for point in value))
+        rest = len(said) - SHOWN_POINTS
+        if rest > 0:
+            said = said[:SHOWN_POINTS] + [MORE_POINTS[rest > 1][language].format(n=rest)]
+        return "; ".join(said)
+    return value
+
+
 def _worded(facts, language) -> dict:
     language = pick_language(language)
-    word = lambda key: TERMS[key][language] if key in TERMS else key
-    return {name: word(value) if isinstance(value, Term) else ", ".join(map(word, value)) if isinstance(value, Terms) else value
-            for name, value in facts.items()}
+    return {name: _worded_value(value, language) for name, value in facts.items()}
 
 
 SUPPRESS = argparse.SUPPRESS      # default of a subcommand's --language: it must not override the one given before the command

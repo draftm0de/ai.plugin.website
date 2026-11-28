@@ -133,64 +133,74 @@ def _load_json(raw: bytes, label: str):
         raise Failure('FILE_NOT_JSON', path=label, detail=f"{label} is not valid JSON ({error}); not repaired, not overwritten") from error
 
 
+def _point(text, point, **facts):
+    """A problem of a brief or a variant: its technical line and the point a message names."""
+    return website_messages.Point(text, point, **facts)
+
+
 # ------------------------------------------------------------------ brief
 
 def validate_brief(brief, stored=False) -> list:
     """Problems of a brief document (strict; unknown keys are rejected, never dropped)."""
     errors = []
     if not isinstance(brief, dict):
-        return ["the brief must be a JSON object"]
+        return [_point("the brief must be a JSON object", "FORM")]
     if not _int(brief.get("schema_version")) or brief["schema_version"] != SCHEMA_VERSION:
-        errors.append(f"schema_version must be the integer {SCHEMA_VERSION}")
+        errors.append(_point(f"schema_version must be the integer {SCHEMA_VERSION}", "FORM"))
     if "revision" in brief and not _int(brief["revision"], 1 if stored else 0):
-        errors.append("revision must be an integer" + (" of at least 1" if stored else ""))
+        errors.append(_point("revision must be an integer" + (" of at least 1" if stored else ""), "FORM"))
     elif stored and "revision" not in brief:
-        errors.append("revision is missing")
+        errors.append(_point("revision is missing", "FORM"))
     for key in set(brief) - BRIEF_KEYS:
-        errors.append(f"unknown top-level key '{key}'")
+        errors.append(_point(f"unknown top-level key '{key}'", "EXTRA"))
     fields = brief.get("fields")
     if not isinstance(fields, dict):
-        return errors + ["'fields' must be an object"]
+        return errors + [_point("'fields' must be an object", "FORM")]
     for key in set(fields) - set(REQUIRED_FIELDS) - set(OPTIONAL_FIELDS):
-        errors.append(f"unknown field '{key}'")
+        errors.append(_point(f"unknown field '{key}'", "EXTRA"))
     for key, field in fields.items():
+        label = website_messages.term(key)
+        first = len(errors)
         if not isinstance(field, dict) or set(field) - {"value", "status", "note"}:
-            errors.append(f"field '{key}' must be an object with value, status and optional note")
+            errors.append(_point(f"field '{key}' must be an object with value, status and optional note", "ENTRY", label=label) if key in REQUIRED_FIELDS + OPTIONAL_FIELDS else
+                          _point(f"field '{key}' must be an object with value, status and optional note", "EXTRA"))
             continue
         if field.get("status") not in FIELD_STATUS:
-            errors.append(f"field '{key}': status must be one of {', '.join(FIELD_STATUS)}")
+            errors.append(_point(f"field '{key}': status must be one of {', '.join(FIELD_STATUS)}", "STATE", label=label))
         if field.get("status") != "open" and field.get("value") in (None, "", [], {}):
-            errors.append(f"field '{key}': a {field.get('status')} field needs a value")
+            errors.append(_point(f"field '{key}': a {field.get('status')} field needs a value", "VALUE", label=label))
+        if key not in REQUIRED_FIELDS + OPTIONAL_FIELDS:      # a message never names such an entry
+            errors[first:] = [_point(str(error), "EXTRA") for error in errors[first:]]
     lang = fields.get("site_language", {}).get("value") if isinstance(fields.get("site_language"), dict) else None
     if lang is not None and not (isinstance(lang, str) and LANG_RE.match(lang)):
-        errors.append("site_language must be a language tag such as de, en or pt-BR (the language of the website, not of the operator)")
+        errors.append(_point("site_language must be a language tag such as de, en or pt-BR (the language of the website, not of the operator)", "LANGUAGE_CODE"))
     palette = fields.get("palette", {}).get("value") if isinstance(fields.get("palette"), dict) else None
     if palette is not None:
-        errors += _palette_problems(palette, "palette")
+        errors += _palette_problems(palette, "palette", website_messages.term("palette"))
     proposals = brief.get("palette_proposals", [])
     if not isinstance(proposals, list):
-        errors.append("palette_proposals must be a list")
+        errors.append(_point("palette_proposals must be a list", "FORM"))
     else:
         for index, item in enumerate(proposals):
-            errors += _palette_problems(item, f"palette_proposals[{index}]", need_reason=True)
+            errors += _palette_problems(item, f"palette_proposals[{index}]", _point("", "PROPOSAL", number=index + 1), need_reason=True)
     return errors
 
 
-def _palette_problems(palette, where, need_reason=False) -> list:
+def _palette_problems(palette, where, said, need_reason=False) -> list:
     if not isinstance(palette, dict) or set(palette) - {"name", "colors", "rationale"}:
-        return [f"{where} must be an object with name, colors and rationale"]
+        return [_point(f"{where} must be an object with name, colors and rationale", "PALETTE_FORM", where=said)]
     out = []
     if not isinstance(palette.get("name"), str) or not palette["name"].strip():
-        out.append(f"{where}.name is required")
+        out.append(_point(f"{where}.name is required", "PALETTE_NAME", where=said))
     colors = palette.get("colors")
     if not isinstance(colors, dict) or "primary" not in colors or "background" not in colors:
-        out.append(f"{where}.colors needs at least primary and background")
+        out.append(_point(f"{where}.colors needs at least primary and background", "PALETTE_BASE", where=said))
     else:
         for role, value in colors.items():
             if not (isinstance(value, str) and HEX_RE.match(value)):
-                out.append(f"{where}.colors.{role} must be a #rrggbb colour")
+                out.append(_point(f"{where}.colors.{role} must be a #rrggbb colour", "PALETTE_HEX", where=said))
     if need_reason and not (isinstance(palette.get("rationale"), str) and palette["rationale"].strip()):
-        out.append(f"{where}.rationale (short reason) is required")
+        out.append(_point(f"{where}.rationale (short reason) is required", "PALETTE_REASON", where=said))
     return out
 
 
@@ -668,7 +678,7 @@ def _next_step(result) -> str:
 def brief_save(root: Path, site: str, document: dict) -> dict:
     errors = validate_brief(document)
     if errors:
-        raise Failure('BRIEF_INVALID', detail="the brief is invalid; nothing was saved:\n  " + "\n  ".join(errors))
+        raise Failure('BRIEF_INVALID', points=website_messages.Points(errors), detail="the brief is invalid; nothing was saved:\n  " + "\n  ".join(errors))
     record = _require_writable(root, site)
     current, _sha_unused, raw = _brief_current(root, site)
     if current is None and record["brief"]["revision"]:
@@ -712,7 +722,7 @@ def brief_confirm(root: Path, site: str, statement: str) -> dict:
         raise Failure('BRIEF_REVISION_MISMATCH', path=str(project_dir(root, site) / BRIEF), detail=f"brief.json is revision {document['revision']} but flow.json records {record['brief']['revision']}; nothing is confirmed.")
     errors = validate_brief(document)
     if errors:
-        raise Failure('BRIEF_INVALID', detail="the brief is invalid: " + "; ".join(errors))
+        raise Failure('BRIEF_INVALID', points=website_messages.Points(errors), detail="the brief is invalid: " + "; ".join(errors))
     open_items = brief_open_items(document)
     if open_items:
         raise Failure('BRIEF_OPEN_FIELDS', value=website_messages.terms(item.split(":", 1)[0] for item in open_items), detail="the brief cannot be confirmed while required fields are not confirmed: " + ", ".join(open_items))
@@ -817,37 +827,42 @@ _RISKY = [
 ]
 
 
+_RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding year": "year", "a count or duration": "count",
+               "a qualification, award or guarantee": "claim", "a phone number": "phone"}
+
+
 def validate_variant(text: str, brief: dict) -> dict:
     """Structural checks of one prototype (not a design review, not proof that no claim is invented). Returns {"problems", "skeleton"}."""
     problems = []
     if not text.lstrip().lower().startswith("<!doctype html"):
-        problems.append("must start with <!doctype html>")
+        problems.append(_point("must start with <!doctype html>", "VARIANT_START"))
     if re.search(r"lorem ipsum|dolor sit amet|consectetur adipiscing", text, re.I):
-        problems.append("contains placeholder filler text (lorem ipsum); write a real text draft")
+        problems.append(_point("contains placeholder filler text (lorem ipsum); write a real text draft", "VARIANT_FILLER"))
     scan = _Scan()
     scan.feed(text)
     scan.close()
     if scan.scripts:
-        problems.append("contains <script>; prototypes are static")
+        problems.append(_point("contains <script>; prototypes are static", "VARIANT_PROGRAM"))
     if scan.external:
-        problems.append("references external or script resources (" + ", ".join(sorted(set(scan.external))) + "); prototypes are self-contained")
+        problems.append(_point("references external or script resources (" + ", ".join(sorted(set(scan.external))) + "); prototypes are self-contained", "VARIANT_EXTERNAL"))
     language = brief["fields"]["site_language"]["value"].split("-")[0].lower()
     if not scan.lang or scan.lang.split("-")[0].lower() != language:
-        problems.append(f"<html lang> must be the website language '{language}' (found {scan.lang!r})")
+        problems.append(_point(f"<html lang> must be the website language '{language}' (found {scan.lang!r})", "VARIANT_LANGUAGE", language=language))
     primary = brief["fields"]["palette"]["value"]["colors"]["primary"].lower()
     if primary not in " ".join(scan.css).lower():
-        problems.append(f"the confirmed primary colour {primary} is not used in the styles")
+        problems.append(_point(f"the confirmed primary colour {primary} is not used in the styles", "VARIANT_COLOUR", colour=primary))
     for chunk in scan.unmarked:
         for pattern, label in _RISKY:
             if pattern.search(chunk):
-                problems.append(f"unmarked {label}: '{chunk[:60]}'. Facts the brief does not state must sit in an element with data-open-fact")
+                line = f"unmarked {label}: '{chunk[:60]}'. Facts the brief does not state must sit in an element with data-open-fact"
+                problems.append(_point(line, "VARIANT_UNMARKED", what=website_messages.term(_RISK_TERMS[label]), quote=chunk[:60]))
     if any(not t.strip() for t in scan.open_texts) or ("data-open-fact" in text and not scan.open_texts):
-        problems.append("a data-open-fact element has no visible text")
+        problems.append(_point("a data-open-fact element has no visible text", "VARIANT_EMPTY_FACT"))
     for required in ("h1",):
         if required not in scan.skeleton:
-            problems.append("needs exactly one visible h1")
+            problems.append(_point("needs exactly one visible h1", "VARIANT_HEADING"))
     if scan.skeleton.count("h1") > 1:
-        problems.append("has more than one h1")
+        problems.append(_point("has more than one h1", "VARIANT_HEADING"))
     return {"problems": problems, "skeleton": scan.skeleton, "open_facts": len(scan.open_texts)}
 
 
@@ -886,17 +901,17 @@ def design_register(root: Path, site: str, revision: int) -> dict:
     for name in names:
         raw = read_bytes(root, folder / f"{name}.html")
         if len(raw) > MAX_BYTES:
-            problems.append(f"{name}.html is larger than {MAX_BYTES} bytes")
+            problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
             continue
         result = validate_variant(raw.decode("utf-8", "replace"), document)
         scans[name] = result["skeleton"]
-        problems += [f"{name}.html: {p}" for p in result["problems"]]
+        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in result["problems"]]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if a in scans and b in scans and not _distinct(scans[a], scans[b]):
-                problems.append(f"variants {a} and {b} have (nearly) the same page structure; a colour change is not a second design direction")
+                problems.append(_point(f"variants {a} and {b} have (nearly) the same page structure; a colour change is not a second design direction", "VARIANT_SAME", first=a, second=b))
     if problems:
-        raise Failure('DESIGN_REJECTED', detail="the variants are not registered:\n  " + "\n  ".join(problems))
+        raise Failure('DESIGN_REJECTED', points=website_messages.Points(problems), detail="the variants are not registered:\n  " + "\n  ".join(problems))
     kept = read_bytes(root, folder / "manifest.json")
     if kept is not None:
         raise Failure('DESIGN_LEFTOVER', path=str(folder / "manifest.json"), detail=f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")

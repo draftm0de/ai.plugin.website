@@ -117,6 +117,21 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn("Sprache der Website, gewünschte Aktion der Besucher", website_messages.message(failure, "de", "p", "brief"))
         self.assertNotIn("_", website_messages.cause(failure, "en"))
 
+    def test_every_named_point_is_worded_in_both_languages_and_used(self):
+        source = "".join(path.read_text(encoding="utf-8") for path in SOURCES if path.name != "website_messages.py")
+        used = set(re.findall(r"""_point\([^\n]*?, ["']([A-Z_]{4,})["']""", source))
+        self.assertEqual(sorted(used), sorted(website_messages.POINTS))
+        for code, entry in website_messages.POINTS.items():
+            self.assertEqual(set(entry), set(messages_base.LANGUAGES), code)
+            for language, wording in entry.items():
+                self.assertIsNone(TECHNICAL.search(re.sub(r"\{\w+\}", " ", wording)), (code, language, wording))
+                self.assertFalse(wording.endswith("."), (code, language))
+
+    def test_no_request_points_to_something_the_message_does_not_name(self):
+        for code, entry in OWN.items():
+            text = entry["fix"]["en"]
+            self.assertNotRegex(text, r"named points|reported (problem|error|findings)|the reason in the report|folder that (begin|edit) named", code)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -99,6 +99,42 @@ class MessageTests(unittest.TestCase):
         self.assertIn("Tonfall, Sprache der Website", report["message"])
         self.assertIn("site_language", report["detail"])
 
+    def test_an_invalid_brief_names_the_points_to_correct_in_plain_words(self):
+        root = f.project()
+        document = root / "brief.json"
+        document.write_text(json.dumps(f.brief(purpose=f.field("", "confirmed"), site_language=f.field("German"))))
+        code, out, _ = run(root, "brief-save", "--site", f.SITE, "--file", str(document), "--language", "de")
+        report = json.loads(out)
+        self.assertEqual((code, report["state"], report["code"]), (1, "stop", "BRIEF_INVALID"), out)
+        first, second = report["message"].split("\n\n")
+        self.assertIn(": Zweck braucht einen Wert; die Sprache der Website braucht ein Kürzel wie de, en oder pt-BR. ", second)
+        self.assertNotRegex(report["message"], "purpose|site_language|field")
+        self.assertIn("site_language", report["detail"])
+
+    def test_many_points_are_cut_off_with_their_number(self):
+        root = f.project()
+        document = root / "brief.json"
+        empty = {name: f.field("", "confirmed") for name in ("purpose", "audience", "offer", "message", "tone")}
+        document.write_text(json.dumps(f.brief(**empty)))
+        message = json.loads(run(root, "brief-save", "--site", f.SITE, "--file", str(document))[1])["message"]
+        self.assertIn("save the brief again: purpose needs a value; target audience needs a value; offer needs a value; "
+                      "and 2 more points. ", message)
+
+    def test_rejected_design_variants_name_what_to_correct(self):
+        root = f.confirmed_project()
+        flowstate.design_new(root, f.SITE)
+        f.write_variants(root, 1, a=f.page_a(primary="#000000"), b=f.page_b(extra="<script>x()</script>"))
+        code, out, _ = run(root, "design-register", "--site", f.SITE, "--revision", "1", "--language", "de")
+        report = json.loads(out)
+        self.assertEqual((code, report["state"], report["code"]), (1, "stop", "DESIGN_REJECTED"), out)
+        second = report["message"].split("\n\n")[1]
+        self.assertIn("Variante A braucht die bestätigte Hauptfarbe #2f6f5e", second)
+        self.assertIn("Variante B muss ohne Programmcode auskommen", second)
+        self.assertIn("A.html", report["detail"])
+        f.write_variants(root, 1, a=f.page_a(extra="<p>95 % erfolgreich</p>"))
+        message = json.loads(run(root, "design-register", "--site", f.SITE, "--revision", "1", "--language", "de")[1])["message"]
+        self.assertIn("in Variante A muss ein Prozentwert als offene Angabe markiert sein ('95 % erfolgreich')", message)
+
 
 if __name__ == "__main__":
     unittest.main()
