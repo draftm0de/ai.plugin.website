@@ -105,7 +105,7 @@ Process control and the visual check are separate. Only the controller of the `p
 | `dist/`, `.astro/` | site folder, by `npm run build` (ignored files) |
 | npm cache and logs | the person's home, by npm |
 
-`edit` writes nothing else: not `.project/reports/`, rules, brand files, check scripts, `package.json`, lockfile, manifest, ownership record or `.claude/launch.json`. It makes no network request of its own, no commit, no push, no deployment. The helper reads project files only through the allow-listed target, `package.json` (a regular file) and the resolver's directory listing; it opens no file behind a symlink.
+`edit` writes nothing else: not `.project/reports/`, rules, brand files, check scripts, `package.json`, lockfile, manifest, ownership record or `.claude/launch.json` (the preview controller writes its own entry there when `edit` starts it for the look). It makes no network request of its own, no commit, no push, no deployment. The helper reads project files only through the allow-listed target, `package.json` (a regular file) and the resolver's directory listing; it opens no file behind a symlink.
 
 ## 11. Known limit between `edit` and `setup`
 

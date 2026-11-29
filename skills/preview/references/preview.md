@@ -12,7 +12,7 @@ Show one registered site locally: select the site, make sure its dev server runs
 
 ## 2. Commands
 
-`control.py <start|status|stop|inspect> [site] [--page P] [--expect TEXT]... [--cwd DIR] [--last DOMAIN] [--root DIR] [--timeout S]`. Both take `--language <tag>` (the operator language). JSON on stdout (`started` is `false` before a process exists, `true` after). Exit `0` for `running-new`, `running-reused`, `not-running`, `stopped`, `page-confirmed`; `1` for every failure state (fields `code`, `message` = the finished message, `detail`) and for a stop without a state (the finished message on stderr); `2` when a choice is needed (`ask` with `options`).
+`control.py <start|status|stop|inspect> [site] [--page P] [--expect TEXT]... [--cwd DIR] [--last DOMAIN] [--root DIR] [--timeout S]`. Both take `--language <tag>` (the operator language). JSON on stdout (`started` is `false` before a process exists, `true` after; `start` also says with `launch_written` whether this call wrote `.claude/launch.json`). Exit `0` for `running-new`, `running-reused`, `not-running`, `stopped`, `page-confirmed`; `1` for every failure state (fields `code`, `message` = the finished message, `detail`) and for a stop without a state (the finished message on stderr); `2` when a choice is needed (`ask` with `options`).
 
 Site selection follows the shared rule (named > working directory > only site > last used with confirmation > ask). `status` and `stop` never use "last used" without confirmation. The port comes from the manifest (`port`), otherwise 4321 plus the position in the manifest.
 

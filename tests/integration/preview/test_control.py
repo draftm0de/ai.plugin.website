@@ -36,6 +36,7 @@ class StartStatusStopTests(ControlBase):
         root = self.project()
         code, first = run(root, "start", "--timeout", "20")
         self.assertEqual((code, first["state"]), (0, "running-new"), first)
+        self.assertTrue(first["launch_written"])
         self.assertTrue(control.http_ready(self.port))
         rec = control.read_record(control.record_file(CONTEXT, root, "site.test"))
         self.assertEqual((rec["project_root"], rec["site"], rec["port"], rec["start_id"]),
@@ -46,6 +47,7 @@ class StartStatusStopTests(ControlBase):
         # P3 reuse: same pid, same start id, no second server
         code, again = run(root, "start", "--timeout", "20")
         self.assertEqual((code, again["state"], again["pid"], again["start_id"]), (0, "running-reused", first["pid"], first["start_id"]))
+        self.assertFalse(again["launch_written"])          # the identical own entry is not rewritten
         self.assertEqual(len(control.port_listeners(self.port)), 1)
         code, st = run(root, "status")
         self.assertEqual((code, st["state"], st["pid"]), (0, "running-reused", first["pid"]))

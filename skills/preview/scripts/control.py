@@ -912,6 +912,8 @@ def run(context, args) -> dict:
     except UnsafeState as error:
         out = _base(component, root, "unsafe-state", failure=Failure('PREVIEW_STATE_UNSAFE', path=error.path), detail=str(error))
     out["selection"] = {"reason": result["reason"], "confirm": result["confirm"]}
+    if args.verb == "start":     # the skill names the changed file afterwards
+        out["launch_written"] = bool(getattr(args, "launch_written", False))
     failure = out.pop("failure", None)
     if failure:
         if getattr(args, "launch_written", False) and "changed" not in failure.facts:
