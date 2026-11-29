@@ -2,6 +2,8 @@
 name: edit
 description: Shape the minimal start page of an already set-up static website (one folder per site under the sites folder) on a concrete order, or change one named text or section of that start page. Only the start page (src/pages/index.astro) is covered; other pages, blog, new sites and publishing are not.
 allowed-tools:
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" *)'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/edit.py")'
@@ -22,6 +24,16 @@ allowed-tools:
 ## Operator language (first)
 
 Before setup/domain interaction, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language in the communication rules below. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing.
+
+## Gate
+
+Before `preflight`, read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path):
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill edit --language <operator language>
+```
+
+Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 <!-- user-communication -->
 ## Working with the person (binding)

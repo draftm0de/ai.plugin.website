@@ -55,7 +55,9 @@ class SkillTextTests(unittest.TestCase):
 
     def test_allowed_tools_are_exactly_the_narrow_patterns_of_the_call_forms(self):
         tools = re.findall(r"(?m)^  - '(.+)'$", self.front())
-        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" *)',
+        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)',
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/control.py")'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash")
@@ -63,7 +65,7 @@ class SkillTextTests(unittest.TestCase):
         self.assertTrue(calls)
         self.assertEqual({c[0] for c in calls}, {"control.py"})         # every call is covered by exactly the one python pattern
         self.assertIn('test -f "${CLAUDE_SKILL_DIR}/scripts/control.py"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 1)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 2)      # the controller and the gate
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():

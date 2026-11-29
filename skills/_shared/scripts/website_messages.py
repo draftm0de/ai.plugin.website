@@ -119,6 +119,16 @@ CATALOGUE = {
     'PROJECT_UNREADABLE': _entry(
         "the files of the project {path} cannot be read", "die Dateien des Projekts {path} nicht gelesen werden können",
         "Please check that you may read the whole project folder", "Bitte prüfe, dass du den ganzen Projektordner lesen darfst"),
+    # ---- gate before the writing skills
+    'GATE_SITE_LIST_LOST': _entry(
+        "{path} is missing although this project already holds website files",
+        "{path} fehlt, obwohl dieses Projekt schon Website-Dateien enthält",
+        "Please either restore that file or register an existing website folder with " + _call("adopt"),
+        "Bitte stelle entweder diese Datei wieder her oder registriere einen vorhandenen Website-Ordner mit " + _call("adopt")),
+    'GATE_SITE_UNKNOWN': _entry(
+        "no website matches {query}; this project has {sites}", "keine Website zu {query} passt; dieses Projekt hat {sites}",
+        "Please either name one of these websites or set up the new one with /{plugin}:setup (in Codex: ${plugin}:setup)",
+        "Bitte nenne entweder eine dieser Websites oder richte die neue mit /{plugin}:setup (in Codex: ${plugin}:setup) ein"),
     # ---- setup
     'SITE_ID_INVALID': _entry(
         "{value} is not a valid site ID (lowercase letters, digits, '-' and '.', starting and ending with a letter or digit)",

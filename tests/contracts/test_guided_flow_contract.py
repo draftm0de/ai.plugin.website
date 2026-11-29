@@ -19,7 +19,8 @@ class SkillContractTests(unittest.TestCase):
             body = text(name)
             self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "), name)
             for call in re.findall(r'python3 -B "([^"]+)"', body):
-                self.assertTrue(call.startswith("${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py"), (name, call))
+                allowed = ("flow.py",) if name == "plugin-website" else ("flow.py", "gate.py")      # R35: the writing skills ask the gate
+                self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
             self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
 
     def test_operator_language_gate_and_shared_communication_block(self):

@@ -68,6 +68,9 @@ class CompatFixtureTests(unittest.TestCase):
 
         self.assertEqual(self.read("_shared/scripts/operator_language.py"), {"operator_language": "de", "needs_choice": False})
 
+        for skill in ("brief", "design", "preview", "edit", "optimize"):      # R35: the gate stays open for such a project
+            self.assertEqual(self.read("_shared/scripts/gate.py", "atelier", "--skill", skill)["state"], "open", skill)
+
         resolved = self.read("_shared/scripts/which_site.py", "atelier")
         self.assertEqual((resolved["site"], resolved["type"], resolved["domain"]), (SITE, "astro-static", "atelier-beispiel.example"))
         self.assertEqual(resolved["consistency_unverifiable"], [])

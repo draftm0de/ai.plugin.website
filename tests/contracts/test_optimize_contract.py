@@ -94,14 +94,16 @@ class SkillTextTests(unittest.TestCase):
 
     def test_allowed_tools_are_exactly_the_narrow_patterns_of_the_call_forms(self):
         tools = re.findall(r"(?m)^  - '(.+)'$", self.front())
-        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)',
+        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)',
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py")',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/audit.py")'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash|Bash\(npm|Bash\(git")
         calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./_shared/)?scripts/\w+\.py)" (\S+)', TEXT)
-        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/which_site.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
+        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "../_shared/scripts/which_site.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
         python_patterns = [t for t in tools if t.startswith("Bash(python3")]
         for script, _ in calls:
             covering = [t for t in python_patterns if f'"${{CLAUDE_SKILL_DIR}}/{script}" *)' in t]
@@ -110,7 +112,7 @@ class SkillTextTests(unittest.TestCase):
             self.assertTrue(any(f"/{script}\"" in pattern for script, _ in calls), pattern)
         for script in ("../_shared/scripts/which_site.py", "scripts/audit.py"):
             self.assertIn(f'test -f "${{CLAUDE_SKILL_DIR}}/{script}"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 2)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 3)
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():

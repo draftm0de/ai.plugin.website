@@ -2,6 +2,8 @@
 name: preview
 description: Show a website of this repository locally - pick the site from .project/specs/website.json, start its dev server with the controller, check the served page and open the controller's address in the host's browser tool. Use when the user wants to see a site, a page or a change locally.
 allowed-tools:
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/control.py")'
 ---
@@ -20,6 +22,16 @@ Shows one site from `sites/<site-id>/` locally. Only the controller `scripts/con
 ## Operator language (first)
 
 Before setup/domain interaction, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language in the communication rules below. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing.
+
+## Gate
+
+Before `start` (also the default), read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path). `status`, `stop` and `inspect` go without it.
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill preview --language <operator language>
+```
+
+Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 <!-- user-communication -->
 ## Working with the person (binding)

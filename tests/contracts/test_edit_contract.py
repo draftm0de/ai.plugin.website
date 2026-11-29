@@ -100,14 +100,16 @@ class SkillTextTests(unittest.TestCase):
 
     def test_allowed_tools_are_exactly_the_narrow_patterns_of_the_call_forms(self):
         tools = re.findall(r"(?m)^  - '(.+)'$", self.front())
-        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" *)',
+        self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)',
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/edit.py" *)',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/edit.py")',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py")'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash|Bash\(npm|Bash\(git|Bash\(cd|Bash\(rm")
-        calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./preview/)?scripts/\w+\.py)" (\S+)', TEXT)
-        self.assertEqual({c[0] for c in calls}, {"scripts/edit.py", "../preview/scripts/control.py"})   # every call is covered by exactly one pattern
+        calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./(?:preview|_shared)/)?scripts/\w+\.py)" (\S+)', TEXT)
+        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "scripts/edit.py", "../preview/scripts/control.py"})   # every call is covered by exactly one pattern
         python_patterns = [t for t in tools if t.startswith("Bash(python3")]
         for script, _ in calls:
             covering = [t for t in python_patterns if f'"${{CLAUDE_SKILL_DIR}}/{script}" *)' in t]
@@ -116,12 +118,12 @@ class SkillTextTests(unittest.TestCase):
             self.assertTrue(any(f"/{script}\"" in pattern for script, _ in calls), pattern)
         for script in ("scripts/edit.py", "../preview/scripts/control.py"):
             self.assertIn(f'test -f "${{CLAUDE_SKILL_DIR}}/{script}"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 2)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 3)
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():
             if "scripts/" in line and line.startswith("python3"):
-                self.assertRegex(line, r'^python3 -B "\$\{CLAUDE_SKILL_DIR\}/(\.\./preview/)?scripts/\w+\.py" ')
+                self.assertRegex(line, r'^python3 -B "\$\{CLAUDE_SKILL_DIR\}/(\.\./(preview|_shared)/)?scripts/\w+\.py" ')
         self.assertNotIn("PYTHONPATH=", TEXT)
         self.assertNotIn("cd ", TEXT.replace("cd <", ""))
 

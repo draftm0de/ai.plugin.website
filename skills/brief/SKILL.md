@@ -2,6 +2,8 @@
 name: brief
 description: Work out the content direction of a static website with the person: purpose, audience, offer and message, wanted visitor action, tone, website language, materials, design direction and colour palette. Saves the brief in the selected website project, supports several feedback rounds and asks for explicit confirmation before any design variants are made.
 allowed-tools:
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py")'
 ---
@@ -20,6 +22,16 @@ allowed-tools:
 ## Operator language (first)
 
 Before any question or action, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language of everything you say to the person. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing. The language of the **website** is a different setting (brief field `site_language`) and is never derived from the operator language.
+
+## Gate
+
+Before any other step, read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path):
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill brief --language <operator language>
+```
+
+Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 <!-- user-communication -->
 ## Working with the person (binding)

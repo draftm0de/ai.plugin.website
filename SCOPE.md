@@ -437,6 +437,17 @@ Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
 Test: tests/integration/flow/test_flow_state.py
 
+## R35: Gate vor schreibenden Skills
+
+Status: confirmed
+Acceptance: `brief`, `design`, `preview`, `edit` und `optimize` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `plugin-website` und `publish` fragen das Gate nicht.
+Source: skills/_shared/scripts/gate.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Source: skills/_shared/flows/gate.md
+Test: tests/integration/shared/test_gate.py
+Test: tests/contracts/test_gate_contract.py
+Test: tests/integration/compat/test_compat_fixture.py
+
 ## Bekannte Einschränkung: edit und setup
 
 Nach einer `edit`-Änderung an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). `setup.md` und `edit.md` weisen die Zuständigkeit für die Koexistenz beide `setup` zu; eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).

@@ -2,6 +2,8 @@
 name: optimize
 description: Audit SEO and accessibility of a website in this repository (one folder per site under the sites folder), keep dated reports and a running work list of findings, and implement only the proposals the person approved. Use when the user asks about SEO, search visibility, meta tags, sitemap, social cards, accessibility checks, or before publishing new or changed pages. GEO (generative engine optimization) is not available.
 allowed-tools:
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py")'
@@ -22,6 +24,16 @@ allowed-tools:
 ## Operator language (first)
 
 Before setup/domain interaction, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language in the communication rules below. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing.
+
+## Gate
+
+Before any other step, read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path):
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill optimize --language <operator language>
+```
+
+Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 <!-- user-communication -->
 ## Working with the person (binding)

@@ -2,6 +2,8 @@
 name: design
 description: Make at least two clearly different start page prototypes from a confirmed website brief, compare them locally, take feedback, revise or combine them, and record the explicit approval of one concrete revision and layout. Prototypes are stored outside the website and never replace the existing start page.
 allowed-tools:
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py")'
 ---
@@ -20,6 +22,16 @@ allowed-tools:
 ## Operator language (first)
 
 Before any question or action, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language of everything you say to the person. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing. The language of the **website** is a different setting (brief field `site_language`) and is never derived from the operator language.
+
+## Gate
+
+Before any other step, read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path):
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill design --language <operator language>
+```
+
+Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 <!-- user-communication -->
 ## Working with the person (binding)

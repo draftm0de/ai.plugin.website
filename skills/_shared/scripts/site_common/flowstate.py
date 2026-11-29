@@ -31,6 +31,7 @@ from messages_base import Failure
 
 from . import consistency
 from . import manifest as manifest_lib
+from . import sites
 
 SCHEMA_VERSION = 1
 BASE = Path(".project") / "website"
@@ -460,6 +461,31 @@ def setup_state(context, root: Path, site: str) -> dict:
     if problems:
         return {"state": "contradictory", "problems": problems, "unverifiable": unverifiable, "component": component}
     return {"state": "complete", "problems": [], "unverifiable": unverifiable, "component": component}
+
+
+def require_set_up(context, root: Path, query=None, cwd=None, last=None) -> tuple:
+    """The gate before a writing skill (R35): the selected site is registered in a readable manifest, its folder exists and its
+    domain configuration agrees. Returns (resolver result, unverifiable notes); otherwise a Failure or Ask. Read-only.
+
+    Deliberately not `setup_state == complete`: an adopted site without package or start page is set up too; what a skill needs
+    beyond the registration is checked by that skill."""
+    root = Path(root)
+    manifest_file = root / manifest_lib.SPECS / manifest_lib.FILE
+    if not manifest_file.is_file():
+        if existing_artifacts(root):      # not a new project: the list got lost
+            raise Failure('GATE_SITE_LIST_LOST', path=str(manifest_file))
+        raise Failure('SITE_LIST_MISSING', path=str(manifest_file))
+    components = sites.load(context, root)
+    try:
+        result = sites.resolve(components, root, query, cwd, last)
+    except Failure as failure:
+        if failure.code != 'SITE_UNKNOWN':
+            raise
+        raise Failure('GATE_SITE_UNKNOWN', **failure.facts) from None
+    component = result["component"]
+    if not (root / component["path"]).is_dir():
+        raise Failure('SITE_FOLDER_MISSING', path=str(root / component["path"]))
+    return result, manifest_lib.require_consistent(root, component)
 
 
 def _brief_current(root: Path, site: str):
