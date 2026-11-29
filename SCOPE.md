@@ -282,11 +282,13 @@ Test: tests/native/website/test_real_tools.py
 ## R9: setup – übernehmen, prüfen, Ablehnungen
 
 Status: confirmed
-Acceptance: `setup adopt <site-id>` registriert einen vorhandenen statischen Ordner und ändert keine Datei darin (Baumhash vor und nach dem Lauf gleich); blockierende Befunde (fehlende oder ungültige `package.json`, kein `build`-Skript, nicht ignorierte Build-Ausgabe, fehlender Ordner oder Symlink) ergeben `invalid` ohne Änderung, Warnungen werden gemeldet und nicht repariert; `setup verify <site-id>` führt Installation, Build und Prüfung mit echten Exit-Codes aus, regeneriert und überschreibt keine Site-Datei und meldet geänderte erzeugte Dateien als `modified (kept)`; mit `--build` laufen dieselben drei Schritte; `update`, `--add-missing`, `--regenerate`, `--adopt-edits`, `plan` ohne Operation sowie der Typ `astro` und die entfernten Docker-Optionen werden abgelehnt und nie übersetzt.
+Acceptance: `setup adopt <site-id>` registriert einen vorhandenen statischen Ordner und ändert keine Datei darin (Baumhash vor und nach dem Lauf gleich); blockierende Befunde (fehlende oder ungültige `package.json`, kein `build`-Skript, nicht ignorierte Build-Ausgabe, fehlender Ordner oder Symlink) ergeben `invalid` ohne Änderung, Warnungen werden gemeldet und nicht repariert; `setup verify <site-id>` führt Installation, Build und Prüfung mit echten Exit-Codes aus, regeneriert und überschreibt keine Site-Datei und meldet geänderte erzeugte Dateien als `modified (kept)`; mit `--build` laufen dieselben drei Schritte; `update`, `--add-missing`, `--regenerate`, `--adopt-edits`, `plan` ohne Operation sowie der Typ `astro` und die entfernten Docker-Optionen werden abgelehnt und nie übersetzt. Nennt der Auftrag die Installation nicht, nennt der Skill vor `verify` bzw. `--build` die Installation und `package-lock.json` und wartet auf ein Ja; Zustände und Exit-Codes des Befehls bleiben.
 Source: skills/setup/scripts/static_setup.py
+Source: skills/setup/SKILL.md
 Test: tests/integration/setup/test_static_adopt.py
 Test: tests/integration/setup/test_static_create.py
 Test: tests/integration/setup/test_entrypoints.py
+Test: tests/contracts/test_style_contract.py
 
 ## Skill preview
 
