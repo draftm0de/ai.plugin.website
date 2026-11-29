@@ -8,6 +8,7 @@ from tests.support import setup_paths as helpers  # noqa: F401  (sets up sys.pat
 import ownership
 from tests.support import setup_helpers as h
 import static_setup
+from tests.support.context import CONTEXT
 
 
 def adopt(root, domain="adopted.example", runner=None, **kw):
@@ -175,7 +176,7 @@ class SchemaProtectionTests(unittest.TestCase):
         self.assertEqual(h.snapshot(root), before)
 
     def test_modified_current_schema_is_a_conflict(self):
-        root = self.project_with_schema(static_setup.load_schema_bytes().replace(b'"astro-static"', b'"astro-static", "other"'))
+        root = self.project_with_schema(static_setup.load_schema_bytes(CONTEXT).replace(b'"astro-static"', b'"astro-static", "other"'))
         before = h.snapshot(root)
         result = static_setup.execute(h.opts("create", "new.example", root), h.FakeRunner())
         self.assertEqual(result["state"], "conflict")
@@ -197,18 +198,18 @@ class SchemaProtectionTests(unittest.TestCase):
         self.assertIn("managed file, unmodified", change["reason"])
         result = static_setup.execute(h.opts("create", "second.example", root), h.FakeRunner())
         self.assertEqual(result["state"], "created", result)
-        self.assertEqual(schema.read_bytes(), static_setup.load_schema_bytes())
+        self.assertEqual(schema.read_bytes(), static_setup.load_schema_bytes(CONTEXT))
         self.assertEqual(h.record_of(root)["project_files"][".project/specs/website.schema.json"]["sha256"],
-                         ownership.sha256(static_setup.load_schema_bytes()))
+                         ownership.sha256(static_setup.load_schema_bytes(CONTEXT)))
 
     def test_project_written_by_setup_is_valid_for_the_current_validators(self):
         """Fictional replacement of the former test against a real website project: a project produced by setup itself."""
         root = h.repo()
         static_setup.execute(h.opts("create", "first.example", root), h.FakeRunner())
         schema_file = root / ".project/specs/website.schema.json"
-        self.assertEqual(schema_file.read_bytes(), static_setup.load_schema_bytes())      # the project copy IS the plugin schema
+        self.assertEqual(schema_file.read_bytes(), static_setup.load_schema_bytes(CONTEXT))      # the project copy IS the plugin schema
         data = h.manifest_of(root)
-        self.assertEqual(static_setup.manifest.problems(data, schema_file, ["astro-static"]), [])
+        self.assertEqual(static_setup.manifest.problems(CONTEXT, data, schema_file, ["astro-static"]), [])
         self.assertEqual({c["type"] for c in data["components"]}, {"astro-static"})
         for removed in ("registry", "retention"):
             self.assertNotIn(removed, data)
@@ -217,7 +218,7 @@ class SchemaProtectionTests(unittest.TestCase):
         self.assertEqual(plan["state"], "planned", plan)
 
     def test_a_manifest_with_the_removed_type_is_rejected_not_migrated(self):
-        root = self.project_with_schema(static_setup.load_schema_bytes())
+        root = self.project_with_schema(static_setup.load_schema_bytes(CONTEXT))
         old = {"version": 2, "components": [{"name": "old.example", "path": "sites/old.example", "type": "astro",
                                               "serve": {"mode": "behind-proxy", "network": "public"}}]}
         (root / ".project/specs/website.json").write_text(json.dumps(old, indent=2) + "\n")
@@ -231,7 +232,7 @@ class SchemaProtectionTests(unittest.TestCase):
         root = h.repo()
         static_setup.execute(h.opts("create", root=root), h.FakeRunner())
         schema = json.loads((root / ".project/specs/website.schema.json").read_text())
-        self.assertEqual(static_setup.manifest.problems(h.manifest_of(root), schema, ["astro-static"]), [])
+        self.assertEqual(static_setup.manifest.problems(CONTEXT, h.manifest_of(root), schema, ["astro-static"]), [])
         self.assertNotIn("registry", h.manifest_of(root))
 
 

@@ -8,12 +8,13 @@ from tests.support import flow_helpers as f
 from tests.support import setup_helpers as h
 from site_common import flowstate
 from messages_base import Failure
+from tests.support.context import CONTEXT
 
 SITE = f.SITE
 
 
 def status(root):
-    return flowstate.derive(root, SITE)
+    return flowstate.derive(CONTEXT, root, SITE)
 
 
 class EntryAndStatusTests(unittest.TestCase):
@@ -47,7 +48,7 @@ class EntryAndStatusTests(unittest.TestCase):
         self.assertTrue(any("evil.example" in p for p in derived["setup"]["problems"]))
         self.assertEqual(h.snapshot(root), before)
         with self.assertRaises(Failure):
-            flowstate.design_new(root, SITE)
+            flowstate.design_new(CONTEXT, root, SITE)
 
     def test_version_1_manifest_is_contradictory_not_empty(self):
         root = f.project()
@@ -60,7 +61,7 @@ class EntryAndStatusTests(unittest.TestCase):
 
     def test_unknown_site_is_missing_not_empty_project(self):
         root = f.project()
-        derived = flowstate.derive(root, "other-site")
+        derived = flowstate.derive(CONTEXT, root, "other-site")
         self.assertEqual((derived["setup"]["state"], derived["next_step"]), ("missing", "setup"))
 
 
@@ -114,15 +115,15 @@ class DesignTests(unittest.TestCase):
     def test_no_design_before_a_confirmed_brief(self):
         root = f.project()
         with self.assertRaises(Failure):
-            flowstate.design_new(root, SITE)
+            flowstate.design_new(CONTEXT, root, SITE)
         flowstate.brief_save(root, SITE, f.brief())
         with self.assertRaises(Failure):
-            flowstate.design_new(root, SITE)
+            flowstate.design_new(CONTEXT, root, SITE)
 
     def test_two_distinct_variants_register_and_leave_the_site_untouched(self):
         root = f.confirmed_project()
         site_before = h.sub(h.snapshot(root), "sites")
-        self.assertEqual(flowstate.design_new(root, SITE)["state"], "created")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["state"], "created")
         f.write_variants(root, 1)
         result = flowstate.design_register(root, SITE, 1)
         self.assertEqual((result["state"], result["variants"]), ("registered", ["A", "B"]))
@@ -141,7 +142,7 @@ class DesignTests(unittest.TestCase):
 
     def test_one_variant_or_a_colour_change_is_not_two_directions(self):
         root = f.confirmed_project()
-        flowstate.design_new(root, SITE)
+        flowstate.design_new(CONTEXT, root, SITE)
         f.write_variants(root, 1, names=("A",))
         with self.assertRaises(Failure) as one:
             flowstate.design_register(root, SITE, 1)
@@ -154,7 +155,7 @@ class DesignTests(unittest.TestCase):
 
     def test_prototype_content_rules(self):
         root = f.confirmed_project()
-        flowstate.design_new(root, SITE)
+        flowstate.design_new(CONTEXT, root, SITE)
         cases = {
             "lorem": f.page_a(extra="<p>Lorem ipsum dolor sit amet</p>"),
             "price": f.page_a(extra="<section><h2>Preise</h2><p>Eine Stunde 80 €</p></section>"),
@@ -178,11 +179,11 @@ class DesignTests(unittest.TestCase):
         root = f.with_variants()
         before = (root / ".project/website" / SITE / "design/r001/B.html").read_bytes()
         with self.assertRaises(Failure):
-            flowstate.design_new(root, SITE)                                  # a new revision needs feedback first
+            flowstate.design_new(CONTEXT, root, SITE)                                  # a new revision needs feedback first
         flowstate.design_feedback(root, SITE, "B gefällt mir, aber die Navigation links ist zu dunkel.")
         self.assertEqual(status(root)["design"]["state"], "revising")
         self.assertEqual(status(root)["next_step"], "design-revise")
-        self.assertEqual(flowstate.design_new(root, SITE, "Navigation heller")["revision"], 2)
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE, "Navigation heller")["revision"], 2)
         f.write_variants(root, 2, a=f.page_a(), b=f.page_b(extra="<aside><p>heller</p></aside>"))
         flowstate.design_register(root, SITE, 2)
         derived = status(root)
@@ -194,8 +195,8 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(flowstate.design_register(root, SITE, 1)["state"], "unchanged")
         self.assertEqual(len(status(root)["design"]["variants"]), 2)
         flowstate.design_feedback(root, SITE, "mehr Weißraum")
-        first = flowstate.design_new(root, SITE)
-        self.assertEqual(flowstate.design_new(root, SITE)["state"], "resumed")
+        first = flowstate.design_new(CONTEXT, root, SITE)
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["state"], "resumed")
         self.assertEqual(first["revision"], 2)
 
     def test_registered_variant_changed_afterwards_is_damage_not_a_silent_edit(self):
@@ -206,7 +207,7 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(derived["design"]["state"], "damaged")
         self.assertEqual(derived["next_step"], "report-damaged-state")
         with self.assertRaises(Failure):
-            flowstate.design_approve(root, SITE, 1, "A", "ja")
+            flowstate.design_approve(CONTEXT, root, SITE, 1, "A", "ja")
         with self.assertRaises(Failure):
             flowstate.design_register(root, SITE, 1)
 
@@ -215,57 +216,57 @@ class ApprovalAndImplementationTests(unittest.TestCase):
     def test_a_preference_is_not_an_approval_and_nothing_is_implemented_before_it(self):
         root = f.with_variants()
         with self.assertRaises(Failure):
-            flowstate.design_approve(root, SITE, 1, "B", "")
+            flowstate.design_approve(CONTEXT, root, SITE, 1, "B", "")
         with self.assertRaises(Failure):
-            flowstate.implement_start(root, SITE)
+            flowstate.implement_start(CONTEXT, root, SITE)
         self.assertEqual(status(root)["design"]["state"], "variants")
         self.assertEqual(status(root)["implementation"]["state"], "missing")
 
     def test_approval_is_bound_to_the_shown_revision_and_variant(self):
         root = f.with_variants()
         with self.assertRaises(Failure):
-            flowstate.design_approve(root, SITE, 2, "B", "ja")                # not a shown revision
+            flowstate.design_approve(CONTEXT, root, SITE, 2, "B", "ja")                # not a shown revision
         with self.assertRaises(Failure):
-            flowstate.design_approve(root, SITE, 1, "C", "ja")                # no such variant
-        self.assertEqual(flowstate.design_approve(root, SITE, 1, "B", "Ja, Revision 1 B")["state"], "approved")
-        self.assertEqual(flowstate.design_approve(root, SITE, 1, "B", "Ja, Revision 1 B")["state"], "unchanged")
+            flowstate.design_approve(CONTEXT, root, SITE, 1, "C", "ja")                # no such variant
+        self.assertEqual(flowstate.design_approve(CONTEXT, root, SITE, 1, "B", "Ja, Revision 1 B")["state"], "approved")
+        self.assertEqual(flowstate.design_approve(CONTEXT, root, SITE, 1, "B", "Ja, Revision 1 B")["state"], "unchanged")
         self.assertEqual((status(root)["design"]["state"], status(root)["next_step"]), ("approved", "implement"))
         flowstate.design_feedback(root, SITE, "doch noch eine Änderung")
-        flowstate.design_new(root, SITE)
+        flowstate.design_new(CONTEXT, root, SITE)
         f.write_variants(root, 2, b=f.page_b(extra="<aside><p>neu</p></aside>"))
         flowstate.design_register(root, SITE, 2)
         derived = status(root)
         self.assertTrue(derived["design"]["approval"]["stale"])               # newer revision: the old approval no longer applies
         self.assertEqual((derived["design"]["state"], derived["next_step"]), ("variants", "design-choose"))
         with self.assertRaises(Failure):
-            flowstate.implement_start(root, SITE)
+            flowstate.implement_start(CONTEXT, root, SITE)
 
     def test_implementation_records_checks_bound_to_the_content(self):
         root = f.approved_project()
         page = f.index_path(root)
-        started = flowstate.implement_start(root, SITE)
+        started = flowstate.implement_start(CONTEXT, root, SITE)
         self.assertEqual(started["state"], "started")
-        self.assertEqual(flowstate.implement_start(root, SITE)["state"], "resumed")      # idempotent re-entry
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "resumed")      # idempotent re-entry
         with self.assertRaises(Failure):
-            flowstate.implement_finish(root, SITE, f.edit_session(self, root, write=False))      # a session without a write proves nothing
+            flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, write=False))      # a session without a write proves nothing
         self.assertEqual(status(root)["implementation"]["state"], "started")
         folder = f.edit_session(self, root, "\n<!-- design B -->\n")
-        self.assertEqual(flowstate.implement_finish(root, SITE, folder)["state"], "implemented")
+        self.assertEqual(flowstate.implement_finish(CONTEXT, root, SITE, folder)["state"], "implemented")
         self.assertEqual(status(root)["implementation"]["state"], "done")
         self.assertEqual(status(root)["next_step"], "checks")
         sha = flowstate.sha256(page.read_bytes())
         good = {"state": "checked", "build": {"exit": 0}, "check": {"exit": 0}, "checked_sha": sha}
         with self.assertRaises(Failure):
-            flowstate.record_checks(root, SITE, {**good, "checked_sha": "0" * 64})
+            flowstate.record_checks(CONTEXT, root, SITE, {**good, "checked_sha": "0" * 64})
         with self.assertRaises(Failure):
-            flowstate.record_checks(root, SITE, good, "passed", "")
-        flowstate.record_checks(root, SITE, good, "open")
+            flowstate.record_checks(CONTEXT, root, SITE, good, "passed", "")
+        flowstate.record_checks(CONTEXT, root, SITE, good, "open")
         self.assertEqual(status(root)["checks"], {"technical": "passed", "visual": "open"})
         self.assertEqual(status(root)["next_step"], "checks")                   # the visual check is still open
-        flowstate.record_checks(root, SITE, good, "passed", "Startseite im Browser angesehen")
+        flowstate.record_checks(CONTEXT, root, SITE, good, "passed", "Startseite im Browser angesehen")
         self.assertEqual(status(root)["next_step"], "done")
-        self.assertEqual(flowstate.implement_start(root, SITE)["state"], "already-implemented")
-        flowstate.record_checks(root, SITE, {**good, "state": "failed", "build": {"exit": 1}}, "passed", "gesehen")
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "already-implemented")
+        flowstate.record_checks(CONTEXT, root, SITE, {**good, "state": "failed", "build": {"exit": 1}}, "passed", "gesehen")
         self.assertEqual(status(root)["checks"]["technical"], "failed")
         self.assertNotEqual(status(root)["next_step"], "done")
 
@@ -275,29 +276,29 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         page.write_text(page.read_text() + "\n<!-- my own change -->\n")
         mine = page.read_bytes()
         with self.assertRaises(Failure) as error:
-            flowstate.implement_start(root, SITE)
+            flowstate.implement_start(CONTEXT, root, SITE)
         self.assertEqual(error.exception.code, "PAGE_CHANGED")
         self.assertEqual(page.read_bytes(), mine)
-        self.assertEqual(flowstate.implement_start(root, SITE, accept_current_page=True)["state"], "started")
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE, accept_current_page=True)["state"], "started")
 
     def test_a_change_after_the_implementation_is_reported_and_checks_become_outdated(self):
         root = f.approved_project()
         page = f.index_path(root)
-        flowstate.implement_start(root, SITE)
-        flowstate.implement_finish(root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
+        flowstate.implement_start(CONTEXT, root, SITE)
+        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
         sha = flowstate.sha256(page.read_bytes())
-        flowstate.record_checks(root, SITE, {"state": "checked", "build": {"exit": 0}, "check": {"exit": 0}, "checked_sha": sha}, "passed", "gesehen")
+        flowstate.record_checks(CONTEXT, root, SITE, {"state": "checked", "build": {"exit": 0}, "check": {"exit": 0}, "checked_sha": sha}, "passed", "gesehen")
         page.write_text(page.read_text() + "<!-- later -->\n")
         derived = status(root)
         self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("user-changed", "resolve-user-change"))
         with self.assertRaises(Failure):
-            flowstate.implement_start(root, SITE)
+            flowstate.implement_start(CONTEXT, root, SITE)
 
     def test_brief_change_marks_everything_stale_and_deletes_nothing(self):
         root = f.approved_project()
         page = f.index_path(root)
-        flowstate.implement_start(root, SITE)
-        flowstate.implement_finish(root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
+        flowstate.implement_start(CONTEXT, root, SITE)
+        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
         designs = {str(p): p.read_bytes() for p in (root / ".project/website" / SITE / "design").rglob("*") if p.is_file()}
         written = page.read_bytes()
         flowstate.brief_save(root, SITE, f.brief(tone=f.field("sachlich und knapp")))
@@ -310,11 +311,11 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         self.assertEqual({str(p): p.read_bytes() for p in (root / ".project/website" / SITE / "design").rglob("*") if p.is_file()}, designs)
         self.assertEqual(page.read_bytes(), written)
         with self.assertRaises(Failure):
-            flowstate.design_new(root, SITE)                                    # needs the changed brief to be confirmed again
+            flowstate.design_new(CONTEXT, root, SITE)                                    # needs the changed brief to be confirmed again
         flowstate.brief_confirm(root, SITE, "Ja, so")
         self.assertEqual(status(root)["next_step"], "design")                   # old variants stay but are stale
         flowstate.design_feedback(root, SITE, "an das neue Briefing anpassen")
-        self.assertEqual(flowstate.design_new(root, SITE)["revision"], 2)
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
 
     def test_exact_file_existence_proves_nothing(self):
         root = f.with_variants()

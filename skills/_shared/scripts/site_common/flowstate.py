@@ -421,7 +421,7 @@ def existing_artifacts(root: Path, site: str = None) -> list:
     return found
 
 
-def setup_state(root: Path, site: str) -> dict:
+def setup_state(context, root: Path, site: str) -> dict:
     """missing | complete | contradictory, from the manifest, the configuration and the site folder (not from one file's existence)."""
     root = Path(root)
     manifest_file = root / manifest_lib.SPECS / manifest_lib.FILE
@@ -434,7 +434,7 @@ def setup_state(root: Path, site: str) -> dict:
         return {"state": "missing", "problems": []}
     try:
         data = manifest_lib.load(manifest_file)
-        errors = manifest_lib.problems(data, root / manifest_lib.SPECS / manifest_lib.SCHEMA)
+        errors = manifest_lib.problems(context, data, root / manifest_lib.SPECS / manifest_lib.SCHEMA)
     except Failure as error:
         return {"state": "contradictory", "problems": [_reason(error)]}
     if errors:
@@ -474,10 +474,10 @@ def _brief_current(root: Path, site: str):
     return document, sha256(raw), raw
 
 
-def derive(root: Path, site: str) -> dict:
+def derive(context, root: Path, site: str) -> dict:
     """The complete derived state of one site. Read-only."""
     root = Path(root)
-    result = {"site": site, "setup": setup_state(root, site), "problems": [], "stale": []}
+    result = {"site": site, "setup": setup_state(context, root, site), "problems": [], "stale": []}
     record, problem = load_record(root, site)
     if problem:
         result.update(state="unreadable", next_step="report-damaged-state", problems=[problem])
@@ -742,11 +742,11 @@ def _require_confirmed_brief(root, site, record):
     return document, sha
 
 
-def design_new(root: Path, site: str, feedback: str = None) -> dict:
+def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
     """Create (or resume) the directory of the next design revision. Earlier revisions stay untouched."""
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
-    if setup_state(root, site)["state"] != "complete":
+    if setup_state(context, root, site)["state"] != "complete":
         raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; no design revision is started.")
     revisions = record["design"]["revisions"]
     folder = project_dir(root, site) / "design"
@@ -945,12 +945,12 @@ def design_feedback(root: Path, site: str, text: str) -> dict:
     return {"state": "recorded", "revision": number}
 
 
-def design_approve(root: Path, site: str, revision: int, variant: str, statement: str) -> dict:
+def design_approve(context, root: Path, site: str, revision: int, variant: str, statement: str) -> dict:
     if not statement or not statement.strip():
         raise Failure('STATEMENT_NEEDED', detail="an approval needs the person's explicit statement (--statement). 'Variant B pleases me more' is a preference, not an approval of a revision.")
     record = _require_writable(root, site)
     _require_confirmed_brief(root, site, record)
-    setup = setup_state(root, site)
+    setup = setup_state(context, root, site)
     if setup["state"] != "complete":
         raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; nothing is approved.")
     revisions = record["design"]["revisions"]
@@ -976,8 +976,8 @@ def design_approve(root: Path, site: str, revision: int, variant: str, statement
     return {"state": "approved", "revision": revision, "variant": variant}
 
 
-def _valid_approval(root, site, record):
-    derived_result = {"setup": setup_state(root, site), "problems": [], "stale": []}
+def _valid_approval(context, root, site, record):
+    derived_result = {"setup": setup_state(context, root, site), "problems": [], "stale": []}
     brief_state = _derive_brief(root, site, record, derived_result)
     design_state = _derive_design(root, site, record, brief_state, derived_result)
     if design_state.get("state") != "approved":
@@ -985,9 +985,9 @@ def _valid_approval(root, site, record):
     return record["design"]["approval"], derived_result["setup"]["component"]
 
 
-def implement_start(root: Path, site: str, accept_current_page: bool = False) -> dict:
+def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:
     record = _require_writable(root, site)
-    approval, component = _valid_approval(root, site, record)
+    approval, component = _valid_approval(context, root, site, record)
     current = _index_sha(root, component)
     impl = record["implementation"]
     same = impl and impl["approval_revision"] == approval["revision"] and impl["variant_sha256"] == approval["variant_sha256"]
@@ -1022,14 +1022,14 @@ def implement_start(root: Path, site: str, accept_current_page: bool = False) ->
 EDIT_FILE = "src/pages/index.astro"
 
 
-def _edit_session_proof(root: Path, component: dict, impl: dict, folder, current: str) -> dict:
+def _edit_session_proof(context, root: Path, component: dict, impl: dict, folder, current: str) -> dict:
     """Read the state of an `edit` session (the folder `edit.py begin` returned) and check that it is the session of THIS implementation:
     same project and site, started from the recorded start state, at least one write of its own, and the last write is the current page.
     Plain consistency checks of edit's own record, no cryptography: edit.py is the only writer of that record. Read-only."""
     path = Path(folder)
     if not path.is_absolute() or os.path.islink(path) or not path.is_dir():
         raise Failure('EDIT_SESSION_FOLDER', path=str(folder), detail=f"--edit-state {folder} is not an edit session folder (absolute path of the folder `edit.py begin` returned).")
-    area = Path(os.path.realpath(Path(tempfile.gettempdir()) / "website-manager" / sha256(str(Path(root).resolve()).encode())[:12]))
+    area = Path(os.path.realpath(context.temp_area / sha256(str(Path(root).resolve()).encode())[:12]))
     if Path(os.path.realpath(path)).parent != area:
         raise Failure('EDIT_SESSION_FOREIGN', path=str(folder), detail="that edit session does not belong to this project (it is not in the project's own session area).")
     index = path / "index.json"
@@ -1063,10 +1063,10 @@ def _edit_session_proof(root: Path, component: dict, impl: dict, folder, current
     return {"folder": path.name, "original_sha256": state["original_sha"], "writes": len(writes)}
 
 
-def implement_finish(root: Path, site: str, edit_state: str = None) -> dict:
+def implement_finish(context, root: Path, site: str, edit_state: str = None) -> dict:
     """Record the implementation as done, bound to this implementation, project, site, start hash and a proven write of an `edit` session."""
     record = _require_writable(root, site)
-    approval, component = _valid_approval(root, site, record)
+    approval, component = _valid_approval(context, root, site, record)
     impl = record["implementation"]
     if not impl or impl["approval_revision"] != approval["revision"] or impl["variant_sha256"] != approval["variant_sha256"]:
         raise Failure('IMPLEMENTATION_NOT_STARTED', detail="no implementation is started for the current approval")
@@ -1080,17 +1080,17 @@ def implement_finish(root: Path, site: str, edit_state: str = None) -> dict:
     if not edit_state:
         raise Failure('EDIT_SESSION_NEEDED', detail="an `edit` session of this implementation is needed (--edit-state: the folder `edit.py begin` returned; finish this record "
                    "before `edit.py finish`, which removes that folder).")
-    session = _edit_session_proof(root, component, impl, edit_state, current)
+    session = _edit_session_proof(context, root, component, impl, edit_state, current)
     impl.update(status="done", result_sha256=current, edit_session=session)
     record["checks"] = None
     save_record(root, site, record)
     return {"state": "implemented", "result_sha256": current, "edit_session": session}
 
 
-def record_checks(root: Path, site: str, technical_evidence: dict = None, visual: str = "open", visual_note: str = "") -> dict:
+def record_checks(context, root: Path, site: str, technical_evidence: dict = None, visual: str = "open", visual_note: str = "") -> dict:
     """technical: only from an `edit.py check` result bound to the current page content. visual: reported by the person/agent."""
     record = _require_writable(root, site)
-    derived = derive(root, site)
+    derived = derive(context, root, site)
     if derived["implementation"].get("state") != "done":
         raise Failure('IMPLEMENTATION_NOT_DONE', detail="the implementation is not recorded as done; checks are not recorded")
     current = _index_sha(root, derived["setup"]["component"])

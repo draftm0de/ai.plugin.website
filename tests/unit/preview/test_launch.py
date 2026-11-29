@@ -5,13 +5,14 @@ from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import preview_helpers as helpers
 import preview
+from tests.support.context import CONTEXT
 from tests.support.message_output import without_detail
 
 
-def call(root, *argv):
+def call(root, *argv, context=None):
     out = io.StringIO()
     with redirect_stdout(out), redirect_stderr(out):
-        code = preview.main(["--root", str(root), *argv])
+        code = preview.main(["--root", str(root), *argv], context=context)
     return code, out.getvalue()
 
 
@@ -119,12 +120,15 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn("astro-static", out)
 
     def test_type_without_preview_template_is_reported_as_an_incomplete_plugin(self):
+        import dataclasses
         import tempfile
         from pathlib import Path
-        from unittest import mock
         root = helpers.make_repo(helpers.STATIC_ONLY, ("static.example",))
-        with mock.patch.object(preview, "RES", Path(tempfile.mkdtemp())):
-            code, out = call(root)
+        plugin = Path(tempfile.mkdtemp())                     # a plugin with its schema but without any preview template
+        incomplete = dataclasses.replace(CONTEXT, root=plugin)
+        incomplete.schema.parent.mkdir(parents=True)
+        incomplete.schema.write_bytes(CONTEXT.schema.read_bytes())
+        code, out = call(root, context=incomplete)
         self.assertEqual(code, 1)
         self.assertIn("the plugin installation is incomplete", out)
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from tests.support import setup_paths as sp
 from tests.support import setup_helpers as h
 import static_setup
+from tests.support.context import CONTEXT
 
 SKILLS = sp.ROOT / "skills"
 RESOLVER = SKILLS / "_shared/scripts/which_site.py"
@@ -122,7 +123,7 @@ class SetDomainTests(unittest.TestCase):
         create(self.root, "physio-wien")
 
     def set_domain(self, domain="demo-a.com", plan=False):
-        return static_setup.set_domain(static_setup.Options("set-domain", "physio-wien", root=str(self.root), domain=domain), plan_only_mode=plan)
+        return static_setup.set_domain(static_setup.Options("set-domain", "physio-wien", context=CONTEXT, root=str(self.root), domain=domain), plan_only_mode=plan)
 
     def test_identity_path_port_and_record_keys_survive(self):
         before_comp = manifest(self.root)
@@ -283,7 +284,7 @@ class DomainlessLocalWorkTests(unittest.TestCase):
     def test_setup_verify_runs_on_a_domainless_project(self):
         root = project()
         create(root, "physio-wien")
-        result = static_setup.verify(static_setup.Options("verify", "physio-wien", root=str(root)), h.FakeRunner())
+        result = static_setup.verify(static_setup.Options("verify", "physio-wien", context=CONTEXT, root=str(root)), h.FakeRunner())
         self.assertEqual((result["state"], result["exit"]), ("verified", 0), result)
 
 

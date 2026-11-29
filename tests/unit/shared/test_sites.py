@@ -10,12 +10,13 @@ from site_common import sites  # noqa: E402
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
+from tests.support.context import CONTEXT  # noqa: E402
 
 
 class ResolveTests(unittest.TestCase):
     def setUp(self):
         self.root = P.make_project()
-        self.components = sites.load(self.root)
+        self.components = sites.load(CONTEXT, self.root)
 
     def name(self, **kw):
         return sites.resolve(self.components, self.root, **kw)["component"]["name"]
@@ -56,12 +57,12 @@ class ResolveTests(unittest.TestCase):
 
     def test_single_site_needs_no_question(self):
         root = P.make_project(P.ONE_SITE, ("alpha.example",))
-        result = sites.resolve(sites.load(root), root)
+        result = sites.resolve(sites.load(CONTEXT, root), root)
         self.assertEqual((result["component"]["name"], result["reason"], result["confirm"]), ("alpha.example", "only site", False))
 
     def test_missing_manifest_stops_and_names_the_setup_skill(self):
         with self.assertRaises(Failure) as ctx:
-            sites.load(Path(tempfile.mkdtemp()))
+            sites.load(CONTEXT, Path(tempfile.mkdtemp()))
         self.assertEqual(ctx.exception.code, "SITE_LIST_MISSING")
         text = website_messages.message(ctx.exception, "en", "website-manager", "preview")
         self.assertIn("/website-manager:setup", text)
@@ -70,13 +71,13 @@ class ResolveTests(unittest.TestCase):
     def test_invalid_manifest_stops_before_any_selection(self):
         root = P.make_project({"version": 2, "components": [{**P.component("a.example"), "type": "astro"}]}, ("a.example",))
         with self.assertRaises(Failure) as ctx:
-            sites.load(root)
+            sites.load(CONTEXT, root)
         self.assertEqual((ctx.exception.code, ctx.exception.facts["value"]), ("SITE_LIST_KIND", "astro"))
 
     def test_empty_component_list_stops(self):
         root = P.make_project({"version": 2, "components": []}, ())
         with self.assertRaises(Failure):
-            sites.load(root)
+            sites.load(CONTEXT, root)
 
 
 class ErrorClassTests(unittest.TestCase):

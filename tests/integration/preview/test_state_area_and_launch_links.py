@@ -20,6 +20,7 @@ from tests.support import preview_helpers as helpers
 from tests.support.preview_process import AccessSpy, ControlBase, run
 from tests.unit.preview.test_launch_links import CASES, LaunchLinkCases, tree
 import control
+from tests.support.context import CONTEXT
 
 
 class StateAreaBase(ControlBase):
@@ -140,7 +141,7 @@ class StateAreaLinkTests(StateAreaBase):
     def test_helpers_refuse_to_touch_files_in_an_unsafe_area_directly(self):
         root = self.project()
         self.plant(root, "project-link", False)
-        rfile = control.record_file(root, "site.test")
+        rfile = control.record_file(CONTEXT, root, "site.test")
         log = rfile.parent / "preview-site.test-fictional.log"
         with AccessSpy(self.external) as spy:
             with self.assertRaises(control.UnsafeState):
@@ -150,7 +151,7 @@ class StateAreaLinkTests(StateAreaBase):
             self.assertFalse(control.remove_own(log))
             self.assertFalse(control.remove_own(rfile))
             self.assertEqual(control.log_tail(log), [])
-            self.assertIsNone(control.own_log_path(root, {"log": str(log)}))
+            self.assertIsNone(control.own_log_path(CONTEXT, root, {"log": str(log)}))
         self.assertEqual(spy.hits, [])
 
     def tearDownStateArea(self):

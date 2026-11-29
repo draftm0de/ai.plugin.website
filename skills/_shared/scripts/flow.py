@@ -24,8 +24,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import website_messages  # noqa: E402
-from messages_base import Failure, plugin_name_from  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common import flowstate, sites  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
 SKILLS = ("plugin-website", "brief", "design")     # the skills that run the flow; the first is the default
@@ -63,13 +64,13 @@ def configure(p):
             s.add_argument("--visual-note", default="")
 
 
-def site_id(root: Path, query, allow_missing=False):
+def site_id(context, root: Path, query, allow_missing=False):
     manifest_file = root / ".project" / "specs" / "website.json"
     if not manifest_file.is_file():
         if allow_missing:
             return None
         raise Failure('SITE_LIST_MISSING', path=str(manifest_file))
-    return sites.resolve(sites.load(root), root, query, None, None)["component"]["name"]
+    return sites.resolve(sites.load(context, root), root, query, None, None)["component"]["name"]
 
 
 def _read_json(name):
@@ -83,14 +84,14 @@ def _read_json(name):
         raise Failure('INPUT_UNREADABLE', path=str(path), detail=str(error)) from error
 
 
-def run(args) -> dict:
+def run(context, args) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
     if args.command == "status":
-        site = site_id(root, args.site, allow_missing=True)
+        site = site_id(context, root, args.site, allow_missing=True)
         if site is None:
             candidate = args.site if args.site and flowstate.SITE_ID_RE.match(args.site) else None
             if candidate:
-                return flowstate.derive(root, candidate)
+                return flowstate.derive(context, root, candidate)
             leftovers = flowstate.existing_artifacts(root)
             if leftovers:       # not a new project: never routed into a new setup
                 return {"site": None, "state": "problems", "next_step": "resolve-setup", "stale": [],
@@ -98,31 +99,31 @@ def run(args) -> dict:
                             "website or flow artifacts exist (" + "; ".join(leftovers) + ") but .project/specs/website.json is missing; "
                             "no new setup is started and nothing was changed."]}}
             return {"site": None, "setup": {"state": "missing", "problems": []}, "next_step": "setup", "state": "ok"}
-        return flowstate.derive(root, site)
-    site = site_id(root, args.site)
+        return flowstate.derive(context, root, site)
+    site = site_id(context, root, args.site)
     if args.command == "brief-save":
         document = _read_json(args.file)
         return flowstate.brief_save(root, site, document)
     if args.command == "brief-confirm":
         return flowstate.brief_confirm(root, site, args.statement)
     if args.command == "design-new":
-        return flowstate.design_new(root, site, args.feedback)
+        return flowstate.design_new(context, root, site, args.feedback)
     if args.command == "design-register":
         return flowstate.design_register(root, site, args.revision)
     if args.command == "design-feedback":
         return flowstate.design_feedback(root, site, args.text)
     if args.command == "design-approve":
-        return flowstate.design_approve(root, site, args.revision, args.variant, args.statement)
+        return flowstate.design_approve(context, root, site, args.revision, args.variant, args.statement)
     if args.command == "implement-start":
-        return flowstate.implement_start(root, site, args.accept_current_page)
+        return flowstate.implement_start(context, root, site, args.accept_current_page)
     if args.command == "implement-finish":
-        return flowstate.implement_finish(root, site, args.edit_state)
+        return flowstate.implement_finish(context, root, site, args.edit_state)
     evidence = None
     if args.technical_evidence:
         evidence = _read_json(args.technical_evidence)
         if not isinstance(evidence, dict):
             raise Failure('INPUT_NOT_OBJECT', path=str(args.technical_evidence))
-    return flowstate.record_checks(root, site, evidence, args.visual, args.visual_note)
+    return flowstate.record_checks(context, root, site, evidence, args.visual, args.visual_note)
 
 
 def caller(argv) -> str:
@@ -133,9 +134,10 @@ def caller(argv) -> str:
     return SKILLS[0]
 
 
-def main(argv=None, out=None, err=None) -> int:
+def main(argv=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    skill, plugin = caller(argv), plugin_name_from(__file__)
+    context = context or context_from(__file__)
+    skill, plugin = caller(argv), context.plugin
 
     def body(args, language, stream):
         def answer(report, status):
@@ -154,7 +156,7 @@ def main(argv=None, out=None, err=None) -> int:
                 report["detail"] = failure.facts.get("detail") or failure.facts["more"]
             return answer(report, EXIT_STOP)
         try:
-            return answer(run(args), EXIT_OK)
+            return answer(run(context, args), EXIT_OK)
         except Ask as question:
             text = website_messages.question(question.code, language, question.facts)
             return answer({"state": "ask", "question": text, "options": question.options}, EXIT_ASK)

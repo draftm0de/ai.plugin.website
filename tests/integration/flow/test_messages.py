@@ -11,6 +11,7 @@ from unittest import mock
 from tests.support import flow_helpers as f
 from site_common import flowstate
 import flow
+from tests.support.context import CONTEXT
 
 
 def run(root, *argv):
@@ -122,7 +123,7 @@ class MessageTests(unittest.TestCase):
 
     def test_rejected_design_variants_name_what_to_correct(self):
         root = f.confirmed_project()
-        flowstate.design_new(root, f.SITE)
+        flowstate.design_new(CONTEXT, root, f.SITE)
         f.write_variants(root, 1, a=f.page_a(primary="#000000"), b=f.page_b(extra="<script>x()</script>"))
         code, out, _ = run(root, "design-register", "--site", f.SITE, "--revision", "1", "--language", "de")
         report = json.loads(out)

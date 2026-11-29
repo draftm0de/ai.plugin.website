@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tests.support import setup_paths as helpers
 import static_setup  # noqa: E402  (importable after setup_paths)
+from tests.support.context import CONTEXT  # noqa: E402
 
 SCHEMA_FOREIGN = helpers.OLDER_SCHEMA   # a schema copy that is not the plugin schema (older, foreign): never replaced automatically
 SITE_GITIGNORE = "dist/\n.astro/\nnode_modules/\n"
@@ -43,6 +44,7 @@ def sub(snap: dict, prefix: str) -> dict:
 
 def opts(operation, site="example.com", root=None, **kw):
     kw.setdefault("site_type", "astro-static" if operation == "create" else None)
+    kw.setdefault("context", CONTEXT)
     return static_setup.Options(operation=operation, site=site, root=str(root), **kw)
 
 

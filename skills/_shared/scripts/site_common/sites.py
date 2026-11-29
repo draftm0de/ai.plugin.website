@@ -11,12 +11,12 @@ MANIFEST = manifest.SPECS / manifest.FILE
 BASE_PORT = 4321
 
 
-def load(root: Path) -> list:
+def load(context, root: Path) -> list:
     file = root / MANIFEST
     if not file.is_file():
         raise Failure('SITE_LIST_MISSING', path=str(file))
     data = manifest.load(file)
-    errors = manifest.problems(data, root / manifest.SPECS / manifest.SCHEMA)
+    errors = manifest.problems(context, data, root / manifest.SPECS / manifest.SCHEMA)
     if errors:
         raise manifest.invalid(file, errors)
     components = data["components"]

@@ -20,7 +20,6 @@ import socket
 import stat
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -30,14 +29,14 @@ from html.parser import HTMLParser
 from datetime import datetime, timezone
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (resolver, manifest validator, errors)
+for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
+    sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
 import preview  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 import website_messages  # noqa: E402
-from messages_base import Failure, plugin_name_from  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common.errors import EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
 READY_TIMEOUT = 60.0     # default seconds until the server must answer
@@ -83,11 +82,6 @@ def parse_timeout(value) -> float:
 # Directory 0700 owned by us; files created exclusively (O_EXCL|O_NOFOLLOW), 0600; an existing path that is a
 # symlink, not a regular file or not owned by us is never read, written, followed, replaced or removed.
 
-def state_dir() -> Path:
-    override = os.environ.get("WEBSITE_MANAGER_STATE_DIR")
-    return Path(override) if override else Path(tempfile.gettempdir()) / "website-manager"
-
-
 def project_hash(root: Path) -> str:
     return hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:12]
 
@@ -96,8 +90,8 @@ def _is_mine(st) -> bool:
     return st.st_uid == os.geteuid()
 
 
-def ensure_state_dir(root: Path) -> Path:
-    base = state_dir()
+def ensure_state_dir(context, root: Path) -> Path:
+    base = context.preview_state
     try:
         base.parent.mkdir(parents=True, exist_ok=True)
     except OSError as error:
@@ -121,9 +115,9 @@ def _check_name(site: str) -> None:
         raise UnsafeState(f"site name {site!r} is not usable as a file name", site)
 
 
-def record_file(root: Path, site: str) -> Path:
+def record_file(context, root: Path, site: str) -> Path:
     _check_name(site)
-    return state_dir() / project_hash(root) / f"preview-{site}.json"
+    return context.preview_state / project_hash(root) / f"preview-{site}.json"
 
 
 def _lstat(path: Path):
@@ -135,7 +129,7 @@ def _lstat(path: Path):
 
 def check_state_area(path: Path) -> None:
     """Read-only check (lstat only, creates nothing) of the state area a state file lives in, before ANY access to the file:
-    the base directory (`<TMPDIR>/website-manager` or the override) and the project directory below it must each be absent
+    the base directory (`<TMPDIR>/<plugin name>` or the override) and the project directory below it must each be absent
     (a normal case: nothing is known yet) or a real directory (no symlink) owned by us and not writable by group/others.
     The base is checked first, because a link there would make the lstat of the project directory follow it. Ancestors of the
     base (the system temp folder, which may legitimately sit behind a system link such as /var -> /private/var) are not examined.
@@ -230,13 +224,13 @@ def open_log(directory: Path, site: str, start_id: str):
     return path, os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
 
 
-def own_log_path(root: Path, record):
+def own_log_path(context, root: Path, record):
     """The recorded log path, only if it is a plain file of ours inside this project's state directory."""
     log = record.get("log") if record else None
     if not isinstance(log, str):
         return None
     path = Path(log)
-    if path.parent != state_dir() / project_hash(root) or not path.name.startswith("preview-") or not path.name.endswith(".log"):
+    if path.parent != context.preview_state / project_hash(root) or not path.name.startswith("preview-") or not path.name.endswith(".log"):
         return None
     try:
         check_state_area(path)
@@ -514,9 +508,9 @@ def _evidence(rec, check):
             "matched_on": check["matched_on"], "log": rec.get("log")}
 
 
-def _drop_record(root, rfile, record):
+def _drop_record(context, root, rfile, record):
     """Remove a stale record and the recorded log, each only if it is a plain file of ours."""
-    log = own_log_path(root, record)
+    log = own_log_path(context, root, record)
     if log is not None:
         remove_own(log)
     remove_own(rfile)
@@ -554,30 +548,30 @@ def _wait_ready(component, root, rec, popen, timeout, path_log):
         time.sleep(POLL_INTERVAL)
 
 
-def cmd_start(root, component, args):
+def cmd_start(context, root, component, args):
     site_dir = root / component["path"]
     if not (site_dir / "node_modules").is_dir():
         return _base(component, root, "needs-install", failure=Failure('PREVIEW_NEEDS_INSTALL', path=str(site_dir)),
                      detail=f"Run 'npm install' in {component['path']} first.")
     probe_os_evidence()                                   # before any write or start
-    directory = ensure_state_dir(root)
-    rfile = record_file(root, component["name"])
+    directory = ensure_state_dir(context, root)
+    rfile = record_file(context, root, component["name"])
     check_target(rfile)
-    entry = preview.launch_entry(component)
+    entry = preview.launch_entry(context, component)
     written = []                                        # for the sentence about what was already changed
-    preview.write_launch(root, component, written)
+    preview.write_launch(context, root, component, written)
     args.launch_written = bool(written)
     record = read_record(rfile)
     check = verify(root, component, record)
     url = f"http://localhost:{component['port']}{args.page if args.page.startswith('/') else '/' + args.page}"
     if check["verdict"] == "ours":
-        state, extra = _wait_ready(component, root, record, None, args.timeout, own_log_path(root, record))
+        state, extra = _wait_ready(component, root, record, None, args.timeout, own_log_path(context, root, record))
         if state == "ready":
             return _base(component, root, "running-reused", url=url, **_evidence(record, check))
         extra.setdefault("failure", _state_failure(component, state, {"waited_seconds": args.timeout}))
         return _base(component, root, state, url=url, **extra, **_evidence(record, check))
     if check["verdict"] == "stale":
-        _drop_record(root, rfile, record)
+        _drop_record(context, root, rfile, record)
     if port_bound(component["port"]):
         return _base(component, root, "port-conflict", url=url,
                      failure=Failure('PREVIEW_PORT_BUSY', value=component["port"],
@@ -689,9 +683,9 @@ def _after_start(component, root, popen, lfile, rfile, ctx, state, url, extra, l
                  **{"url": url, **extra, **facts, "failure": failure, "detail": detail, "cause_state": state, "kept": kept})
 
 
-def cmd_status(root, component, args):
+def cmd_status(context, root, component, args):
     probe_os_evidence()
-    rfile = record_file(root, component["name"])
+    rfile = record_file(context, root, component["name"])
     record = read_record(rfile)
     check = verify(root, component, record)
     url = f"http://localhost:{component['port']}/"
@@ -715,9 +709,9 @@ def cmd_status(root, component, args):
     return _base(component, root, "not-running", reason=check["reason"], stale_record=check["verdict"] == "stale", **extra)
 
 
-def cmd_stop(root, component, args):
+def cmd_stop(context, root, component, args):
     probe_os_evidence()
-    rfile = record_file(root, component["name"])
+    rfile = record_file(context, root, component["name"])
     record = read_record(rfile)
     check = verify(root, component, record)
     if check["verdict"] == "foreign":
@@ -726,7 +720,7 @@ def cmd_stop(root, component, args):
                      foreign=describe_foreign(component["port"]))
     if check["verdict"] != "ours":
         if check["verdict"] == "stale":
-            _drop_record(root, rfile, record)
+            _drop_record(context, root, rfile, record)
         extra = {"foreign_candidate": describe_foreign(component["port"])} if port_bound(component["port"]) else {}
         return _base(component, root, "not-running", reason=check["reason"], stale_record=check["verdict"] == "stale",
                      detail="nothing of ours to stop; no signal was sent", **extra)
@@ -740,7 +734,7 @@ def cmd_stop(root, component, args):
         return _base(component, root, "failed", detail=f"stop ended with '{how}' but the instance or its port is still alive",
                      failure=Failure('PREVIEW_STOP_FAILED', value=component["port"], changed=website_messages.changed("stop_sent", args.language)),
                      **_evidence(record, check))
-    _drop_record(root, rfile, record)
+    _drop_record(context, root, rfile, record)
     return _base(component, root, "stopped", how=how, **_evidence(record, check))
 
 
@@ -848,7 +842,7 @@ def visible_text(doc: str) -> str:
     return " ".join("".join(parser.parts).split())
 
 
-def cmd_inspect(root, component, args):
+def cmd_inspect(context, root, component, args):
     """Does the page that answers on the manifest port belong to THIS site and show the current content?
 
     Independent of who runs the server: no process is started, signalled or adopted, and the manifest port is
@@ -858,7 +852,7 @@ def cmd_inspect(root, component, args):
     url = f"http://localhost:{component['port']}{page}"
     try:
         probe_os_evidence()
-        record = read_record(record_file(root, component["name"]))
+        record = read_record(record_file(context, root, component["name"]))
         process = "ours" if verify(root, component, record)["verdict"] == "ours" else "not-managed-by-this-skill"
     except (EvidenceError, UnsafeState):
         process = "unknown"
@@ -895,10 +889,10 @@ def cmd_inspect(root, component, args):
 VERBS = {"start": cmd_start, "status": cmd_status, "stop": cmd_stop, "inspect": cmd_inspect}
 
 
-def run(args) -> dict:
+def run(context, args) -> dict:
     args.timeout = parse_timeout(args.timeout)            # before anything is read, started or written
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-    components = sites.load(root)
+    components = sites.load(context, root)
     result = sites.resolve(components, root, args.site, args.cwd, args.last)
     if args.verb not in ("start", "inspect") and result["confirm"]:
         raise Ask('SITE_CONFIRM_LAST_STOP' if args.verb == "stop" else 'SITE_CONFIRM_LAST_STATUS',
@@ -909,7 +903,7 @@ def run(args) -> dict:
     if args.verb == "start":     # stopping or inspecting never needs a consistent configuration; starting does
         manifest.require_consistent(root, component)
     try:
-        out = VERBS[args.verb](root, component, args)
+        out = VERBS[args.verb](context, root, component, args)
     except EvidenceError as error:
         out = _base(component, root, "insufficient-evidence", tool=error.tool, kind=error.kind,
                     failure=Failure('PREVIEW_TOOL_UNAVAILABLE', tool=error.tool),
@@ -926,7 +920,7 @@ def run(args) -> dict:
             failure.facts["stopped"] = True
     if out["state"] in FAILURES:                      # every failure state carries its finished message (R7)
         out["code"] = failure.code
-        out["message"] = website_messages.message(failure, args.language, args.plugin, "preview")
+        out["message"] = website_messages.message(failure, args.language, context.plugin, "preview")
     return out
 
 
@@ -942,14 +936,14 @@ def configure(p):
                    help=f"seconds to wait for readiness (start): finite, > 0, at most {MAX_TIMEOUT:g}; default {READY_TIMEOUT:g}")
 
 
-def main(argv=None, out=None, err=None) -> int:
+def main(argv=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    plugin = plugin_name_from(__file__)
+    context = context or context_from(__file__)
 
     def body(args, language, stream):
-        args.language, args.plugin = language, plugin
+        args.language = language
         try:
-            result = run(args)
+            result = run(context, args)
         except Ask:
             raise
         except Failure as failure:
@@ -961,7 +955,7 @@ def main(argv=None, out=None, err=None) -> int:
         stream.write(sites.as_json(result) + "\n")
         return EXIT_STOP if result["state"] in FAILURES else EXIT_OK
 
-    return website_messages.run_command("preview", argv, plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
+    return website_messages.run_command("preview", argv, context.plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

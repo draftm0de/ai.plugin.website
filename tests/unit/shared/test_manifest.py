@@ -8,6 +8,7 @@ from tests.support import projects as P
 P.use_shared_scripts()
 from site_common import manifest, schema  # noqa: E402
 from messages_base import Failure  # noqa: E402
+from tests.support.context import CONTEXT  # noqa: E402
 
 SCHEMA = json.loads(P.SCHEMA_FILE.read_text())
 GOOD = {"version": 2, "components": [P.component("a.example")]}
@@ -59,16 +60,16 @@ class ProblemsTests(unittest.TestCase):
 
     def test_semantic_duplicates(self):
         data = {"version": 2, "components": [P.component("a.example", port=4321), P.component("a.example", port=4321)]}
-        text = " ".join(manifest.problems(data, self.copy))
+        text = " ".join(manifest.problems(CONTEXT, data, self.copy))
         self.assertIn("duplicate name", text)
         self.assertIn("port 4321", text)
 
     def test_alias_collision_is_case_insensitive(self):
         data = {"version": 2, "components": [P.component("a.example", aliases=["x"]), P.component("b.example", aliases=["X"])]}
-        self.assertTrue(any("already a name or alias" in e for e in manifest.problems(data, self.copy)))
+        self.assertTrue(any("already a name or alias" in e for e in manifest.problems(CONTEXT, data, self.copy)))
 
     def test_valid_data_has_no_problems(self):
-        self.assertEqual(manifest.problems(GOOD, self.copy), [])
+        self.assertEqual(manifest.problems(CONTEXT, GOOD, self.copy), [])
 
     def test_loosened_project_copy_does_not_relax_the_contract(self):
         loose = json.loads(P.loosened_schema_text())
@@ -77,18 +78,18 @@ class ProblemsTests(unittest.TestCase):
                  "registry": {**GOOD, "registry": "ghcr.io"}, "retention": {**GOOD, "retention": {}}}
         for label, data in cases.items():
             self.assertEqual(schema.validate(data, loose), [], f"{label}: loosened copy would accept it (test not vacuous)")
-            self.assertTrue(manifest.problems(data, self.copy), label)
+            self.assertTrue(manifest.problems(CONTEXT, data, self.copy), label)
 
     def test_older_foreign_project_copy_is_only_checked_for_existence(self):
         root = P.make_project(GOOD, ("a.example",), schema_text=P.OLDER_SCHEMA.read_text())
-        self.assertEqual(manifest.problems(GOOD, root / ".project/specs/website.schema.json"), [])
+        self.assertEqual(manifest.problems(CONTEXT, GOOD, root / ".project/specs/website.schema.json"), [])
 
     def test_missing_or_broken_project_copy_is_a_traceable_stop(self):
         for label, text in (("missing", None), ("not json", "{nope"), ("not an object", "[]\n")):
             root = P.make_project(GOOD, ("a.example",), schema_text=text)
             target = root / ".project/specs/website.schema.json"
             with self.assertRaises(Failure, msg=label) as ctx:
-                manifest.problems(GOOD, target)
+                manifest.problems(CONTEXT, GOOD, target)
             self.assertEqual(ctx.exception.facts["path"], str(target), label)
 
     def test_invalid_json_manifest_is_a_stop(self):

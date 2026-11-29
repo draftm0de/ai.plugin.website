@@ -38,7 +38,8 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue((ROOT / "skills/_shared/scripts/which_site.py").is_file())
         self.assertEqual([p for p in (ROOT / "skills").rglob("which_site.py")], [ROOT / "skills/_shared/scripts/which_site.py"])
         text = RUNTIME.read_text()
-        self.assertIn('HERE.parents[1] / "_shared" / "scripts" / "which_site.py"', text)
+        self.assertIn('parents[2] / "_shared" / "scripts"', text)
+        self.assertIn('RESOLVER = SHARED / "which_site.py"', text)
         self.assertNotRegex(text, r"""["']optimize["']""")
         self.assertEqual(len(re.findall(r"import (errors|sites|manifest|schema)\b", text)), 0)
 
@@ -74,8 +75,7 @@ class RuntimeHygieneTests(unittest.TestCase):
                         continue                                  # the skill text says "no PYTHONPATH"
                     self.assertNotIn(word, text, (path.relative_to(ROOT), word))
 
-    def test_the_backup_area_folder_name_and_session_name(self):
-        self.assertIn('"website-manager"', RUNTIME.read_text())               # the backup area folder under TMPDIR
+    def test_the_session_folder_name(self):      # the area folder is held by behaviour: unit/shared/test_state_folder.py
         self.assertIn("edit-{site['site']}-{stamp}", RUNTIME.read_text())
 
     def test_no_state_or_bytecode_in_the_installed_skill(self):

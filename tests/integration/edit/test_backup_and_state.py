@@ -61,7 +61,7 @@ class BackupArea(EditCase):
         copy.mkdir(parents=True)
         shutil.copytree(t.SKILL, copy / "edit", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(t.SHARED, copy / "_shared", ignore=shutil.ignore_patterns("__pycache__"))
-        before_copy = tree(self.tmpdir / "My Plugin")
+        shutil.copy(t.ROOT / "plugin.json", self.tmpdir / "My Plugin" / "plugin.json")     # an installed plugin names itself there
         env = {**self.env, "TMPDIR": str(self.tmpdir / "My Plugin" / "tmp")}
         os.mkdir(self.tmpdir / "My Plugin" / "tmp")
         before_copy = tree(self.tmpdir / "My Plugin")

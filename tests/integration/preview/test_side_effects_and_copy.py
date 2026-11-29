@@ -19,6 +19,7 @@ from pathlib import Path
 from tests.support import preview_helpers as helpers
 from tests.support.preview_process import ControlBase, run
 import control
+from tests.support.context import CONTEXT
 
 
 def tree(root):
@@ -70,7 +71,7 @@ class NoUnintendedSideEffects(ControlBase):
         root = self.project()
         code, started = run(root, "start", "--timeout", "20")
         self.assertEqual(started["state"], "running-new", started)
-        rfile = control.record_file(root, "site.test")
+        rfile = control.record_file(CONTEXT, root, "site.test")
         launch = root / ".claude" / "launch.json"
         before = (rfile.read_bytes(), launch.read_bytes(), tree(root), control.proc_info(started["pid"])["start"], len(self.spawned))
         code, out = run(root, "inspect", "--expect", "Hello")
@@ -126,6 +127,7 @@ class IsolatedPluginCopy(ControlBase):
         ignore = shutil.ignore_patterns("__pycache__")
         shutil.copytree(helpers.SKILL, base / "preview", ignore=ignore)
         shutil.copytree(helpers.ROOT / "skills" / "_shared", base / "_shared", ignore=ignore)
+        shutil.copy(helpers.ROOT / "plugin.json", base.parent / "plugin.json")     # an installed plugin names itself there
         self.copy = base.parent
         self.script = base / "preview" / "scripts" / "control.py"
         self.elsewhere = Path(tempfile.mkdtemp()).resolve()
@@ -195,6 +197,15 @@ class IsolatedPluginCopy(ControlBase):
         self.assertEqual(list((self.tmp / "state").rglob("*.json")), [])
         self.assertFalse(control.port_bound(self.port))
         self.assertEqual(list(self.tmp.glob("state/*/preview-*.log")), [])
+
+    def test_a_copy_that_names_no_plugin_stops_before_launch_entry_and_process(self):
+        root = self.project()
+        (self.copy / "plugin.json").unlink()
+        code, out = self.call("start", "--root", str(root))
+        self.assertEqual(code, 1)
+        self.assertIn("the plugin installation is incomplete", out)
+        self.assertFalse((root / ".claude").exists())
+        self.assertFalse(control.port_bound(self.port))
 
     def test_missing_schema_in_the_copy_stops_with_an_incomplete_installation_message(self):
         root = self.project()

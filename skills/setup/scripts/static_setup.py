@@ -28,9 +28,8 @@ from errors import Ask
 from site_common import consistency
 from site_common import manifest as shared_manifest
 from site_common import schema as schemalib  # noqa: F401  (shared validator; used via manifest)
+from site_common.context import Context
 
-SKILL_DIR = Path(__file__).resolve().parents[1]
-RES = SKILL_DIR / "templates"
 OUTPUT_DIRS = ("node_modules", "dist", ".astro")   # git-ignored local output of install/build
 LOCKFILE = "package-lock.json"
 SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -73,7 +72,7 @@ class Options:
     build: bool = False
     domain: str = None                   # public domain, only when explicitly given
     language: str = "en"                 # language of questions and messages (the operator language)
-    plugin: str = None                   # plugin name named in a message
+    context: Context = field(kw_only=True)   # where the plugin's schema and templates lie, and its name
 
 
 @dataclass
@@ -90,7 +89,7 @@ class Plan:
     site: str
     problems: list = field(default_factory=list)     # [(level, Failure | Ask)] level: ask | invalid | conflict
     language: str = "en"
-    plugin: str = None
+    context: Context = field(kw_only=True)
     changes: list = field(default_factory=list)      # [{"path", "action", "reason"}]
     findings: list = field(default_factory=list)     # [{"level": blocking|warning, "text"}]
     notes: list = field(default_factory=list)
@@ -173,15 +172,15 @@ def check_root(value) -> Path:
     return root
 
 
-def load_schema_bytes() -> bytes:
-    if not manifest.PLUGIN_SCHEMA.is_file():
-        raise Failure('PLUGIN_INCOMPLETE', path=str(manifest.PLUGIN_SCHEMA))
-    return manifest.PLUGIN_SCHEMA.read_bytes()   # the one schema of the plugin (skills/_shared/resources)
+def load_schema_bytes(context: Context) -> bytes:
+    if not context.schema.is_file():
+        raise Failure('PLUGIN_INCOMPLETE', path=str(context.schema))
+    return context.schema.read_bytes()   # the one schema of the plugin (skills/_shared/resources)
 
 
-def template_files(type_cfg: dict, values: dict) -> dict:
+def template_files(context: Context, type_cfg: dict, values: dict) -> dict:
     """site-relative path -> rendered bytes, from the one complete template folder of the type."""
-    layer = RES / type_cfg["template"]
+    layer = context.templates("setup") / type_cfg["template"]
     if not layer.is_dir():
         raise Failure('PLUGIN_INCOMPLETE', path=str(layer))
     chosen = {}
@@ -372,7 +371,8 @@ def _plan_registered(plan, opts, record, existing, expected, target, schema_acti
 
 
 def _plan(opts, plan):
-    config = validate.load_config(RES)
+    templates = opts.context.templates("setup")
+    config = validate.load_config(templates)
     defaults = config["defaults"]
     site, domain, site_type, cfg, aliases = _validate_inputs(opts, config)
     root = check_root(opts.root)
@@ -393,7 +393,7 @@ def _plan(opts, plan):
     managed_file = root / ownership.MANAGED
     record = ownership.load(managed_file)
 
-    new_bytes = load_schema_bytes()
+    new_bytes = load_schema_bytes(opts.context)
     type_names = list(config["types"])
 
     if manifest_file.exists():
@@ -401,9 +401,9 @@ def _plan(opts, plan):
         if not isinstance(data, dict):
             raise Failure('FILE_WRONG_CONTENT', path=str(manifest_file))
     else:
-        data = json.loads(render((RES / "_manifest" / "static" / "website.json.tpl").read_text(encoding="utf-8"), {}))
+        data = json.loads(render((templates / "_manifest" / "static" / "website.json.tpl").read_text(encoding="utf-8"), {}))
     schema_dict, schema_write = _schema_plan(plan, root, schema_file, record, new_bytes)
-    errors = manifest.problems(data, schema_dict, type_names)
+    errors = manifest.problems(opts.context, data, schema_dict, type_names)
     if errors:
         raise shared_manifest.invalid(manifest_file, errors)
 
@@ -423,7 +423,7 @@ def _plan(opts, plan):
               "lead_line": f'<p class="page-header__lead">{domain}</p>' if domain else ""}
     values.update({f"{k}_json": json.dumps(v) for k, v in list(values.items())})
     values["aliases_json"] = json.dumps(aliases)
-    fragment = render((RES / "_manifest" / "component-static.json.tpl").read_text(encoding="utf-8"), values)
+    fragment = render((templates / "_manifest" / "component-static.json.tpl").read_text(encoding="utf-8"), values)
     left = unresolved(fragment)
     if left:
         raise Failure('VALUE_HAS_PLACEHOLDER', value=", ".join(left), detail="unresolved placeholders in the manifest fragment")
@@ -443,7 +443,7 @@ def _plan(opts, plan):
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             plan.add("conflict", Failure('FOLDER_OCCUPIED', path=str(target)))
             raise _Halt
-        plan.templates_rendered = template_files(cfg, values)
+        plan.templates_rendered = template_files(opts.context, cfg, values)
         planned = consistency.check_texts(domain, plan.templates_rendered[consistency.CONFIG].decode("utf-8"),
                                           plan.templates_rendered[consistency.LIB].decode("utf-8"))
         if planned["conflicts"] or planned["unverifiable"]:
@@ -479,7 +479,7 @@ def _plan(opts, plan):
         raise _Halt
     after = copy.deepcopy(data)
     after["components"].append(expected)
-    errors = manifest.problems(after, schema_dict, type_names)
+    errors = manifest.problems(opts.context, after, schema_dict, type_names)
     if errors:
         plan.add("invalid", shared_manifest.invalid(manifest_file, errors))
         raise _Halt
@@ -522,7 +522,7 @@ def _plan(opts, plan):
 def _plan_set_domain(opts, plan):
     """Later domain assignment: only the manifest `domain` and the two generated files that carry the address change.
     Site ID, folder, port and ownership keys stay. Anything that is not an unmodified generated file is a conflict (no write)."""
-    config = validate.load_config(RES)
+    config = validate.load_config(opts.context.templates("setup"))
     site = validate.check_site_id(opts.site)
     if not opts.domain:
         raise Ask('ASK_DOMAIN')
@@ -534,7 +534,7 @@ def _plan_set_domain(opts, plan):
     if not manifest_file.is_file():
         raise Failure('NOT_REGISTERED', site=site, path=str(manifest_file))
     data = manifest.load(manifest_file)
-    errors = manifest.problems(data, schema_file, list(config["types"]))
+    errors = manifest.problems(opts.context, data, schema_file, list(config["types"]))
     if errors:
         raise shared_manifest.invalid(manifest_file, errors)
     components = data["components"]
@@ -579,7 +579,7 @@ def _plan_set_domain(opts, plan):
               "domain_line": f"Domain: {domain}", "lead_line": f'<p class="page-header__lead">{domain}</p>'}
     values.update({f"{k}_json": json.dumps(v) for k, v in list(values.items())})
     values["aliases_json"] = json.dumps(component.get("aliases", []))
-    rendered = template_files(plan.type_cfg, values)
+    rendered = template_files(opts.context, plan.type_cfg, values)
     new_record = copy.deepcopy(record)
     writes = []
     for rel in (consistency.CONFIG, consistency.LIB):
@@ -599,7 +599,7 @@ def _plan_set_domain(opts, plan):
             expected["domain"] = domain
     after = copy.deepcopy(data)
     after["components"][index] = expected
-    errors = manifest.problems(after, schema_file, list(config["types"]))
+    errors = manifest.problems(opts.context, after, schema_file, list(config["types"]))
     if errors:
         plan.add("invalid", shared_manifest.invalid(manifest_file, errors))
         return
@@ -615,7 +615,7 @@ def _plan_set_domain(opts, plan):
 
 
 def make_plan(opts) -> Plan:
-    plan = Plan(opts.operation, opts.site, language=opts.language, plugin=opts.plugin)
+    plan = Plan(opts.operation, opts.site, language=opts.language, context=opts.context)
     try:
         if opts.operation == "set-domain":
             _plan_set_domain(opts, plan)
@@ -829,7 +829,7 @@ def _result(operation, domain, state, plan=None, **extra):
 
 def _report(result, plan_or_opts, failures):
     """Add the codes, the causes (data) and the finished message of the first failure to a refusal result."""
-    language, plugin = plan_or_opts.language, plan_or_opts.plugin
+    language, plugin = plan_or_opts.language, plan_or_opts.context.plugin
     if result["state"] == "conflict":                      # setup stops on purpose to keep what is there
         failures[0].facts["stopped"] = True
     result["codes"] = [f.code for f in failures]
@@ -934,16 +934,16 @@ def set_domain(opts, plan_only_mode=False) -> dict:
 
 def verify(opts, runner=None) -> dict:
     """Re-run install/build/check on the current content of a registered static site. Writes no site file."""
-    plan = Plan("verify", opts.site, language=opts.language, plugin=opts.plugin)
+    plan = Plan("verify", opts.site, language=opts.language, context=opts.context)
     try:
-        config = validate.load_config(RES)
+        config = validate.load_config(opts.context.templates("setup"))
         domain = validate.check_site_id(opts.site)    # the site ID (the manifest name)
         root = check_root(opts.root)
         manifest_file, schema_file = manifest.files(root)
         if not manifest_file.is_file():
             raise Failure('NOT_REGISTERED', site=domain, path=str(manifest_file))
         data = manifest.load(manifest_file)
-        errors = manifest.problems(data, schema_file, list(config["types"]))
+        errors = manifest.problems(opts.context, data, schema_file, list(config["types"]))
         if errors:
             raise shared_manifest.invalid(manifest_file, errors)
         component = next((c for c in data["components"] if c["name"] == domain), None)

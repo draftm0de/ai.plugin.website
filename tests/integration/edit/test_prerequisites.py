@@ -8,11 +8,12 @@ from tests.support import edit_helpers as t
 from tests.support.edit_helpers import EditCase, delta
 
 import edit as edit_mod  # noqa: E402  (importable once edit_helpers has put the skill's scripts on sys.path)
+from tests.support.context import CONTEXT  # noqa: E402
 
 
 class SiteAndStops(EditCase):
     def test_e0_unsupported_type_stops_without_writing(self):
-        d, code = edit_mod.check_site(self.root, {"site": "x", "path": self.rel, "type": "astro", "rules": "r", "rule_files": []})
+        d, code = edit_mod.check_site(CONTEXT, self.root, {"site": "x", "path": self.rel, "type": "astro", "rules": "r", "rule_files": []})
         self.assertEqual(code, 1)
         self.assertIn("astro", d["message"])
         # and through the real resolver: a manifest still holding the removed type is invalid for everybody

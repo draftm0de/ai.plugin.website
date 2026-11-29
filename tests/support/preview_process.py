@@ -20,6 +20,7 @@ from unittest import mock
 
 from tests.support import preview_helpers as helpers
 import control  # noqa: E402  (importable after preview_helpers set up sys.path)
+from tests.support.context import CONTEXT  # noqa: E402
 
 FAKE_NPM = '''#!PYTHON
 # fake `npm --prefix <path> run dev -- --port <n>`; behaviour from <prefix>/.fake ("ok" | "crash" | "hang" | "slow")
@@ -112,8 +113,8 @@ class ControlBase(unittest.TestCase):
         return root
 
     def put_record(self, root, record):
-        control.ensure_state_dir(root)
-        control.write_record(control.record_file(root, "site.test"), record)
+        control.ensure_state_dir(CONTEXT, root)
+        control.write_record(control.record_file(CONTEXT, root, "site.test"), record)
 
     def snapshot_starts(self):
         """Remember the start time of every dev command seen so far (identity proof for the cleanup)."""

@@ -13,6 +13,7 @@ from pathlib import Path
 from tests.support import preview_helpers as helpers
 from tests.support.preview_process import AccessSpy
 import preview
+from tests.support.context import CONTEXT
 
 
 def call(root, *argv):
@@ -126,7 +127,7 @@ class LaunchLinkProtectionTests(unittest.TestCase):
             with self.subTest(case=name):
                 root, external = getattr(LaunchLinkCases, name)()
                 with AccessSpy(external) as spy, self.assertRaises(Failure):
-                    preview.write_launch(root, helpers.ONE_SITE["components"][0])
+                    preview.write_launch(CONTEXT, root, helpers.ONE_SITE["components"][0])
                 self.assertEqual(spy.hits, [])
 
     def test_a_link_to_a_file_inside_the_project_is_refused_too(self):

@@ -10,6 +10,7 @@ from tests.support import setup_paths as sp
 from tests.support import setup_helpers as h
 import static_setup
 from site_common import flowstate
+from tests.support.context import CONTEXT
 
 FLOW = sp.ROOT / "skills/_shared/scripts/flow.py"
 SITE = "physio-wien"
@@ -84,7 +85,7 @@ def confirmed_project(domain="demo-a.com"):
 
 def with_variants(domain="demo-a.com"):
     root = confirmed_project(domain)
-    flowstate.design_new(root, SITE)
+    flowstate.design_new(CONTEXT, root, SITE)
     write_variants(root, 1)
     flowstate.design_register(root, SITE, 1)
     return root
@@ -92,7 +93,7 @@ def with_variants(domain="demo-a.com"):
 
 def approved_project():
     root = with_variants()
-    flowstate.design_approve(root, SITE, 1, "B", "Ja, Revision 1 Variante B setzen wir so um.")
+    flowstate.design_approve(CONTEXT, root, SITE, 1, "B", "Ja, Revision 1 Variante B setzen wir so um.")
     return root
 
 

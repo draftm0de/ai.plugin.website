@@ -1,5 +1,5 @@
 """Read and check .project/specs/website.json (setup variant of the shared manifest module: adds the file locations,
-validates the type against types.json and derives effective ports). Constants and the schema location come from `site_common`."""
+validates the type against types.json and derives effective ports). Constants come from `site_common`, the schema location from the context."""
 import json
 from pathlib import Path
 
@@ -22,14 +22,11 @@ def load(file: Path):
         raise Failure('FILE_NOT_JSON', path=str(file), more=str(error)) from None
 
 
-PLUGIN_SCHEMA = shared.PLUGIN_SCHEMA
-
-
-def plugin_schema() -> dict:
+def plugin_schema(context) -> dict:
     """The binding manifest contract: the plugin's own schema, never the copy a project happens to carry."""
-    if not PLUGIN_SCHEMA.is_file():
-        raise Failure('PLUGIN_INCOMPLETE', path=str(PLUGIN_SCHEMA))
-    return load(PLUGIN_SCHEMA)
+    if not context.schema.is_file():
+        raise Failure('PLUGIN_INCOMPLETE', path=str(context.schema))
+    return load(context.schema)
 
 
 def project_schema_copy(file: Path):
@@ -40,14 +37,14 @@ def project_schema_copy(file: Path):
         raise Failure('FILE_WRONG_CONTENT', path=str(file))
 
 
-def problems(data, schema_file, type_names=None) -> list:
+def problems(context, data, schema_file, type_names=None) -> list:
     """Errors against the plugin schema (binding) plus the rules a schema cannot express. schema_file is the project's schema path
     (only checked to exist and be valid JSON) or the already loaded plugin schema dict."""
     if isinstance(schema_file, dict):          # planning: the plugin schema itself
         schema = schema_file
     else:                                      # a project schema path: the plugin schema stays the binding contract
         project_schema_copy(schema_file)
-        schema = plugin_schema()
+        schema = plugin_schema(context)
     errors = schemalib.validate(data, schema)
     if not errors and type(data["version"]) is not int:       # 2.0 equals 2 in Python; the manifest version is the integer 2
         errors.append(schemalib.Problem("$.version: must be the integer 2 (not a float or boolean)", "version", "version"))

@@ -12,6 +12,7 @@ import ownership
 import site_setup
 from tests.support import setup_helpers as h
 import static_setup
+from tests.support.context import CONTEXT
 
 DOCKER_FILES = ["Dockerfile", ".dockerignore", "docker-compose.yml", "Caddyfile", "site.caddy"]
 
@@ -52,7 +53,7 @@ class CreateTests(unittest.TestCase):
 
     def test_template_ignores_the_build_output(self):
         create(self.root)
-        for rel in static_setup.validate.load_config(static_setup.RES)["types"]["astro-static"]["ignored"]:
+        for rel in static_setup.validate.load_config(CONTEXT.templates("setup"))["types"]["astro-static"]["ignored"]:
             self.assertTrue(static_setup.project_files.is_ignored(self.root, f"sites/example.com/{rel}"), rel)
 
     def test_options_title_alias_port_environment_path(self):
@@ -197,7 +198,7 @@ class ConflictTests(unittest.TestCase):                                       # 
         root = h.repo()
         specs = root / ".project" / "specs"
         specs.mkdir(parents=True)
-        (specs / "website.schema.json").write_bytes(static_setup.load_schema_bytes())
+        (specs / "website.schema.json").write_bytes(static_setup.load_schema_bytes(CONTEXT))
         old = {"version": 2, "components": [{"name": "example.com", "path": "sites/example.com", "type": "astro",
                                               "serve": {"mode": "behind-proxy", "network": "public"}}]}
         (specs / "website.json").write_text(json.dumps(old))
@@ -355,7 +356,7 @@ class PlanEqualsRunTests(unittest.TestCase):                                  # 
             root, _ = self.prepare()
             domain = kw.pop("domain")
             kw.setdefault("site_type", "astro-static" if operation == "create" else None)
-            options = static_setup.Options(operation=operation, site=domain, root=str(root), **kw)
+            options = static_setup.Options(operation=operation, site=domain, root=str(root), context=CONTEXT, **kw)
             before = h.snapshot(root)
             with mock.patch.object(static_setup, "default_runner", h.NoRun()):
                 planned = static_setup.plan_only(options)

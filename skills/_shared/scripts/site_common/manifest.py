@@ -18,14 +18,11 @@ def load(file: Path):
         raise Failure('FILE_NOT_JSON', path=str(file), more=str(error)) from None
 
 
-PLUGIN_SCHEMA = Path(__file__).resolve().parents[2] / "resources" / "website.schema.json"
-
-
-def plugin_schema() -> dict:
+def plugin_schema(context) -> dict:
     """The binding manifest contract: the plugin's own schema, never the copy a project happens to carry."""
-    if not PLUGIN_SCHEMA.is_file():
-        raise Failure('PLUGIN_INCOMPLETE', path=str(PLUGIN_SCHEMA))
-    return load(PLUGIN_SCHEMA)
+    if not context.schema.is_file():
+        raise Failure('PLUGIN_INCOMPLETE', path=str(context.schema))
+    return load(context.schema)
 
 
 def consistency_problems(root: Path, component: dict) -> dict:
@@ -91,10 +88,10 @@ def project_schema_copy(file: Path):
         raise Failure('FILE_WRONG_CONTENT', path=str(file))
 
 
-def problems(data, project_schema_file: Path) -> list:
+def problems(context, data, project_schema_file: Path) -> list:
     """Errors against the plugin schema (binding). The project's schema copy only has to exist and be valid JSON."""
     project_schema_copy(project_schema_file)
-    errors = schemalib.validate(data, plugin_schema())
+    errors = schemalib.validate(data, plugin_schema(context))
     if not errors and type(data["version"]) is not int:       # 2.0 equals 2 in Python; the manifest version is the integer 2
         errors.append(schemalib.Problem("$.version: must be the integer 2 (not a float or boolean)", "version", "version"))
     if errors:

@@ -20,6 +20,7 @@ class IsolatedCopy(EditCase):
         ignore = shutil.ignore_patterns("__pycache__")
         shutil.copytree(t.SKILL, base / "edit", ignore=ignore)
         shutil.copytree(t.SHARED, base / "_shared", ignore=ignore)
+        shutil.copy(t.ROOT / "plugin.json", base.parent / "plugin.json")     # an installed plugin names itself there
         self.addCleanup(shutil.rmtree, base.parent.parent, True)
         self.copy = base.parent
         self.skills = base
@@ -93,6 +94,15 @@ class IsolatedCopy(EditCase):
             self.assertEqual(code, 1, d)
             self.assertNotIn("Traceback", json.dumps(d))
             self.assertIn("website.schema.json", d["message"])
+        self.assertEqual(self.snap(), before)
+        self.assertEqual(self.state_files(), {})
+
+    def test_a_copy_that_names_no_plugin_stops_before_a_backup_folder_is_made(self):
+        (self.copy / "plugin.json").unlink()
+        before = self.snap()
+        code, d = self.edit("begin", "--root", str(self.root), "--site", self.DOMAIN, cwd=self.elsewhere)
+        self.assertEqual(code, 1, d)
+        self.assertEqual(d["code"], "PLUGIN_INCOMPLETE", d)
         self.assertEqual(self.snap(), before)
         self.assertEqual(self.state_files(), {})
 

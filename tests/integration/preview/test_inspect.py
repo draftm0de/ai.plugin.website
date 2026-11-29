@@ -7,6 +7,7 @@ import unittest
 from tests.support import preview_helpers as helpers  # noqa: F401
 from tests.support.preview_process import ControlBase, run
 import control
+from tests.support.context import CONTEXT
 
 PAGE = ('<!doctype html><html><head><title>t</title><link rel="canonical" href="{canon}"/>'
         '<meta property="og:site_name" content="{name}"/></head><body><h1>{body}</h1></body></html>')
@@ -180,7 +181,7 @@ class InspectTests(ControlBase):
         self.assertTrue(out["url"].endswith(f":{self.port}/"))                      # the existing URL, no other port
         self.assertFalse(control.port_bound(self.port + 1))                         # no second server, no port move
         self.assertTrue(control.port_bound(self.port))                              # the foreign server still runs
-        self.assertFalse(control.record_file(root, "site.test").exists())           # nothing adopted
+        self.assertFalse(control.record_file(CONTEXT, root, "site.test").exists())           # nothing adopted
         self.assertEqual((root / ".project/specs/website.json").read_text(), manifest_before)
 
     def test_old_page_of_the_other_application_is_not_accepted(self):

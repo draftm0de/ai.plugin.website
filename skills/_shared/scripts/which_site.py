@@ -8,12 +8,14 @@ Exit codes: 0 resolved, 1 stopped (the finished message on stderr), 2 a question
 the caller has already changed, which a stop then says is kept.
 """
 import sys
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from messages_base import Failure, plugin_name_from  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
 from website_messages import changed, run_command  # noqa: E402
 
@@ -32,9 +34,9 @@ def configure(p):
     p.add_argument("--written")
 
 
-def run(args) -> dict:
+def run(context, args) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-    result = sites.resolve(sites.load(root), root, args.site, args.cwd, args.last)
+    result = sites.resolve(sites.load(context, root), root, args.site, args.cwd, args.last)
     component = result["component"]
     site_dir = root / component["path"]
     if not site_dir.is_dir():
@@ -54,9 +56,9 @@ def run(args) -> dict:
     }
 
 
-def body(args, language, out):
+def body(context, args, language, out):
     try:
-        out.write(sites.as_json(run(args)) + "\n")
+        out.write(sites.as_json(run(context, args)) + "\n")
     except Failure as failure:
         if args.written:
             failure.facts["changed"] = changed("page_written", language, path=args.written)
@@ -71,9 +73,10 @@ def caller(argv) -> str:
     return CALLERS[0]
 
 
-def main(argv=None, out=None, err=None) -> int:
+def main(argv=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    return run_command(caller(argv), argv, plugin_name_from(__file__), configure, body, out or sys.stdout, err or sys.stderr, Ask)
+    context = context or context_from(__file__)
+    return run_command(caller(argv), argv, context.plugin, configure, partial(body, context), out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

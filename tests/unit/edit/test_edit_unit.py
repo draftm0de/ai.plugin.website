@@ -3,12 +3,14 @@ import os
 import shutil
 import tempfile
 import unittest
+import dataclasses
 from pathlib import Path
 from unittest import mock
 
 from tests.support import edit_helpers as t  # noqa: F401  (puts skills/edit/scripts on sys.path)
 
 import edit  # noqa: E402
+from tests.support.context import CONTEXT  # noqa: E402
 
 
 class Dirs(unittest.TestCase):
@@ -154,14 +156,13 @@ class StateArea(Dirs):
         root.mkdir()
         with mock.patch.object(edit.tempfile, "tempdir", str(root)):
             with self.assertRaises(edit.Refused):
-                edit.check_state_area(root)
+                edit.check_state_area(CONTEXT, root)
         outside = self.tmp / "tmp"
         outside.mkdir()
         with mock.patch.object(edit.tempfile, "tempdir", str(outside)):
-            edit.check_state_area(root)                       # fine: neither inside the project nor the plugin
-            with mock.patch.object(edit, "PLUGIN_ROOT", outside):
-                with self.assertRaises(edit.Refused):
-                    edit.check_state_area(root)
+            edit.check_state_area(CONTEXT, root)                       # fine: neither inside the project nor the plugin
+            with self.assertRaises(edit.Refused):
+                edit.check_state_area(dataclasses.replace(CONTEXT, root=outside), root)
 
 
 class ArgumentSurface(unittest.TestCase):

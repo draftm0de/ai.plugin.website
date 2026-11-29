@@ -18,13 +18,13 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (schema validator)
+for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
+    sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
 import static_setup  # noqa: E402
 import website_messages  # noqa: E402
-from messages_base import Failure, language_in, plugin_name_from  # noqa: E402
+from messages_base import Failure, language_in  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 
 NOT_AVAILABLE = ("update", "--add-missing", "--regenerate", "--adopt-edits")
 
@@ -65,12 +65,12 @@ def build_parser(p=None):
     return p
 
 
-def options_from(args, operation, language, plugin) -> static_setup.Options:
+def options_from(args, operation, language, context) -> static_setup.Options:
     return static_setup.Options(operation=operation, site=args.site, domain=getattr(args, "domain", None), root=args.root, site_type=getattr(args, "site_type", None),
                                 sites_dir=getattr(args, "sites_dir", None), title=getattr(args, "title", None),
                                 aliases=tuple(getattr(args, "alias", []) or ()), port=getattr(args, "port", None),
                                 environment=getattr(args, "environment", None), build=getattr(args, "build", False),
-                                language=language, plugin=plugin)
+                                language=language, context=context)
 
 
 def refuse(failure, language, plugin, as_json, out) -> int:
@@ -84,21 +84,22 @@ def refuse(failure, language, plugin, as_json, out) -> int:
     return 1
 
 
-def run(args, language, plugin, runner=None) -> dict:
+def run(args, language, context, runner=None) -> dict:
     if args.command == "plan":
-        return static_setup.plan_only(options_from(args, args.target, language, plugin))
+        return static_setup.plan_only(options_from(args, args.target, language, context))
     if args.command == "set-domain":
         return static_setup.set_domain(static_setup.Options("set-domain", args.site, root=args.root, domain=args.domain,
-                                                            language=language, plugin=plugin), plan_only_mode=args.plan)
+                                                            language=language, context=context), plan_only_mode=args.plan)
     if args.command == "verify":
-        return static_setup.verify(static_setup.Options("verify", args.site, root=args.root, language=language, plugin=plugin), runner)
-    return static_setup.execute(options_from(args, args.command, language, plugin), runner)
+        return static_setup.verify(static_setup.Options("verify", args.site, root=args.root, language=language, context=context), runner)
+    return static_setup.execute(options_from(args, args.command, language, context), runner)
 
 
-def main(argv=None, runner=None, out=None, err=None) -> int:
+def main(argv=None, runner=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     out, err = out or sys.stdout, err or sys.stderr
-    plugin = plugin_name_from(__file__)
+    context = context or context_from(__file__)
+    plugin = context.plugin
     unavailable = next((word for word in NOT_AVAILABLE if word in (argv[:1] if word == "update" else argv)), None)
     if unavailable:
         failure = Failure('NOT_AVAILABLE', value="setup update" if unavailable == "update" else unavailable)
@@ -112,7 +113,7 @@ def main(argv=None, runner=None, out=None, err=None) -> int:
         if args.command == "plan" and args.target not in ("create", "adopt"):
             return refuse(Failure('PLAN_NEEDS_OPERATION'), language, plugin, args.json, stream)
         try:
-            result = run(args, language, plugin, runner)
+            result = run(args, language, context, runner)
         except Failure:
             raise
         except Exception as error:        # a command that writes: whether anything changed is not known

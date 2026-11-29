@@ -6,6 +6,7 @@ from tests.support import setup_paths as helpers
 import manifest
 import validate
 from site_common import schema
+from tests.support.context import CONTEXT
 
 SKILL = helpers.RES
 PLUGIN_SCHEMA_FILE = helpers.SCHEMA_FILE
@@ -61,7 +62,7 @@ class SchemaTests(unittest.TestCase):
 
 class SemanticTests(unittest.TestCase):
     def check(self, data):
-        return manifest.problems(data, PLUGIN_SCHEMA_FILE, ["astro-static"])
+        return manifest.problems(CONTEXT, data, PLUGIN_SCHEMA_FILE, ["astro-static"])
 
     def test_duplicate_name_and_port(self):
         data = json.loads(json.dumps(GOOD))
@@ -79,7 +80,7 @@ class SemanticTests(unittest.TestCase):
         self.assertTrue(any("already a name or alias" in e for e in self.check(data)))
 
     def test_unsupported_type(self):
-        self.assertTrue(manifest.problems(GOOD, PLUGIN_SCHEMA_FILE, ["x"]))
+        self.assertTrue(manifest.problems(CONTEXT, GOOD, PLUGIN_SCHEMA_FILE, ["x"]))
 
 
 class SetupAndSharedValidatorTests(unittest.TestCase):
@@ -96,14 +97,14 @@ class SetupAndSharedValidatorTests(unittest.TestCase):
                  {"version": 2, "components": [{**base, "port": 4321}, {**base, "name": "b.at", "port": 4321}]},
                  {"version": 2, "components": [base, {**base, "name": "b.at", "aliases": ["a.at"]}]}]
         for index, data in enumerate(cases):
-            ours = manifest.problems(json.loads(json.dumps(data)), specs, ["astro-static"])
-            theirs = shared.problems(json.loads(json.dumps(data)), specs)
+            ours = manifest.problems(CONTEXT, json.loads(json.dumps(data)), specs, ["astro-static"])
+            theirs = shared.problems(CONTEXT, json.loads(json.dumps(data)), specs)
             self.assertEqual(bool(ours), bool(theirs), index)
 
     def test_both_use_the_one_plugin_schema_file(self):
         from site_common import manifest as shared
-        self.assertEqual(manifest.PLUGIN_SCHEMA, shared.PLUGIN_SCHEMA)
-        self.assertEqual(manifest.PLUGIN_SCHEMA.name, "website.schema.json")
+        self.assertEqual(manifest.plugin_schema(CONTEXT), shared.plugin_schema(CONTEXT))
+        self.assertEqual(CONTEXT.schema, PLUGIN_SCHEMA_FILE)
         self.assertEqual((manifest.SPECS, manifest.FILE, manifest.SCHEMA), (shared.SPECS, shared.FILE, shared.SCHEMA))
 
     def test_effective_ports_and_next_port(self):

@@ -27,16 +27,16 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (resolver, manifest validator, errors)
+for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
+    sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
 import findings as fx  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
 from site_common import manifest, sites, project_files  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 import website_messages  # noqa: E402
-from messages_base import Failure, plugin_name_from  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common.errors import EXIT_OK, Ask  # noqa: E402
 
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
@@ -603,9 +603,9 @@ def read_json(path):
         raise Failure('INPUT_UNREADABLE', path=str(path), more=str(error)) from error
 
 
-def run(args) -> dict:
+def run(context, args) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-    component = sites.resolve(sites.load(root), root, args.site, args.cwd, args.last)["component"]
+    component = sites.resolve(sites.load(context, root), root, args.site, args.cwd, args.last)["component"]
     manifest.require_consistent(root, component)     # contradictions stop before build, report or worklist
     if args.command == "audit":
         return do_audit(root, component, npm=args.npm, applied=tuple(args.applied),
@@ -632,13 +632,13 @@ def _say_kept(failure, language):
         failure.facts["changed"] = website_messages.changed(kept[0], language, **kept[1])
 
 
-def main(argv=None, out=None, err=None) -> int:
+def main(argv=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    plugin = plugin_name_from(__file__)
+    context = context or context_from(__file__)
 
     def body(args, language, stream):
         try:
-            result = run(args)
+            result = run(context, args)
         except Failure as failure:
             _say_kept(failure, language)
             raise
@@ -651,11 +651,11 @@ def main(argv=None, out=None, err=None) -> int:
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)
-            result["message"] = website_messages.message(failure, language, plugin, "optimize")
+            result["message"] = website_messages.message(failure, language, context.plugin, "optimize")
         stream.write(sites.as_json(result) + "\n")
         return result.get("exit_code", EXIT_OK)
 
-    return website_messages.run_command("optimize", argv, plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
+    return website_messages.run_command("optimize", argv, context.plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

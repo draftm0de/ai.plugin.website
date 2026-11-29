@@ -12,18 +12,14 @@ import stat
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[1] / "_shared" / "scripts"))   # shared package `site_common` (resolver, manifest validator, errors)
+for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
+    sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
-from messages_base import Failure, plugin_name_from  # noqa: E402
+from messages_base import Failure  # noqa: E402
 from site_common import manifest, sites  # noqa: E402
+from site_common.context import context_from  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
 from website_messages import changed, run_command  # noqa: E402
-
-SKILL_DIR = HERE.parent
-RES = SKILL_DIR / "templates"   # templates of this skill, inside the plugin (never a developer path, never written to)
-LAUNCH_NAME = "website-manager-{name}"
 
 
 def configure(p):
@@ -40,12 +36,12 @@ def render(text: str, values: dict) -> str:
     return text
 
 
-def launch_entry(component: dict) -> dict:
+def launch_entry(context, component: dict) -> dict:
     """The dev-server entry of a component, rendered from the type's template."""
-    template = RES / "launch" / f"{component['type']}.json.tpl"
+    template = context.templates("preview") / "launch" / f"{component['type']}.json.tpl"
     if not template.is_file():
         raise Failure('PLUGIN_INCOMPLETE', path=str(template))
-    name = LAUNCH_NAME.format(name=component["name"])
+    name = f"{context.name}-{component['name']}"
     return json.loads(render(template.read_text(encoding="utf-8"),
                              {"launch_name": name, "path": component["path"], "port": component["port"]}))
 
@@ -70,9 +66,9 @@ def _checked_launch_file(root: Path) -> Path:
     return file
 
 
-def write_launch(root: Path, component: dict, written: list = None) -> str:
+def write_launch(context, root: Path, component: dict, written: list = None) -> str:
     """Write the own entry; `written` receives True when the file was actually written."""
-    entry = launch_entry(component)
+    entry = launch_entry(context, component)
     name = entry["name"]
     file = _checked_launch_file(root)
     if os.path.lexists(file):
@@ -105,9 +101,9 @@ def write_launch(root: Path, component: dict, written: list = None) -> str:
     return name
 
 
-def run(args) -> dict:
+def run(context, args) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-    components = sites.load(root)
+    components = sites.load(context, root)
     result = sites.resolve(components, root, args.site, args.cwd, args.last)
     component = result["component"]
     site_dir = root / component["path"]
@@ -117,25 +113,26 @@ def run(args) -> dict:
     page = args.page if args.page.startswith("/") else "/" + args.page
     return {
         "site": component["name"], "title": component["title"], "reason": result["reason"],
-        "confirm": result["confirm"], "launch_name": write_launch(root, component),
+        "confirm": result["confirm"], "launch_name": write_launch(context, root, component),
         "port": component["port"], "url": f"http://localhost:{component['port']}{page}",
         "needs_install": not (site_dir / "node_modules").is_dir(), "path": component["path"],
     }
 
 
-def main(argv=None, out=None, err=None) -> int:
+def main(argv=None, out=None, err=None, context=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    context = context or context_from(__file__)
 
     def body(args, language, stream):
         try:
-            result = run(args)
+            result = run(context, args)
         except (Failure, Ask):
             raise
         except Exception as error:          # the launch entry is written: whether anything changed is not known
             raise Failure('FILE_OPERATION_FAILED', changed=changed("unsure", language), more=str(error)) from error
         stream.write(sites.as_json(result) + "\n")
 
-    return run_command("preview", argv, plugin_name_from(__file__), configure, body, out or sys.stdout, err or sys.stderr, Ask)
+    return run_command("preview", argv, context.plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":
