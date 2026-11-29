@@ -50,7 +50,7 @@ A stop of the helper (`state: stop`, or a message on stderr) carries the finishe
 
 ## Steps
 
-1. `status`. Proceed only with `brief.state` = `confirmed`; otherwise say so and name `/website-manager:brief` (Codex `$website-manager:brief`).
+1. `status`. It stops by itself without a confirmed brief or a complete website: write its message unchanged and stop.
 2. `design-new` (creates or resumes the next revision folder and returns its path, the website language and the palette). Write at least two clearly different variants `A.html`, `B.html`, ... into that folder (see the reference). Then `design-register --revision <n>`; fix what it reports and register again.
 3. Show the comparison page (`design/rNNN/index.html`, see the reference for opening it) and ask which direction the person prefers and what to change.
 4. Record the person's feedback with `design-feedback`. A preference such as "B is nicer" is feedback, not an approval. Make the next revision (`design-new`, new files, `design-register`) and show it again. Repeat.

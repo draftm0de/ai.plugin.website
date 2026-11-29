@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Website plugin: state of the guided flow (brief -> design -> implementation -> checks) for one site of the selected project.
 
-    flow.py status        [--site S] [--root R]            read-only; derived state and the next step
+    flow.py status        [--site S] [--root R]            read-only; derived state and the next step. For `--skill brief|design`
+                                                           it stops when that skill cannot work on the site yet
     flow.py brief-save    --site S --file F [--root R]     save a brief revision (strict schema; earlier revisions are kept)
     flow.py brief-confirm --site S --statement T           the person's explicit confirmation of the current brief revision
     flow.py design-new    --site S [--feedback T]          create/resume the next design revision folder
@@ -87,7 +88,7 @@ def _read_json(name):
 def run(context, args) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
     if args.command == "status":
-        site = site_id(context, root, args.site, allow_missing=True)
+        site = site_id(context, root, args.site, allow_missing=args.skill not in ("brief", "design"))
         if site is None:
             candidate = args.site if args.site and flowstate.SITE_ID_RE.match(args.site) else None
             if candidate:
@@ -99,6 +100,7 @@ def run(context, args) -> dict:
                             "website or flow artifacts exist (" + "; ".join(leftovers) + ") but .project/specs/website.json is missing; "
                             "no new setup is started and nothing was changed."]}}
             return {"site": None, "setup": {"state": "missing", "problems": []}, "next_step": "setup", "state": "ok"}
+        flowstate.require_for(context, root, site, args.skill)
         return flowstate.derive(context, root, site)
     site = site_id(context, root, args.site)
     if args.command == "brief-save":

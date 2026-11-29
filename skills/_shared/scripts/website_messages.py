@@ -441,18 +441,20 @@ CATALOGUE = {
     'EDIT_PAGE_MISSING': _entry(
         "the start page {path} does not exist",
         "die Startseite {path} nicht existiert",
-        "Please create it with " + _call("create"),
-        "Bitte lege sie mit " + _call("create") + " an"),
+        "Please either restore it from your version history or a backup, or create the file yourself",
+        "Bitte stelle sie entweder aus deiner Versionsverwaltung oder einer Sicherung wieder her oder lege die Datei selbst an"),
     'EDIT_TYPE_UNSUPPORTED': _entry(
         "the website type '{value}' is not supported; edit works on astro-static only and converts nothing",
         "der Website-Typ '{value}' nicht unterstützt wird; edit arbeitet nur mit astro-static und wandelt nichts um",
         "Please choose a website of the type astro-static", "Bitte wähle eine Website vom Typ astro-static"),
-    'EDIT_RULE_MISSING': _entry(
-        "a binding rule file is missing: {path}", "eine verbindliche Regeldatei fehlt: {path}",
-        "Please restore that file", "Bitte stelle diese Datei wieder her"),
+    'SITE_RULES_MISSING': _entry(
+        "binding rules of the website are missing: {path}", "verbindliche Regeln der Website fehlen: {path}",
+        "Please either restore them from your version history or a backup, or create the files there with your rules for this website",
+        "Bitte stelle sie entweder aus deiner Versionsverwaltung oder einer Sicherung wieder her oder lege die Dateien dort mit deinen Regeln für diese Website an"),
     'EDIT_PACKAGE_UNUSABLE': _entry(
         "{path} is missing, not an ordinary file or damaged", "{path} fehlt, keine normale Datei oder beschädigt ist",
-        "Please have setup set up the website", "Bitte lass die Website von setup einrichten"),
+        "Please either restore that file from your version history or a backup, or correct it by hand",
+        "Bitte stelle diese Datei entweder aus deiner Versionsverwaltung oder einer Sicherung wieder her oder repariere sie von Hand"),
     'EDIT_NEEDS_PACKAGES': {
         "cause": {"en": "the packages of the website are not installed in {path}", "de": "die Pakete der Website in {path} nicht installiert sind"},
         "fix": {"en": "Please run this in the project folder, in a terminal", "de": "Bitte führe dies im Projektordner in einem Terminal aus"},
@@ -704,18 +706,25 @@ CATALOGUE = {
         "{path} schon mit anderem Inhalt existiert; die Historie wird nie überschrieben",
         "Please compare the files and resolve it by hand", "Bitte vergleiche die Dateien und kläre es von Hand"),
     'BRIEF_NONE': _entry(
-        "there is no brief yet", "es noch kein Briefing gibt", "Please work out the brief first", "Bitte erarbeite zuerst das Briefing"),
+        "there is no brief yet", "es noch kein Briefing gibt",
+        "Please work out the brief first with /{plugin}:brief (in Codex: ${plugin}:brief)",
+        "Bitte erarbeite zuerst das Briefing mit /{plugin}:brief (in Codex: ${plugin}:brief)"),
     'BRIEF_OPEN_FIELDS': _entry(
         "these points of the brief are not confirmed yet: {value}", "diese Punkte des Briefings noch nicht bestätigt sind: {value}",
         "Please clarify and confirm them first", "Bitte kläre und bestätige sie zuerst"),
     'BRIEF_NOT_CONFIRMED': _entry(
         "the brief is not confirmed, or it changed after its confirmation",
         "das Briefing nicht bestätigt ist oder sich nach der Bestätigung geändert hat",
-        "Please confirm the current brief first", "Bitte bestätige zuerst das aktuelle Briefing"),
+        "Please confirm the current brief first with /{plugin}:brief (in Codex: ${plugin}:brief)",
+        "Bitte bestätige zuerst das aktuelle Briefing mit /{plugin}:brief (in Codex: ${plugin}:brief)"),
     'STATEMENT_NEEDED': _entry(
         "your own explicit statement is missing; a preference or silence is not a confirmation",
         "deine eigene ausdrückliche Aussage fehlt; eine Vorliebe oder Schweigen ist keine Bestätigung",
         "Please say explicitly what you confirm", "Bitte sage ausdrücklich, was du bestätigst"),
+    'SITE_FILES_MISSING': _entry(
+        "files the website needs for this step are missing: {path}", "Dateien fehlen, die die Website für diesen Schritt braucht: {path}",
+        "Please either restore them from your version history or a backup, or create them yourself",
+        "Bitte stelle sie entweder aus deiner Versionsverwaltung oder einer Sicherung wieder her oder lege sie selbst an"),
     'SETUP_INCOMPLETE': _entry(
         "the website {site} is not completely set up", "die Website {site} nicht vollständig eingerichtet ist", *_SETUP_FIRST),
     'DESIGN_NEEDS_FEEDBACK': _entry(

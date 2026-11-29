@@ -463,6 +463,31 @@ def setup_state(context, root: Path, site: str) -> dict:
     return {"state": "complete", "problems": [], "unverifiable": unverifiable, "component": component}
 
 
+def require_complete(context, root: Path, site: str, detail: str) -> dict:
+    """The setup state of a site that must be complete. Missing files of a registered website get their own failure: setup
+    does not write them again."""
+    setup = setup_state(context, root, site)
+    if setup["state"] == "complete":
+        return setup
+    if "component" in setup:
+        folder = Path(root) / setup["component"]["path"]
+        if folder.is_dir() and not folder.is_symlink():
+            missing = [str(folder / rel) for rel in ("package.json", "src/pages/index.astro") if not (folder / rel).is_file()]
+            if missing:
+                raise Failure('SITE_FILES_MISSING', path=", ".join(missing), detail=detail)
+    raise Failure('SETUP_INCOMPLETE', site=site, detail=detail)
+
+
+def require_for(context, root: Path, site: str, skill: str) -> None:
+    """What `brief` and `design` need before their first step: the failure their work would end with, before any question.
+    Read-only."""
+    if skill == "brief":
+        require_complete(context, root, site, "setup is not complete for this site; no brief is worked out.")
+    elif skill == "design":
+        _require_confirmed_brief(root, site, _require_writable(root, site))
+        require_complete(context, root, site, "setup is not complete for this site; no design revision is started.")
+
+
 def require_set_up(context, root: Path, query=None, cwd=None, last=None) -> tuple:
     """The gate before a writing skill (R35): the selected site is registered in a readable manifest, its folder exists and its
     domain configuration agrees. Returns (resolver result, unverifiable notes); otherwise a Failure or Ask. Read-only.
@@ -772,8 +797,7 @@ def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
     """Create (or resume) the directory of the next design revision. Earlier revisions stay untouched."""
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
-    if setup_state(context, root, site)["state"] != "complete":
-        raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; no design revision is started.")
+    require_complete(context, root, site, "setup is not complete for this site; no design revision is started.")
     revisions = record["design"]["revisions"]
     folder = project_dir(root, site) / "design"
     number = (revisions[-1]["revision"] if revisions else 0) + 1
@@ -976,9 +1000,7 @@ def design_approve(context, root: Path, site: str, revision: int, variant: str, 
         raise Failure('STATEMENT_NEEDED', detail="an approval needs the person's explicit statement (--statement). 'Variant B pleases me more' is a preference, not an approval of a revision.")
     record = _require_writable(root, site)
     _require_confirmed_brief(root, site, record)
-    setup = setup_state(context, root, site)
-    if setup["state"] != "complete":
-        raise Failure('SETUP_INCOMPLETE', site=site, detail="setup is not complete for this site; nothing is approved.")
+    setup = require_complete(context, root, site, "setup is not complete for this site; nothing is approved.")
     revisions = record["design"]["revisions"]
     if not revisions or revisions[-1]["revision"] != revision:
         raise Failure('APPROVAL_NOT_LATEST', value=revision, latest=revisions[-1]["revision"] if revisions else website_messages.term("none"), detail=f"revision {revision} is not the latest shown revision ({revisions[-1]['revision'] if revisions else 'none'}); an approval is bound to the revision the person saw.")

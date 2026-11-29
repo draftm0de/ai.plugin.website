@@ -344,7 +344,7 @@ def check_site(context, root: Path, site: dict, language="en"):
     sd = root / site["path"]
     missing = [r for r in BINDING_RULES if r not in site.get("rule_files", [])]
     if missing:
-        return stop(Failure('EDIT_RULE_MISSING', path=", ".join(str(sd / "rules" / name) for name in missing)))
+        return stop(Failure('SITE_RULES_MISSING', path=", ".join(str(sd / "rules" / name) for name in missing)))
     for rel in ALLOWED:
         try:
             if read_regular(safe_target(root, site["path"], rel)) is None:

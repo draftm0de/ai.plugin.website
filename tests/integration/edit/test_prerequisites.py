@@ -60,11 +60,13 @@ class SiteAndStops(EditCase):
         self.assertIn("seo.md", d["message"])
         self.assertEqual(delta(before, self.snap()), set())
 
-    def test_missing_start_page_names_setup(self):
+    def test_missing_start_page_names_a_way_that_works(self):
         self.index.unlink()
         code, d = self.preflight()
         self.assertEqual(code, 1)
-        self.assertIn("setup", d["message"])
+        self.assertIn("index.astro does not exist", d["message"])
+        self.assertIn("create the file yourself", d["message"])
+        self.assertNotIn(":setup", d["message"])              # setup does not write a missing file of a registered site again
 
 
 class Prerequisites(EditCase):

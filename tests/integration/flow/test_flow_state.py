@@ -362,6 +362,33 @@ class DamageTests(unittest.TestCase):
         self.assertEqual(status(root)["state"], "unreadable")
 
 
+class SkillPreconditionTests(unittest.TestCase):
+    """`status` for brief and design stops with the finished message instead of leaving the stop to the skill text."""
+
+    def stop(self, root, skill):
+        code, out = f.cli(root, "status", "--site", SITE, "--skill", skill, "--language", "en")
+        self.assertEqual(code, 1, out)
+        return json.loads(out)
+
+    def test_missing_website_files_are_named_and_setup_is_not_offered(self):
+        root = f.project()
+        page = root.resolve() / "sites" / SITE / "src/pages/index.astro"
+        page.unlink()
+        report = self.stop(root, "brief")
+        self.assertEqual(report["code"], "SITE_FILES_MISSING")
+        self.assertIn(str(page), report["message"])
+        self.assertNotIn(":setup", report["message"])
+        self.assertEqual(f.cli(root, "status", "--site", SITE, "--skill", "start")[0], 0)          # the entry only reports
+        self.assertFalse((root / ".project" / "website").exists())
+
+    def test_design_stops_without_a_confirmed_brief_and_brief_does_not(self):
+        root = f.project()
+        self.assertEqual(f.cli(root, "status", "--site", SITE, "--skill", "brief")[0], 0)
+        report = self.stop(root, "design")
+        self.assertIn(report["code"], ("BRIEF_NONE", "BRIEF_NOT_CONFIRMED"))
+        self.assertIn("/website-manager:brief (in Codex: $website-manager:brief)", report["message"])
+
+
 class CliTests(unittest.TestCase):
     def test_exit_codes_and_json(self):
         root = f.project()

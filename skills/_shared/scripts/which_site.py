@@ -2,10 +2,12 @@
 """Resolve which site of the repository is meant and print its paths as JSON.
 
     which_site.py [site] [--cwd DIR] [--last ID] [--root DIR] [--skill NAME] [--language TAG] [--written FILE]
+                  [--require-rules]
 
 Exit codes: 0 resolved, 1 stopped (the finished message on stderr), 2 a question (`ask` and `options` in the JSON).
 `--skill` names the skill a message speaks about, `--language` the language of messages and questions, `--written` a file
-the caller has already changed, which a stop then says is kept.
+the caller has already changed, which a stop then says is kept. `--require-rules` stops when a binding rule file of the site
+is missing.
 """
 import sys
 from functools import partial
@@ -23,6 +25,7 @@ CALLERS = ("optimize", "edit", "preview")      # the skills that run the resolve
 
 RULES_DIR = "rules"
 BRAND_DIR = ".project/brand"   # rules of the brand, valid for every channel
+BINDING_RULES = ("accessibility.md", "seo.md")
 
 
 def configure(p):
@@ -32,6 +35,7 @@ def configure(p):
     p.add_argument("--root", help="repository root (default: current directory)")
     p.add_argument("--skill", choices=CALLERS)
     p.add_argument("--written")
+    p.add_argument("--require-rules", action="store_true")
 
 
 def run(context, args) -> dict:
@@ -44,11 +48,15 @@ def run(context, args) -> dict:
     notes = manifest.require_consistent(root, component)   # contradictions stop here, before anything is written or started
     rules = site_dir / RULES_DIR
     brand = root / BRAND_DIR
+    rule_files = sorted(f.name for f in rules.glob("*.md")) if rules.is_dir() else []
+    missing = [name for name in BINDING_RULES if name not in rule_files]
+    if args.require_rules and missing:
+        raise Failure('SITE_RULES_MISSING', path=", ".join(str(rules / name) for name in missing))
     return {
         "site": component["name"], "title": component["title"], "reason": result["reason"],
         "confirm": result["confirm"], "path": component["path"], "type": component["type"],
         "rules": f"{component['path']}/{RULES_DIR}",
-        "rule_files": sorted(f.name for f in rules.glob("*.md")) if rules.is_dir() else [],
+        "rule_files": rule_files,
         "brand": BRAND_DIR,
         "brand_files": sorted(f.name for f in brand.glob("*.md")) if brand.is_dir() else [],
         "has_node_modules": (site_dir / "node_modules").is_dir(),

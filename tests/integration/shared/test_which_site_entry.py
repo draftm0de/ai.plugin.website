@@ -73,6 +73,27 @@ class IsolatedCopyTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("uses the website type astro", out)
 
+    def test_missing_rule_files_stop_with_their_own_message_only_when_required(self):
+        before = P.tree_snapshot(self.project)
+        self.assertEqual(run(self.entry, "first", "--root", str(self.project))[0], 0)
+        rules = self.project.resolve() / "sites" / "alpha.example" / "rules"
+        both = f"{rules / 'accessibility.md'}, {rules / 'seo.md'}"
+        code, out = run(self.entry, "first", "--root", str(self.project), "--require-rules", "--language", "de")
+        self.assertEqual(code, 1, out)
+        self.assertTrue(out.startswith("Die Aktion optimize konnte nicht abgeschlossen werden, weil verbindliche Regeln der Website fehlen: "), out)
+        self.assertIn(both, out)
+        self.assertIn("Bitte stelle sie entweder", out)
+        self.assertNotIn(":setup", out)                       # setup does not write them again
+        code, out = run(self.entry, "first", "--root", str(self.project), "--require-rules")
+        self.assertIn("because binding rules of the website are missing: " + both, out)
+        self.assertEqual(P.tree_snapshot(self.project), before)
+        rules.mkdir()
+        (rules / "seo.md").write_text("x")
+        code, out = run(self.entry, "first", "--root", str(self.project), "--require-rules")
+        self.assertEqual((code, str(rules / "seo.md") in out), (1, False), out)
+        (rules / "accessibility.md").write_text("x")
+        self.assertEqual(run(self.entry, "first", "--root", str(self.project), "--require-rules")[0], 0)
+
     def test_rules_and_brand_files_are_listed(self):
         rules = self.project / "sites" / "alpha.example" / "rules"
         rules.mkdir()
