@@ -4,11 +4,12 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.support import style_contract
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills" / "publish"
 TEXT = (SKILL / "SKILL.md").read_text(encoding="utf-8")
 BODY = TEXT.split("---", 2)[2]
-COMMUNICATION = r"<!-- user-communication -->.*?<!-- /user-communication -->"
 
 
 class PublishPlaceholder(unittest.TestCase):
@@ -54,16 +55,12 @@ class PublishPlaceholder(unittest.TestCase):
         for sentence in must:
             self.assertIn(sentence, TEXT, sentence)
 
-    def test_the_communication_block_is_textually_identical_to_the_shared_reference_and_to_edit(self):
-        mine = re.findall(COMMUNICATION, TEXT, re.S)
-        self.assertEqual(len(mine), 1)
-        self.assertEqual(mine[0], re.search(COMMUNICATION, (ROOT / "skills/_shared/references/communication.md").read_text(), re.S).group(0))
-        for other in ("setup", "preview", "optimize", "edit"):
-            self.assertEqual(mine[0], re.search(COMMUNICATION, (ROOT / "skills" / other / "SKILL.md").read_text(), re.S).group(0), other)
+    def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
+        style_contract.reads_style(self, "publish")
 
     def test_only_shared_operator_gate_is_required(self):
         self.assertEqual(re.findall(r"`(\.\./[^`]+)`", TEXT),
-                         ['../_shared/references/operator-language.md'])
+                         ['../_shared/references/operator-language.md', '../_shared/references/style.md'])
         self.assertTrue((SKILL/'../_shared/references/operator-language.md').is_file())
         self.assertIn('except the explicitly selected operator preference', TEXT)
 

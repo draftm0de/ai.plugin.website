@@ -9,6 +9,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.support import style_contract
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills" / "preview"
 TEXT = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -58,14 +60,15 @@ class SkillTextTests(unittest.TestCase):
         self.assertEqual(tools, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/control.py" *)',
-                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/control.py")'])
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/control.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash")
         calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/scripts/(\w+\.py)" (\S+)', TEXT)
         self.assertTrue(calls)
         self.assertEqual({c[0] for c in calls}, {"control.py"})         # every call is covered by exactly the one python pattern
         self.assertIn('test -f "${CLAUDE_SKILL_DIR}/scripts/control.py"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 2)      # the controller and the gate
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 3)      # the controller, the gate and the failure text
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():
@@ -80,11 +83,8 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn("No path, no run", TEXT)
         self.assertIn("never copy scripts into the website project", TEXT)
 
-    def test_communication_block_is_identical_to_the_other_skills_and_present_once(self):
-        pat = r"<!-- user-communication -->.*?<!-- /user-communication -->"
-        mine = re.findall(pat, TEXT, re.S)
-        self.assertEqual(len(mine), 1)
-        self.assertEqual(mine[0], re.search(pat, (ROOT / "skills/setup/SKILL.md").read_text(), re.S).group(0))
+    def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
+        style_contract.reads_style(self, "preview")
 
     def test_read_first_links_resolve(self):
         self.assertIn("`references/preview.md`", TEXT)

@@ -1,5 +1,5 @@
 ---
-description: 'Work out the content direction of a static website with the person: purpose, audience, offer and message, wanted visitor action, tone, website language, materials, design direction and colour palette. Saves the brief in the selected website project, supports several feedback rounds and asks for explicit confirmation before any design variants are made.'
+description: 'Work out the content direction (brief) of a static website with the person, before any design is made.'
 argument-hint: site-id
 ---
 

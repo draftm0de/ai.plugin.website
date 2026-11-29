@@ -1,5 +1,5 @@
 ---
-description: 'Guided start for a static website: inspect the project state without changing anything, say what is missing, and lead through setup, briefing, design variants, approval and implementation of the start page. Use when the person wants a website made or asks where a website project stands, for example "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.'
+description: 'Guided start for a static website: says where the website project stands and leads to the next step. Use when the person wants a website made or asks where it stands, for example "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.'
 argument-hint: website-request
 ---
 

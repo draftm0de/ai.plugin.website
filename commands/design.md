@@ -1,5 +1,5 @@
 ---
-description: 'Make at least two clearly different start page prototypes from a confirmed website brief, compare them locally, take feedback, revise or combine them, and record the explicit approval of one concrete revision and layout. Prototypes are stored outside the website and never replace the existing start page.'
+description: 'Develop start page prototypes from a confirmed brief with the person until one is approved. The website itself is not changed.'
 argument-hint: site-id
 ---
 

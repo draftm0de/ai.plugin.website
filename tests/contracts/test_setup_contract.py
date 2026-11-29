@@ -7,6 +7,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.support import style_contract
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills" / "setup"
 
@@ -75,15 +77,14 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn("name: setup", self.frontmatter())
         self.assertEqual(SKILL.name, "setup")
 
-    def test_communication_block_is_textually_identical_to_the_shared_reference(self):
-        marker = re.compile(r"<!-- user-communication -->.*?<!-- /user-communication -->", re.S)
-        reference = marker.search((ROOT / "skills/_shared/references/communication.md").read_text()).group(0)
-        self.assertEqual(marker.search(self.text).group(0), reference)
+    def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
+        style_contract.reads_style(self, "setup")
 
     def test_allowed_tools_are_narrow_and_derived_from_the_call_patterns(self):
         patterns = self.allowed()
         self.assertEqual(patterns, ['Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" *)',
-                                    'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/site_setup.py")'])
+                                    'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/site_setup.py")',
+                                    'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'])
         for pattern in patterns:
             self.assertNotIn("Bash(python3 *)", pattern)
             self.assertNotIn("Bash(*)", pattern)
@@ -97,7 +98,7 @@ class SkillTextTests(unittest.TestCase):
             covered.add(matching[0])
             self.assertTrue(line.startswith(prefix))
         self.assertIn('test -f "${CLAUDE_SKILL_DIR}/scripts/site_setup.py"', self.text)
-        self.assertEqual(covered, {patterns[0]})
+        self.assertEqual(covered, {patterns[0]})                 # the last pattern is the fallback call, held in test_messages.py
 
     def test_host_paths_are_separated_and_stop_without_a_path(self):
         for needle in ("**Claude:**", "**Codex:**", "Do **not** run `${CLAUDE_SKILL_DIR}` as a shell variable", "**No path, no run:**",

@@ -1,5 +1,5 @@
 ---
-description: 'Create a new static Astro website folder (one folder per site under the sites folder), register an existing static folder, show what a setup run would change, or re-run install/build/check of a registered site. Updating existing sites is not implemented yet.'
+description: 'Set up the folder of a static Astro website in the website project (new or existing, one folder per site under sites) and keep that setup checked. Updating existing sites is not available.'
 argument-hint: site-id
 ---
 

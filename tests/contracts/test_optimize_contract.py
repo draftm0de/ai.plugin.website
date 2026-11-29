@@ -9,6 +9,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.support import style_contract
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills" / "optimize"
 TEXT = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -99,11 +101,12 @@ class SkillTextTests(unittest.TestCase):
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py")',
-                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/audit.py")'])
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/audit.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash|Bash\(npm|Bash\(git")
         calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./_shared/)?scripts/\w+\.py)" (\S+)', TEXT)
-        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "../_shared/scripts/which_site.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
+        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "../_shared/scripts/which_site.py", "../_shared/scripts/messages_base.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
         python_patterns = [t for t in tools if t.startswith("Bash(python3")]
         for script, _ in calls:
             covering = [t for t in python_patterns if f'"${{CLAUDE_SKILL_DIR}}/{script}" *)' in t]
@@ -112,7 +115,7 @@ class SkillTextTests(unittest.TestCase):
             self.assertTrue(any(f"/{script}\"" in pattern for script, _ in calls), pattern)
         for script in ("../_shared/scripts/which_site.py", "scripts/audit.py"):
             self.assertIn(f'test -f "${{CLAUDE_SKILL_DIR}}/{script}"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 3)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 4)
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():
@@ -137,15 +140,8 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn("never copy scripts into the website project", TEXT)
         self.assertIn("Claude-specific", TEXT)
 
-    def test_communication_block_is_identical_to_the_other_skills_and_present_once(self):
-        pat = r"<!-- user-communication -->.*?<!-- /user-communication -->"
-        mine = re.findall(pat, TEXT, re.S)
-        self.assertEqual(len(mine), 1)
-        for other in ("setup", "preview"):
-            self.assertEqual(mine[0], re.search(pat, (ROOT / "skills" / other / "SKILL.md").read_text(), re.S).group(0), other)
-        ref = (ROOT / "skills/_shared/references/communication.md").read_text()
-        self.assertIn("Language and tone", ref)
-        self.assertIn("Language and tone", mine[0])
+    def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
+        style_contract.reads_style(self, "optimize")
 
     def test_read_first_links_resolve(self):
         self.assertIn("`references/optimize.md`", TEXT)

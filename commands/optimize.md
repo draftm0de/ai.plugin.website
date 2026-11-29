@@ -1,5 +1,5 @@
 ---
-description: 'Audit SEO and accessibility of a website in this repository (one folder per site under the sites folder), keep dated reports and a running work list of findings, and implement only the proposals the person approved. Use when the user asks about SEO, search visibility, meta tags, sitemap, social cards, accessibility checks, or before publishing new or changed pages. GEO (generative engine optimization) is not available.'
+description: 'Improve search visibility (SEO) and accessibility of one website, based on audit findings; only approved proposals change the site. Use for questions about SEO, meta tags, sitemap, social cards or accessibility. GEO is not available.'
 argument-hint: site-id
 ---
 

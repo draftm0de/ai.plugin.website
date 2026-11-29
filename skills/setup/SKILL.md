@@ -1,9 +1,10 @@
 ---
 name: setup
-description: Create a new static Astro website folder (one folder per site under the sites folder), register an existing static folder, show what a setup run would change, or re-run install/build/check of a registered site. Updating existing sites is not implemented yet.
+description: Set up the folder of a static Astro website in the website project (new or existing, one folder per site under sites) and keep that setup checked. Updating existing sites is not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/site_setup.py")'
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'
 ---
 
 # setup (Website plugin)
@@ -15,22 +16,11 @@ allowed-tools:
 > - **Claude:** the host replaces `${CLAUDE_SKILL_DIR}` with the folder of this `SKILL.md`; the commands below use it in double quotes.
 > - **Codex:** use the path of the loaded `SKILL.md` that the host gave you and form the absolute script path `<folder of that SKILL.md>/scripts/site_setup.py`. Do **not** run `${CLAUDE_SKILL_DIR}` as a shell variable; do not rely on a Claude placeholder.
 > - **No path, no run:** if the path of the loaded `SKILL.md` is not available, stop and say so. Do not search caches or plugin folders, do not guess a replacement path, never copy scripts into the website project.
-> - **Form of the call:** `python3 -B` with the script path as **one** quoted argument (the path may contain spaces), no `PYTHONPATH`. Before the first call check that the script exists (`test -f "<script path>"`); if it is missing or outdated, stop and report that the plugin path is missing or outdated.
+> - **Form of the call:** `python3 -B` with the script path as **one** quoted argument (the path may contain spaces), no `PYTHONPATH`. Before the first call check that the script exists (`test -f "<script path>"`); if it is missing or outdated, stop (see "Failures and stops").
 
 ## Operator language (first)
 
-Before setup/domain interaction, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language in the communication rules below. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing.
-
-<!-- user-communication -->
-## Working with the person (binding)
-
-- **Language and tone:** answer in the language of the person, including every short remark between steps (no English remarks for a German-speaking person); short, concrete, no technical knowledge assumed.
-- **Finish the work yourself:** do everything the order covers and that is technically possible. A concrete order is the release for exactly the work it covers; no extra confirmation. A blocked part never stops independent parts: do those, report the blocked one at the end. Do not extend to deployment, other people's processes or project changes the order does not cover.
-- **Ask rarely:** only when information or a decision is missing that really changes the result, as one specific question. Never "how should we continue?" while authorised, technically possible work is left or when the next step follows from the order.
-- **Progress:** a message only for an important new finding, a longer wait or a needed decision; none per tool call, browser step or test.
-- **Final answer:** normally 2-4 short sentences, about 100 words at most. It says what changed for the person, whether it works according to the checks that were run, where to look at it (a clickable link), and what the person must still decide or do (only if really needed). A relevant limit is said plainly. A required check that is missing means the order is not fully checked, and it is never relabelled as optional afterwards. An optional extra check that was left out does not stop the work: mention it only if its absence matters for this result, briefly, and do not repeat it endlessly.
-- **Not in the default answer:** process IDs, ports, script names, exit codes, hashes, CSS measurements, console messages, full diffs, git status, temporary archive paths, and repeated "no commit, push or deployment". Keep them internally for a diagnosis or audit the person asks for. After a failure keep what is needed to recover (what was kept, where) and say it briefly and plainly.
-<!-- /user-communication -->
+Before any question or action, read and follow `../_shared/references/operator-language.md`, then `../_shared/references/style.md`.
 
 ## Read first
 
@@ -57,12 +47,16 @@ Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/scripts/sit
 
 The positional argument is the **site ID**: a short internal lowercase name (letters, digits, `-`, `.`), also the folder name; it need not be a domain. Pass `--domain` **only** when the person stated a real domain; never invent or guess one, never use a placeholder domain and never derive it from the site ID. Without a domain the site is built for local work with no public addresses. A domain decided later: `set-domain <site-id> <domain>` (`--plan` first if unsure); it keeps ID, folder, port and assignments and refuses (conflict, nothing written) when a generated address file was modified. Only manifest version 2 is accepted. A contradiction between the manifest `domain` and the site configuration stops the run and is reported, never repaired.
 
+## Installation (ask first)
+
+`verify` and `--build` run the install the site declares (`npm install`): packages are downloaded, `node_modules/` is written and `package-lock.json` may be created or changed. Run them without a further question only when the order names the installation (for example "install", "installiere", "with its dependencies" or `--build` typed by the person). "Check the site", "prüf die Site" or `verify` alone does not name it: say that packages would be installed and `package-lock.json` may change, and wait for an explicit yes. Never add `--build` on your own. A yes covers the repeat of the same check after a repair.
+
 ## Steps
 
 1. Name the operation and the site. If the person is unsure what would change, run `plan create|adopt <site-id> ...` first: it writes, installs and builds nothing and lists the operation, changes, findings and conflicts (it does not promise that a later write or build succeeds).
 2. Run the real command. Exit codes: `0` ok (`created`, `adopted`, `verified`, `unchanged`, `planned`), `2` input missing (`needs-input`: ask exactly the question in `ask`, then run again), `1` refused or failed (states `conflict`, `invalid`, `failed-rolled-back`, `failed-partial`, `failed-build`, `failed-check`, `not-available`). A refusal carries the finished message (field `message` with `--json`, else on stderr): write it unchanged; the other lines are the report and a diagnosis. Never work around a refusal.
-3. Report the state and, with `--build`, the three real exit codes (install, build, check; `not run` means not run, never passed). A new or changed `package-lock.json` is a versioned file: tell the person to review it; no commit required for local work.
-4. After `failed-build`/`failed-check` the files and the registration stay. The person (or a separately ordered edit) repairs the file; then run `verify <site-id>`. Do **not** repeat `create` (it reports a conflict for a repaired generated file) and never regenerate or revert a repaired file. `verify` keeps modified generated files (`modified (kept)`).
+3. Say what changed, including the files outside the site folder (site list, its schema copy, ownership record, the `.tmp/` line in `.gitignore`). Report the state and, with `--build`, the three real exit codes (install, build, check; `not run` means not run, never passed). A new or changed `package-lock.json` is a versioned file: tell the person to review it; no commit required for local work.
+4. After `failed-build`/`failed-check` the files and the registration stay. The person (or a separately ordered edit) repairs the file; then run `verify <site-id>` (see "Installation"). Do **not** repeat `create` (it reports a conflict for a repaired generated file) and never regenerate or revert a repaired file. `verify` keeps modified generated files (`modified (kept)`).
 5. Do not commit or push; that needs the owner's go-ahead.
 
 ## What the commands do
@@ -85,3 +79,11 @@ The quality block of the reference template: binding rules (`rules/accessibility
 
 - Scripts contain logic only; all file content lives in the skill's `templates/` folder. The only type in `templates/types.json` is `astro-static` (one complete template folder `templates/astro-static/`).
 - Do not create or edit generated files by hand to get around a refusal. Do not add form functions.
+
+## Failures and stops
+
+Read and follow `../_shared/flows/failure.md` (Codex: the same call with the absolute script path). Without a message from a script:
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" --skill setup --language <operator language>
+```

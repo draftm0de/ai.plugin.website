@@ -1,5 +1,5 @@
 ---
-description: 'Show a website of this repository locally - pick the site from .project/specs/website.json, start its dev server with the controller, check the served page and open the controller''s address in the host''s browser tool. Use when the user wants to see a site, a page or a change locally.'
+description: 'Show a website of the project locally in the browser. Use when the person wants to see a site, a page or a change.'
 argument-hint: site-id
 ---
 

@@ -1,9 +1,10 @@
 ---
 name: start
-description: Guided start for a static website: inspect the project state without changing anything, say what is missing, and lead through setup, briefing, design variants, approval and implementation of the start page. Use when the person wants a website made or asks where a website project stands, for example "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.
+description: Guided start for a static website: says where the website project stands and leads to the next step. Use when the person wants a website made or asks where it stands, for example "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py")'
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'
 ---
 
 # start (Website plugin)
@@ -19,18 +20,7 @@ allowed-tools:
 
 ## Operator language (first)
 
-Before any question or action, read and follow `../_shared/references/operator-language.md`. Its persisted project preference governs the language of everything you say to the person. Missing preference: ask the language question alone, wait, and persist the explicit answer before continuing. The language of the **website** is a different setting (brief field `site_language`) and is never derived from the operator language.
-
-<!-- user-communication -->
-## Working with the person (binding)
-
-- **Language and tone:** answer in the language of the person, including every short remark between steps (no English remarks for a German-speaking person); short, concrete, no technical knowledge assumed.
-- **Finish the work yourself:** do everything the order covers and that is technically possible. A concrete order is the release for exactly the work it covers; no extra confirmation. A blocked part never stops independent parts: do those, report the blocked one at the end. Do not extend to deployment, other people's processes or project changes the order does not cover.
-- **Ask rarely:** only when information or a decision is missing that really changes the result, as one specific question. Never "how should we continue?" while authorised, technically possible work is left or when the next step follows from the order.
-- **Progress:** a message only for an important new finding, a longer wait or a needed decision; none per tool call, browser step or test.
-- **Final answer:** normally 2-4 short sentences, about 100 words at most. It says what changed for the person, whether it works according to the checks that were run, where to look at it (a clickable link), and what the person must still decide or do (only if really needed). A relevant limit is said plainly. A required check that is missing means the order is not fully checked, and it is never relabelled as optional afterwards. An optional extra check that was left out does not stop the work: mention it only if its absence matters for this result, briefly, and do not repeat it endlessly.
-- **Not in the default answer:** process IDs, ports, script names, exit codes, hashes, CSS measurements, console messages, full diffs, git status, temporary archive paths, and repeated "no commit, push or deployment". Keep them internally for a diagnosis or audit the person asks for. After a failure keep what is needed to recover (what was kept, where) and say it briefly and plainly.
-<!-- /user-communication -->
+Before any question or action, read and follow `../_shared/references/operator-language.md`, then `../_shared/references/style.md`. The language of the **website** is a different setting (brief field `site_language`) and is never derived from the operator language.
 
 ## Read first
 
@@ -61,3 +51,11 @@ A stop of the helper (`state: stop`, or a message on stderr) carries the finishe
 4. Carry over what the first request already said (site name or domain, business type, place, language). Do not ask for it again. A domain stated by the person goes to `setup --domain`; if none was stated, none is invented.
 5. After each answer or completed step run `status` again and continue at the next step. A repeated call continues where the state says; it never recreates a project, forgets a decision or repeats a finished step.
 6. Ask only for information or a decision that is really missing (one short question, with a concrete suggestion).
+
+## Failures and stops
+
+Read and follow `../_shared/flows/failure.md` (Codex: the same call with the absolute script path). Without a message from a script:
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" --skill start --language <operator language>
+```

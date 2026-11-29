@@ -3,10 +3,11 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.support import style_contract
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
 NEW = ("start", "brief", "design")
-COMMUNICATION = r"<!-- user-communication -->.*?<!-- /user-communication -->"
 
 
 def text(name):
@@ -19,15 +20,13 @@ class SkillContractTests(unittest.TestCase):
             body = text(name)
             self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "), name)
             for call in re.findall(r'python3 -B "([^"]+)"', body):
-                allowed = ("flow.py",) if name == "start" else ("flow.py", "gate.py")      # R35: the writing skills ask the gate
+                allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py")      # R35: the writing skills ask the gate
                 self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
             self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
 
-    def test_operator_language_gate_and_shared_communication_block(self):
-        reference = re.search(COMMUNICATION, text("setup"), re.S).group(0)
+    def test_operator_language_and_shared_style(self):
         for name in NEW:
-            self.assertIn("../_shared/references/operator-language.md", text(name), name)
-            self.assertEqual(re.search(COMMUNICATION, text(name), re.S).group(0), reference, name)
+            style_contract.reads_style(self, name)
             self.assertIn("is never derived from the operator language", text(name), name)
 
     def test_entry_does_not_promise_single_word_activation(self):
