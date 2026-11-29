@@ -31,7 +31,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_exactly_eight_public_skills_and_a_shared_folder_without_skill_md(self):
         skills = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
-        self.assertEqual(skills, {"plugin-website", "brief", "design", "setup", "preview", "optimize", "edit", "publish"})
+        self.assertEqual(skills, {"start", "brief", "design", "setup", "preview", "optimize", "edit", "publish"})
         self.assertFalse((ROOT / "skills" / "_shared" / "SKILL.md").exists())
 
     def test_the_resolver_is_the_shared_one_and_there_is_no_copy(self):

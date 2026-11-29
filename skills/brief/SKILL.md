@@ -60,7 +60,7 @@ A stop of the helper (`state: stop`, or a message on stderr) carries the finishe
 
 ## Steps
 
-1. Run `status`. If `setup.state` is not `complete`, stop and hand back to the entry (`plugin-website`).
+1. Run `status`. If `setup.state` is not `complete`, stop and hand back to the entry (`start`).
 2. Collect what is already known (the first request, an earlier brief revision in `.project/website/<site>/brief.json`). Never ask again for it.
 3. Ask short, bundled questions with a concrete proposal for each open topic; at most four questions at a time. Mark each field `confirmed` (the person said or accepted it), `proposed` (your suggestion, not yet accepted) or `open`.
 4. Propose two or three colour palettes with a one-sentence reason each (`palette_proposals`); the chosen palette goes into `fields.palette`.

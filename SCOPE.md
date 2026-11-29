@@ -8,7 +8,7 @@ Stand: 2026-11-20. Dieses Dokument beschreibt das bestätigte Soll des Plugins, 
 
 Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „Website Manager“) erstellt, verwaltet und pflegt statische Astro-Websites in einem Website-Projekt (`sites/<site-id>/`) mit acht Skills:
 
-- `plugin-website`: geführter Einstieg
+- `start`: geführter Einstieg
 - `setup`: anlegen, übernehmen, planen, prüfen, Domain nachtragen
 - `brief`: inhaltliche Richtung
 - `design`: Startseiten-Prototypen und Freigabe
@@ -33,7 +33,7 @@ Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklung
 ## R1: Plugin-Identität und Skills
 
 Status: confirmed
-Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `plugin-website`, `setup`, `brief`, `design`, `preview`, `optimize`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`.
+Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `start`, `setup`, `brief`, `design`, `preview`, `optimize`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`.
 Source: skills/setup/SKILL.md
 Source: skills/preview/SKILL.md
 Source: skills/optimize/SKILL.md
@@ -47,7 +47,7 @@ Test: tests/contracts/test_documentation_contract.py
 
 Status: confirmed
 Acceptance: Claude und Codex sind Zielhosts; für jeden Host wird je Skill getrennt berichtet, was belegt ist; ein Nachweis für einen Host gilt nie für den anderen; ohne tatsächliche Ausführung wird der Hostnachweis als `NOT RUN` berichtet.
-Source: skills/plugin-website/SKILL.md
+Source: skills/start/SKILL.md
 Source: skills/setup/SKILL.md
 Source: skills/brief/SKILL.md
 Source: skills/design/SKILL.md
@@ -409,12 +409,12 @@ Test: tests/contracts/test_publish_contract.py
 
 ## Geführter Ablauf
 
-## R30: Zentraler Einstieg `plugin-website`
+## R30: Zentraler Einstieg `start`
 
 Status: confirmed
-Acceptance: Der Skill `plugin-website` prüft den Projektzustand ohne Änderungen (`flow.py status`), erklärt den nächsten Schritt, startet fehlende Schritte, übernimmt Angaben aus dem ursprünglichen Auftrag, fragt nur nach Fehlendem und setzt bei späteren Aufrufen am passenden Punkt fort. Vorhandene, unbekannte oder widersprüchliche Zustände gelten nie als leeres Projekt. Aufruf ausdrücklich nach Skillname (`/website-manager:plugin-website`) und Aktivierung durch Beschreibung sind vorgesehen; eine garantierte Aktivierung durch ein einzelnes Wort wird nicht zugesagt.
-Source: skills/plugin-website/SKILL.md
-Source: skills/plugin-website/references/entry.md
+Acceptance: Der Skill `start` prüft den Projektzustand ohne Änderungen (`flow.py status`), erklärt den nächsten Schritt, startet fehlende Schritte, übernimmt Angaben aus dem ursprünglichen Auftrag, fragt nur nach Fehlendem und setzt bei späteren Aufrufen am passenden Punkt fort. Vorhandene, unbekannte oder widersprüchliche Zustände gelten nie als leeres Projekt. Aufruf ausdrücklich nach Skillname (`/website-manager:start`, Codex `$website-manager:start`) und Aktivierung durch Beschreibung sind vorgesehen; eine garantierte Aktivierung durch ein einzelnes Wort wird nicht zugesagt.
+Source: skills/start/SKILL.md
+Source: skills/start/references/entry.md
 Source: skills/_shared/scripts/flow.py
 Test: tests/integration/flow/test_flow_state.py
 Test: tests/contracts/test_guided_flow_contract.py
@@ -440,7 +440,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R35: Gate vor schreibenden Skills
 
 Status: confirmed
-Acceptance: `brief`, `design`, `preview`, `edit` und `optimize` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `plugin-website` und `publish` fragen das Gate nicht.
+Acceptance: `brief`, `design`, `preview`, `edit` und `optimize` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `start` und `publish` fragen das Gate nicht.
 Source: skills/_shared/scripts/gate.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/_shared/flows/gate.md

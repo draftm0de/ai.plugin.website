@@ -66,7 +66,7 @@ class Metadata(unittest.TestCase):
         self.assertEqual(host["name"], "website-manager")
         self.assertEqual(host["displayName"], "Website Manager")
         self.assertEqual(sorted(p.name for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").is_file()),
-                         ["brief", "design", "edit", "optimize", "plugin-website", "preview", "publish", "setup"])
+                         ["brief", "design", "edit", "optimize", "preview", "publish", "setup", "start"])
         for catalog in ("marketplace.json", ".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"):
             self.assertFalse((ROOT / catalog).exists(), catalog)
 

@@ -1,18 +1,18 @@
-# plugin-website: entry and flow (reference)
+# start: entry and flow (reference)
 
 ## What the entry is
-`plugin-website` is the central entry of the plugin `website-manager` (the plugin identity does not change). It is not an alias of a removed plugin name.
+`start` is the central entry of the plugin `website-manager`.
 It inspects the selected project without changing anything, explains the next step in a sentence or two, starts the missing steps itself and asks only for what is really missing.
 
 ## How it is started (support levels, kept apart)
 | Level | Claude | Codex |
 |---|---|---|
-| Explicit call by skill name | `/website-manager:plugin-website` (plugin skills are namespaced by the plugin name); structurally provided | by naming the skill `plugin-website` in the request; structurally provided, host behaviour not verified |
+| Explicit call by skill name | `/website-manager:start` (plugin skills are namespaced by the plugin name); structurally provided | `$website-manager:start`, or by naming the skill in the request; structurally provided, host behaviour not verified |
 | Natural activation from the description ("create a website for ...") | depends on the host's skill matching; the `description` is written for it; **not verified** | same; **not verified** |
-| A single bare word "plugin-website" always activating the skill | **not guaranteed**, not promised | **not guaranteed**, not promised |
+| A single bare word such as "start" always activating the skill | **not guaranteed**, not promised | **not guaranteed**, not promised |
 Everything in the last two rows needs a real host test (NOT RUN).
 
-Every `flow.py` call takes `--skill plugin-website --language <operator language>`. A stop (`state: stop`) carries the finished message: write it unchanged; `code` and `detail` are diagnosis.
+Every `flow.py` call takes `--skill start --language <operator language>`. A stop (`state: stop`) carries the finished message: write it unchanged; `code` and `detail` are diagnosis.
 
 ## Order and states (`flow.py status`)
 1. `setup`: missing -> `setup` skill. `complete` = valid version-2 manifest, consistent configuration, site folder with `package.json` and `src/pages/index.astro`. `contradictory` (invalid manifest, version 1, configuration contradicting the manifest, missing folder) -> `resolve-setup`: report, change nothing.

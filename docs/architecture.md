@@ -42,7 +42,7 @@ for generated output. Private files and ignored directories are not snapshot inp
 
 The guided flow keeps its own versioned state per site in the selected project:
 `.project/website/<site-id>/` (flow record, brief, design revisions). `skills/_shared/scripts/site_common/flowstate.py`
-owns it and `skills/_shared/scripts/flow.py` is its only command line; the skills `plugin-website`, `brief` and
+owns it and `skills/_shared/scripts/flow.py` is its only command line; the skills `start`, `brief` and
 `design` are instructions around that helper. Prototypes live outside `sites/`. The manifest is version 2 (`name` = site ID,
 optional `domain`); `site_common/consistency.py` checks it against the domain-dependent configuration by text only.
 The plugin has eight skills; `_shared` has no `SKILL.md`.

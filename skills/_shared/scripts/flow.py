@@ -12,7 +12,7 @@
     flow.py implement-finish --site S --edit-state DIR  (state folder of the edit session that wrote the page)
     flow.py record-checks    --site S [--technical-evidence F] [--visual open|passed|failed] [--visual-note T]
 
-Every command takes `--skill` (plugin-website, brief or design: the skill a message speaks about) and `--language`.
+Every command takes `--skill` (start, brief or design: the skill a message speaks about) and `--language`.
 Exit codes: 0 ok, 1 stopped (`state: stop` with `code` and the finished `message`), 2 a question. Output: one JSON object; a
 bad call writes its message to stderr. Format and rules: docs/development/guided-flow.md.
 Nothing here writes into the site folder; the page itself is written only by the `edit` skill.
@@ -29,7 +29,7 @@ from site_common import flowstate, sites  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
-SKILLS = ("plugin-website", "brief", "design")     # the skills that run the flow; the first is the default
+SKILLS = ("start", "brief", "design")     # the skills that run the flow; the first is the default
 COMMANDS = ("status", "brief-save", "brief-confirm", "design-new", "design-register", "design-feedback", "design-approve",
             "implement-start", "implement-finish", "record-checks")
 

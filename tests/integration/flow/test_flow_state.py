@@ -367,7 +367,7 @@ class CliTests(unittest.TestCase):
         root = f.project()
         code, out = f.cli(root, "design-new", "--site", SITE)
         self.assertEqual(code, 1)
-        self.assertTrue(json.loads(out)["message"].startswith("The plugin-website action could not be completed, because "), out)
+        self.assertTrue(json.loads(out)["message"].startswith("The start action could not be completed, because "), out)
         brief_file = Path(f.tempfile.mkdtemp()) / "brief.json"
         brief_file.write_text(json.dumps(f.brief()))
         self.assertEqual(f.cli(root, "brief-save", "--site", SITE, "--file", str(brief_file))[0], 0)

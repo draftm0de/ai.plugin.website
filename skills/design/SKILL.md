@@ -10,7 +10,7 @@ allowed-tools:
 
 # design (Website plugin)
 
-> **Status (local development).** Prototypes only. This skill never writes into `sites/<id>/`; implementing the approved design is a separate step (see `plugin-website`, `references/entry.md`).
+> **Status (local development).** Prototypes only. This skill never writes into `sites/<id>/`; implementing the approved design is a separate step (see `start`, `references/entry.md`).
 
 > **Script location (binding).** The shared helper is `../_shared/scripts/flow.py` next to the **actually loaded** `SKILL.md` (one level up, folder `_shared/scripts`). Run it with the **website project** as working directory or `--root`. State lives only in that project (`.project/website/<site-id>/`); the plugin folder is read-only.
 >

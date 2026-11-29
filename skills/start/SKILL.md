@@ -1,12 +1,12 @@
 ---
-name: plugin-website
-description: Guided start for a static website: inspect the project state without changing anything, say what is missing, and lead through setup, briefing, design variants, approval and implementation of the start page. Use when the person wants a website made or asks where a website project stands, for example "plugin-website" or "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.
+name: start
+description: Guided start for a static website: inspect the project state without changing anything, say what is missing, and lead through setup, briefing, design variants, approval and implementation of the start page. Use when the person wants a website made or asks where a website project stands, for example "create a website for demo-a.com for a physiotherapist in Vienna". Publishing is not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py")'
 ---
 
-# plugin-website (Website plugin)
+# start (Website plugin)
 
 > **Status (local development).** This is the central entry. It decides nothing about the content and starts no step by itself that the order does not cover. **Not available (do not offer, do not work around):** further pages, blog, forms, publishing/deployment. Whether a host starts this skill from a plain word or sentence depends on the host and is not proven here; the explicit invocation by skill name is the reliable way (see `references/entry.md`).
 
@@ -40,7 +40,7 @@ Before any question or action, read and follow `../_shared/references/operator-l
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>] --skill plugin-website --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status [--site <site>] [--root <project>] --skill start --language <operator language>
 ```
 
 `status` writes nothing. Run it first, on every call, also for a bare "status" request. Never treat an existing, unknown or contradictory project as an empty one: only `setup.state` = `missing` means "nothing there yet".

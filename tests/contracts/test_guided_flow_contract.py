@@ -1,11 +1,11 @@
-"""Text and structure contracts of the guided flow skills (plugin-website, brief, design). They prove no conversation behaviour."""
+"""Text and structure contracts of the guided flow skills (start, brief, design). They prove no conversation behaviour."""
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-NEW = ("plugin-website", "brief", "design")
+NEW = ("start", "brief", "design")
 COMMUNICATION = r"<!-- user-communication -->.*?<!-- /user-communication -->"
 
 
@@ -19,7 +19,7 @@ class SkillContractTests(unittest.TestCase):
             body = text(name)
             self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "), name)
             for call in re.findall(r'python3 -B "([^"]+)"', body):
-                allowed = ("flow.py",) if name == "plugin-website" else ("flow.py", "gate.py")      # R35: the writing skills ask the gate
+                allowed = ("flow.py",) if name == "start" else ("flow.py", "gate.py")      # R35: the writing skills ask the gate
                 self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
             self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
 
@@ -31,13 +31,13 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn("is never derived from the operator language", text(name), name)
 
     def test_entry_does_not_promise_single_word_activation(self):
-        entry = text("plugin-website") + (SKILLS / "plugin-website/references/entry.md").read_text(encoding="utf-8")
+        entry = text("start") + (SKILLS / "start/references/entry.md").read_text(encoding="utf-8")
         self.assertIn("not guaranteed", entry)
         self.assertIn("**not verified**", entry)
         self.assertNotRegex(entry.lower(), r"always activat(es|ed) (the skill )?(on|by) (the )?word")
 
     def test_entry_never_treats_an_existing_project_as_empty_and_status_is_read_only(self):
-        body = text("plugin-website")
+        body = text("start")
         self.assertIn("`status` writes nothing", body)
         self.assertIn("only `setup.state` = `missing` means", body)
 
