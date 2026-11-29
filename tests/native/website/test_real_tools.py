@@ -3,7 +3,7 @@
 NOT part of any default layer; NOT RUN unless started through `python3 -B scripts/run_external_tests.py --approved`
 (module flag `tests.native.ENABLED`, never an environment variable). Network: the npm registry (site dependencies).
 Own HOME, npm cache and npm configuration (tests/support/npm_profile.py).
-Everything lives in a temporary folder with a space in its path: a copy of the shipped payload (skills/ only), a fictional git
+Everything lives in a temporary folder with a space in its path: a copy of the shipped payload (skills/ and plugin.json), a fictional git
 repository and a private TMPDIR for process/backup state. The preview dev server binds 127.0.0.1 on a free port and is checked and
 stopped only through the preview controller (ownership proof); nothing is signalled by port or guessed PID. Cleanup is registered
 before the first call: the fixture is deleted only after a passed test and a confirmed end of the own processes, otherwise it is
@@ -46,6 +46,7 @@ class RealToolchainTests(unittest.TestCase):
         self.addCleanup(self._cleanup)                      # registered before anything can start or fail
         cls.plugin = cls.base / "plugin copy"
         shutil.copytree(ROOT / "skills", cls.plugin / "skills", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(ROOT / "plugin.json", cls.plugin / "plugin.json")      # an installed plugin names itself there
         cls.site = cls.base / "fictional site"
         cls.site.mkdir()
         cls.state = cls.base / "state tmp"
