@@ -138,7 +138,7 @@ Test: tests/integration/edit/test_checks_and_finish.py
 ## R17: Kommunikation mit der Person
 
 Status: confirmed
-Acceptance: Wie mit der Person gesprochen wird, steht einmal in der gemeinsamen Referenz `skills/_shared/references/style.md`; jeder Skill liest sie nach den Sprachregeln und führt keine Kopie davon. Die Antwortsprache kommt ausschließlich aus der gespeicherten Operatorsprache (R27). Die Referenz verlangt eigenständiges Erledigen des Auftrags, Rückfragen nur bei ergebnisrelevanten Lücken, eine kurze Schlussantwort ohne technische Details (Prozess-IDs, Ports, Exit-Codes, Hashes, Diffs) und dass eine fehlende Pflichtprüfung nie nachträglich zu „optional“ umgedeutet wird.
+Acceptance: Wie mit der Person gesprochen wird, steht einmal in der gemeinsamen Referenz `skills/_shared/references/style.md`; jeder Skill liest sie nach den Sprachregeln und führt keine Kopie davon. Die Antwortsprache kommt ausschließlich aus der gespeicherten Operatorsprache (R27). Die Person wird in jeder Antwort geduzt (deutsch „du“, nie „Sie“; in anderen Sprachen die vertraute Form), nicht nur in Fehlermeldungen. Die Referenz verlangt eigenständiges Erledigen des Auftrags, Rückfragen nur bei ergebnisrelevanten Lücken, eine kurze Schlussantwort ohne technische Details (Prozess-IDs, Ports, Exit-Codes, Hashes, Diffs) und dass eine fehlende Pflichtprüfung nie nachträglich zu „optional“ umgedeutet wird.
 Source: skills/_shared/references/style.md
 Test: tests/contracts/test_style_contract.py
 Test: tests/contracts/test_setup_contract.py

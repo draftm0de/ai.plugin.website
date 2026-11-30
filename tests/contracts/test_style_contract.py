@@ -24,6 +24,10 @@ class StyleContract(unittest.TestCase):
             self.assertIn(needle, STYLE)
         self.assertNotRegex(STYLE, r"(?i)language of the person|answer in the language")
 
+    def test_the_style_sets_the_informal_address_for_every_answer(self):
+        for needle in ('address the person with "du", never "Sie"', "informal form", "every answer, report and question"):
+            self.assertIn(needle, STYLE)
+
     def test_the_style_states_when_an_order_is_enough_and_when_to_ask_first(self):
         for needle in ("A concrete order is the approval for exactly the change it names", "Ask first and wait for an explicit yes",
                        "files the order does not make evident", "own content would be lost", "commit, push, publishing or installation",
