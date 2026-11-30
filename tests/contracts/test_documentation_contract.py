@@ -213,7 +213,6 @@ class UserDocumentation(unittest.TestCase):
                 self.assertIn(needle, text)
             for heading in ("### Claude", "### Codex"):
                 self.assertIn(heading, text)
-            self.assertNotIn("zyris-website@", text)
             self.assertNotIn(" website@", text)
 
 

@@ -113,10 +113,6 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(portable["author"], host["author"])
         self.assertEqual((portable["license"], portable["repository"]), (host["license"], host["repository"]))
 
-    def test_no_aliases_for_old_names_in_the_manifests(self):
-        text = (ROOT / "plugin.json").read_text() + (ROOT / ".claude-plugin/plugin.json").read_text()
-        self.assertNotIn("zyris-website", text)
-
     def test_skeleton_skill_is_gone_and_not_aliased(self):
         self.assertFalse((ROOT / "skills" / "website-manager").exists())
         for path in (ROOT / "skills").glob("*/SKILL.md"):

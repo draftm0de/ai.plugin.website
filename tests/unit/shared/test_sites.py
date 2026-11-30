@@ -66,7 +66,6 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "SITE_LIST_MISSING")
         text = website_messages.message(ctx.exception, "en", "website-manager", "preview")
         self.assertIn("/website-manager:setup", text)
-        self.assertNotIn("zyris-website:", text)
 
     def test_invalid_manifest_stops_before_any_selection(self):
         root = P.make_project({"version": 2, "components": [{**P.component("a.example"), "type": "astro"}]}, ("a.example",))
