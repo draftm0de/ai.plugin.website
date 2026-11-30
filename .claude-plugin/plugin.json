@@ -1,6 +1,6 @@
 {
   "name": "website-manager",
-  "description": "Create, manage and maintain websites: guided setup of new or existing sites, brief and start page design, local preview, SEO and accessibility audits with reports and work list, editing of the start page. Publishing is not available yet.",
+  "description": "Create, manage and maintain websites: guided setup of new or existing sites, brief and start page design, local preview, SEO and accessibility audits with a work list, editing of the start page. Publishing is not available yet.",
   "author": {
     "name": "Peter Fux"
   },
