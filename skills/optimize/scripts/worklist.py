@@ -251,7 +251,9 @@ def reconcile(state: dict, run: dict, *, now, proposals=None, editorial=None, ap
         trusted = run.get("status") not in ("incomplete", "readonly-violated")
         for f in list(state["findings"]):
             v = f.get("proposal", {}).get("verify")
-            if f["family"] != "editorial" or not v:
+            # without a named property, the approved change optimize just made is what ends a suggestion
+            implemented = f["id"] in applied and f["status"] == "approved"
+            if f["family"] != "editorial" or not (v or implemented):
                 continue
             if not trusted:
                 # a failed build, missing prerequisite or violated guard proves nothing: stay open and approved
@@ -262,7 +264,7 @@ def reconcile(state: dict, run: dict, *, now, proposals=None, editorial=None, ap
                 else:
                     changes["kept"].append(f["id"])
                 continue
-            if verify_fn(v)[0]:
+            if verify_fn(v)[0] if v else implemented:
                 finish(f)
     for f in state["findings"]:
         if f["family"] == "browser" and f["id"] in applied:

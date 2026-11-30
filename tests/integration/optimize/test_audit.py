@@ -404,6 +404,25 @@ class Editorial(h.AuditCase):
         self.assertEqual([f["id"] for f in self.state()["findings"] if f["family"] == "editorial"], ["ED-001"])
 
 
+    def _approved_without_verify(self):
+        item = self.item()
+        del item["proposal"]["verify"]
+        self.audit(editorial=[item])
+        self.decide(["ED-001"], "approved")
+
+    def test_a_suggestion_without_verify_ends_only_with_the_valid_recheck_of_its_implementation(self):
+        self._approved_without_verify()
+        self.audit(minutes=1)                                          # approved, but nothing was implemented
+        self.assertEqual(self.finding("ED-001")["status"], "approved")
+        (self.site / "src" / "BREAK").write_text("")
+        r = self.audit(minutes=2, applied=("ED-001",))
+        self.assertEqual((r["status"], self.finding("ED-001")["status"]), ("incomplete", "approved"))
+        self.assertIn("ED-001", r["changes"]["recheck_incomplete"])
+        (self.site / "src" / "BREAK").unlink()
+        r = self.audit(minutes=3, applied=("ED-001",))
+        self.assertIn("ED-001", r["changes"]["resolved"])
+        self.assertNotIn("ED-001", [f["id"] for f in self.state()["findings"]])
+
     def _approved_editorial_with_source_fix(self):
         self.audit(editorial=[self.item()])
         self.decide(["ED-001"], "approved")
