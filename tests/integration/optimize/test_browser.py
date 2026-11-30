@@ -24,8 +24,8 @@ def criteria(result):
 
 
 class Rules(unittest.TestCase):
-    def judge(self, **page):
-        return browser.evaluate({"pages": [{"url": "/", **page}]}, "x")
+    def judge(self, screenreader=True, **page):
+        return browser.evaluate({"pages": [{"url": "/", **page}]}, "x", screenreader)
 
     def test_contrast_follows_the_wcag_ratio_and_the_large_text_limit(self):
         self.assertAlmostEqual(browser.contrast_ratio("rgb(0, 0, 0)", ["rgb(255, 255, 255)"]), 21.0, places=1)
@@ -44,14 +44,20 @@ class Rules(unittest.TestCase):
                             zoomed=view(width=640, scrollWidth=900, overflowing=["table"], clipped=["h1"]),
                             tab={"complete": True, "steps": [{"selector": "a.one", "visible": False}, {"selector": None}]})
         self.assertEqual(criteria(result), ["browser.keyboard.focus-invisible", "browser.keyboard.order-forced", "browser.keyboard.unreachable",
-                                            "browser.structure.hidden-focusable", "browser.structure.name-missing",
+                                            "browser.screenreader.hidden-focusable", "browser.screenreader.name-missing",
                                             "browser.zoom.sideways-scroll", "browser.zoom.text-clipped"])
-        self.assertEqual({check for check, _ in result["covered"]}, set(browser.CHECKS))
+        self.assertEqual({check for check, _ in result["covered"]}, set(browser.CHECKS + browser.ON_REQUEST))
 
     def test_a_check_without_its_data_does_not_count(self):
-        result = self.judge(view=view(focusable=["a.one"]), zoomed=view(width=1280), tab={"complete": False, "steps": []})
-        self.assertEqual(sorted(check for check, _ in result["covered"]), ["contrast", "structure"])
+        result = self.judge(False, view=view(focusable=["a.one"]), zoomed=view(width=1280), tab={"complete": False, "steps": []})
+        self.assertEqual(sorted(check for check, _ in result["covered"]), ["contrast"])
         self.assertEqual(self.judge()["covered"], set())
+
+    def test_the_screen_reader_check_is_judged_only_on_request(self):
+        page = view(unnamed=["button.menu"])
+        result = self.judge(False, view=page)
+        self.assertEqual((result["raw"], result["covered"]), ([], {("contrast", "/")}))
+        self.assertEqual(criteria(self.judge(view=page)), ["browser.screenreader.name-missing"])
 
     def test_data_of_another_shape_is_refused(self):
         for bad in ({}, {"pages": [{"url": "x"}]}, {"pages": [{"url": "/", "view": {"texts": 1}}]}, []):
@@ -72,8 +78,8 @@ class Stored(h.AuditCase):
         self.audit()
         self.pages()
 
-    def look(self, **page):
-        return audit.do_browser(self.root, h.COMPONENT, {"pages": [{"url": "/", **page}]}, now=self.now(1))
+    def look(self, screenreader=True, **page):
+        return audit.do_browser(self.root, h.COMPONENT, {"pages": [{"url": "/", **page}]}, screenreader=screenreader, now=self.now(1))
 
     def mine(self):
         return [f for f in self.state()["findings"] if f["family"] == "browser"]
@@ -88,6 +94,13 @@ class Stored(h.AuditCase):
         result = self.look(view=view(unnamed=["button.menu"]))
         self.assertEqual((result["new"], result["open"], result["rejected_count"]), ([], [], 1))
 
+    def test_without_a_request_the_screen_reader_is_neither_checked_nor_ended(self):
+        self.look(view=view(unnamed=["button.menu"]))
+        result = self.look(False, view=view())
+        self.assertEqual((len(self.mine()), result["done"]), (1, []))
+        self.assertNotIn("screenreader", result["checked"])
+        self.assertNotIn("screenreader", result["not_checked"])
+
     def test_a_finding_ends_only_when_its_check_of_its_page_was_done_again(self):
         self.look(view=view(unnamed=["button.menu"]), zoomed=view(width=640, scrollWidth=900))
         self.assertEqual(len(self.mine()), 2)
@@ -101,7 +114,7 @@ class Stored(h.AuditCase):
         self.look(view=view(unnamed=["button.menu"]))
         result = self.audit(minutes=2, hooks={"after_checks": self.pages})
         self.assertEqual(len(self.mine()), 1)
-        self.assertEqual((result["pages"], result["browser_checks"]), (["/"], list(browser.CHECKS)))
+        self.assertEqual((result["pages"], result["browser_checks"], result["on_request"]), (["/"], ["contrast", "keyboard", "zoom"], ["screenreader"]))
 
     def test_a_page_that_was_not_built_is_refused(self):
         before = self.stored()
@@ -127,7 +140,14 @@ class Stored(h.AuditCase):
         results = self.tmp / "results.json"
         results.write_text(json.dumps({"pages": [{"url": "/", "view": view()}]}))
         code, out = self.cli("browser", "--results", str(results))
-        self.assertEqual((code, json.loads(out)["checked"]["structure"]), (0, ["/"]), out)
+        self.assertEqual((code, sorted(json.loads(out)["checked"])), (0, ["contrast", "keyboard", "zoom"]), out)
+        code, out = self.cli("browser", "--results", str(results), "--screenreader")
+        self.assertEqual((code, json.loads(out)["checked"]["screenreader"]), (0, ["/"]), out)
+        data = json.loads(self.cli("browser", "--results", str(results), "--language", "de")[1])
+        for needle in ("/website-manager:optimize fx.test screenreader", "$website-manager:optimize fx.test screenreader", "Cmd+F5", "Strg+Windows+Eingabe"):
+            self.assertIn(needle, data["hint"])
+        self.assertNotIn("hint", json.loads(self.cli("browser", "--results", str(results), "--screenreader")[1]))
+        self.assertIn("hint", json.loads(self.cli("audit", "--npm", str(self.npm))[1]))
         code, out = self.cli("claims")
         self.assertEqual((code, json.loads(out)["claims"]), (0, []), out)
 

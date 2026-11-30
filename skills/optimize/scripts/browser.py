@@ -2,14 +2,16 @@
 
 Input:  {"pages": [{"url": "/", "view": <collect.js>, "zoomed": <collect.js at 640 px width or less>,
                     "tab": {"complete": true, "steps": [<focus.js after each Tab>]}}]}
-A check of a page counts as done only when its data is there: `view` gives contrast and structure, `zoomed` gives zoom,
-`tab` with `complete` (the walk left the page or came round) gives keyboard.
+A check of a page counts as done only when its data is there: `view` gives contrast, `zoomed` gives zoom, `tab` with
+`complete` (the walk left the page or came round) gives keyboard. The screen reader check (the names it announces, from
+`view`) is judged only when the person asked for it; otherwise nothing of it is added or ended.
 """
 import re
 
 from messages_base import Failure
 
-CHECKS = ("contrast", "keyboard", "zoom", "structure")
+CHECKS = ("contrast", "keyboard", "zoom")      # part of every audit
+ON_REQUEST = ("screenreader",)                   # only when the person asks
 ZOOM_WIDTH = 640          # 200 % of a 1280 px window
 RGB_RE = re.compile(r"^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$")
 SRGB_RE = re.compile(r"^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*/\s*([\d.]+%?))?\s*\)$")
@@ -75,9 +77,9 @@ def _contrast(url, view, unmeasured):
             for selector, (ratio, needed, sample) in worst.items()]
 
 
-def _structure(url, view):
-    return ([_raw(url, "structure", "name-missing", s, "control without a name for assistive technology") for s in view["unnamed"]]
-            + [_raw(url, "structure", "hidden-focusable", s, "reachable by keyboard but hidden from screen readers") for s in view["hiddenFocusable"]])
+def _screenreader(url, view):
+    return ([_raw(url, "screenreader", "name-missing", s, "control without a name for assistive technology") for s in view["unnamed"]]
+            + [_raw(url, "screenreader", "hidden-focusable", s, "reachable by keyboard but hidden from screen readers") for s in view["hiddenFocusable"]])
 
 
 def _zoom(url, zoomed):
@@ -100,7 +102,7 @@ def _keyboard(url, view, tab):
     return found
 
 
-def evaluate(document, path) -> dict:
+def evaluate(document, path, screenreader=False) -> dict:
     """{"raw": findings, "covered": {(check, url)}, "unmeasured": [...]}; a coded failure for data of another shape."""
     raw, covered, unmeasured = [], set(), []
     try:
@@ -109,8 +111,11 @@ def evaluate(document, path) -> dict:
             if not isinstance(url, str) or not url.startswith("/"):
                 raise ValueError("url")
             if view:
-                raw += _contrast(url, view, unmeasured) + _structure(url, view)
-                covered |= {("contrast", url), ("structure", url)}
+                raw += _contrast(url, view, unmeasured)
+                covered.add(("contrast", url))
+            if view and screenreader:
+                raw += _screenreader(url, view)
+                covered.add(("screenreader", url))
             if zoomed and zoomed["width"] <= ZOOM_WIDTH:
                 raw += _zoom(url, zoomed)
                 covered.add(("zoom", url))

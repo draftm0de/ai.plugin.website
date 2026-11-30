@@ -1044,6 +1044,17 @@ def question(code, language, facts) -> str:
     return QUESTIONS[code][pick_language(language)].format_map(_Facts(facts))
 
 
+# The screen reader check runs only on request (R38): the hint every run without it carries.
+SCREENREADER_HINT = {
+    "en": "The screen reader check has not run. To check the names a screen reader announces, call /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page with preview and start the screen reader of your computer: macOS VoiceOver with Cmd+F5, Windows Narrator with Ctrl+Windows+Enter; the same keys switch it off.",
+    "de": "Die Screenreader-Prüfung ist nicht gelaufen. Um die Namen zu prüfen, die ein Screenreader ansagt, rufe /{plugin}:optimize {site} screenreader auf (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanhören öffne die Seite mit preview und starte den Screenreader deines Rechners: macOS VoiceOver mit Cmd+F5, Windows-Sprachausgabe mit Strg+Windows+Eingabe; dieselben Tasten schalten ihn wieder aus.",
+}
+
+
+def screenreader_hint(language, plugin, site) -> str:
+    return SCREENREADER_HINT[pick_language(language)].format(plugin=plugin, site=site)
+
+
 def changed(key, language, **facts) -> str:
     """The sentence about what was already changed (fact `changed` of a failure)."""
     return CHANGED[key][pick_language(language)].format_map(_Facts(facts))

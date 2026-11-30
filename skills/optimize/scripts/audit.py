@@ -5,7 +5,7 @@
   audit.py propose --proposals FILE      (store drafts for existing findings; no audit run)
   audit.py decide ID [ID ...] --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]
   audit.py apply  ID [ID ...]            (only approved findings whose proposal carries a mechanical edit)
-  audit.py browser --results FILE        (judge what the browser showed; browser.py; no build)
+  audit.py browser --results FILE [--screenreader]  (judge what the browser showed; browser.py; no build)
   audit.py claims [--file FILE] [ID ...]  (record claims of the site to confirm; confirm the named ones)
   audit.py show                          (validate and summarise the work list; changes nothing)
 
@@ -318,7 +318,7 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "counts": {s: len(v) for s, v in sections.items()},
               "rebased": rebased, "readonly_violations": run["changed"],
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
-              "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "claims": state.get("claims", []),
+              "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "on_request": list(browser.ON_REQUEST), "claims": state.get("claims", []),
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
     if applied_info:
         result["applied"] = applied_info
@@ -397,11 +397,12 @@ def _change_list(root: Path, component: dict, change):
     return value, state
 
 
-def do_browser(root: Path, component: dict, document, *, path="browser results", now=None) -> dict:
+def do_browser(root: Path, component: dict, document, *, path="browser results", screenreader=False, now=None) -> dict:
     """Store what the browser showed for the pages of the last build. A check without data stays open and is named."""
     root = root.resolve()
     now = now or datetime.now().astimezone()
-    judged = browser.evaluate(document, path)
+    judged = browser.evaluate(document, path, screenreader)
+    checks = browser.CHECKS + (browser.ON_REQUEST if screenreader else ())
     pages = built_pages(root, component["path"])
     unknown = sorted({url for _, url in judged["covered"] if url not in pages})
     if unknown:
@@ -409,13 +410,14 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
     (changes, done), state = _change_list(root, component, lambda s: wl.reconcile_browser(s, judged, now=now, root=root, site_path=component["path"]))
     mine = sorted((f for f in state["findings"] if f["family"] == "browser"), key=lambda f: f["id"])
     return {"site": component["name"],
-            "checked": {c: sorted(u for check, u in judged["covered"] if check == c) for c in browser.CHECKS},
-            "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in browser.CHECKS},
+            "checked": {c: sorted(u for check, u in judged["covered"] if check == c) for c in checks},
+            "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in checks},
             "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
             "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
             "open": [wl.view(f) for f in mine if f["id"] not in changes["new"] and wl.section_of(f) == "open"],
             "done": [{"id": f["id"], "title": f["title"], "location": f["location"]} for f in done],
-            "rejected_count": sum(1 for f in mine if f["status"] == "wont-do")}
+            "rejected_count": sum(1 for f in mine if f["status"] == "wont-do"),
+            **({} if screenreader else {"on_request": list(browser.ON_REQUEST)})}
 
 
 def do_claims(root: Path, component: dict, claims=None, confirm=(), *, now=None) -> dict:
@@ -590,6 +592,7 @@ def configure(p):
     p.add_argument("--editorial", help="JSON file: list of editorial suggestions")
     p.add_argument("--applied", nargs="*", default=[], help="approved IDs implemented by hand, to be rechecked")
     p.add_argument("--results", help="browser: JSON file with what the browser showed (see browser.py)")
+    p.add_argument("--screenreader", action="store_true", help="browser: the person asked for the screen reader check")
     p.add_argument("--file", help="claims: JSON list [{location, text}] of the claims the site makes")
     p.add_argument("--npm", help="path of the npm executable (default: PATH)")
 
@@ -620,7 +623,7 @@ def run(context, args) -> dict:
     if args.command == "browser":
         if not args.results:
             raise Failure('ARGS_INVALID')
-        return do_browser(root, component, read_json(args.results), path=args.results)
+        return do_browser(root, component, read_json(args.results), path=args.results, screenreader=args.screenreader)
     if args.command == "claims":
         if not args.file and not args.ids:
             return {"site": component["name"], "claims": summarize(root, component).get("claims", [])}
@@ -654,6 +657,8 @@ def main(argv=None, out=None, err=None, context=None) -> int:
             kept = getattr(error, "kept", ("unsure", {}))
             raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed(kept[0], language, **kept[1]),
                           more=str(error)) from error
+        if "on_request" in result:         # the screen reader check did not run in this call (R38)
+            result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)

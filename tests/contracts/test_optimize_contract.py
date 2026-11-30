@@ -130,7 +130,7 @@ class SkillTextTests(unittest.TestCase):
         self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "claims"})
         driver = (SKILL / "scripts/audit.py").read_text()
         self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "claims"]', driver)
-        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--file", "--npm"):
+        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--file", "--npm"):
             self.assertIn(f'"{flag}"', driver, flag)
 
     def test_claude_and_codex_path_handling_are_separated(self):
@@ -146,7 +146,8 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
-                       "it alone starts or reuses a server", "Never confirm one yourself"):
+                       "it alone starts or reuses a server", "Never confirm one yourself",
+                       "add `--screenreader` only when the person asked", "End the answer with that text unchanged"):
             self.assertIn(needle, TEXT, needle)
         for name in ("collect.js", "focus.js"):
             script = (SKILL / "resources" / name).read_text(encoding="utf-8")

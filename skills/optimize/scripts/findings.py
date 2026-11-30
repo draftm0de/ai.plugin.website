@@ -68,8 +68,8 @@ CATALOG = {
     "browser.keyboard.order-forced": ("Tab order is forced", "A forced order often contradicts the visible one.", "accessibility.md; WCAG 2.4.3", "medium", "order may confuse", "Remove the positive tabindex and order the markup."),
     "browser.zoom.sideways-scroll": ("page scrolls sideways at 200 % zoom", "Enlarged text then has to be read by scrolling back and forth.", "accessibility.md; WCAG 1.4.10", "high", "zoom use is affected", "Let the wide element wrap or shrink."),
     "browser.zoom.text-clipped": ("text is cut off at 200 % zoom", "Content gets lost when text is enlarged.", "accessibility.md; WCAG 1.4.4", "high", "content is lost", "Remove the fixed size that cuts the text off."),
-    "browser.structure.name-missing": ("control without a name", "Screen readers announce nothing useful.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Give the control visible text or a label."),
-    "browser.structure.hidden-focusable": ("focusable but hidden from screen readers", "The focus lands on something that is not announced.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Remove aria-hidden or take the element out of the Tab order."),
+    "browser.screenreader.name-missing": ("control without a name", "Screen readers announce nothing useful.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Give the control visible text or a label."),
+    "browser.screenreader.hidden-focusable": ("focusable but hidden from screen readers", "The focus lands on something that is not announced.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Remove aria-hidden or take the element out of the Tab order."),
 }
 UNCLASSIFIED = ("message is not known to the adapter", "The adapter does not recognise this message; it is kept verbatim so nothing is lost.", "unknown", "medium", "unknown message shape; review by hand", "Read the evidence and decide by hand.")
 

@@ -15,7 +15,7 @@ allowed-tools:
 
 # optimize (Website plugin)
 
-> **Status (local development).** Available: audit with one work list per site, accessibility checks in the host's browser (contrast, keyboard, 200 % zoom, names for screen readers), claims to confirm, decisions, bounded `apply` of approved mechanical proposals with an automatic recheck, and the site resolver. **Not available (do not offer, do not work around):** GEO, Lighthouse, link-graph checks, an isolated dependency copy with `npm ci`. This skill never installs dependencies, not even for `apply`.
+> **Status (local development).** Available: audit with one work list per site, accessibility checks in the host's browser (contrast, keyboard, 200 % zoom; the screen reader check on request), claims to confirm, decisions, bounded `apply` of approved mechanical proposals with an automatic recheck, and the site resolver. **Not available (do not offer, do not work around):** GEO, Lighthouse, link-graph checks, an isolated dependency copy with `npm ci`. This skill never installs dependencies, not even for `apply`.
 
 > **Script location (binding).** The scripts are `scripts/audit.py` next to the **actually loaded** `SKILL.md` and the shared resolver `../_shared/scripts/which_site.py` (relative to the folder of that `SKILL.md`). Run them with the **website project** as working directory (or `--root`). Site configuration (`.project/`, `sites/`) and content always come from that project; the plugin folder is read-only and holds no state. The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything is built or written; an invalid manifest stops the skill with a diagnosis.
 >
@@ -88,14 +88,20 @@ Every stop of a script (stderr) and every `incomplete` or `readonly-violated` re
 
 ## Browser checks (part of every audit)
 
-Contrast, keyboard use, 200 % zoom and the names screen readers announce are accessibility and belong to the audit. They need the shown page, so use the host's own authorised browser tool. The scripts `resources/collect.js` and `resources/focus.js` only read the page; pass their content unchanged to the browser's script tool. `audit.py` judges the result; never judge or reword a measurement yourself.
+Contrast, keyboard use and 200 % zoom are accessibility and belong to every audit. The screen reader check runs only when the person asks for it (see below). They need the shown page, so use the host's own authorised browser tool. The scripts `resources/collect.js` and `resources/focus.js` only read the page; pass their content unchanged to the browser's script tool. `audit.py` judges the result; never judge or reword a measurement yourself.
 
 1. Only after a build that ran (`build_exit` 0). Start the site with `control.py start` (it alone starts or reuses a server; never a host preview tool, another server or a port change; it installs nothing). When it returns `launch_written: true`, say that `.claude/launch.json` got the entry. Open only the URL it returned.
 2. For each entry of `pages`, at a window 1280 px wide: run `collect.js` (this is `view`). Then press the Tab key from the start of the page, running `focus.js` after each press (`tab.steps`), until it returns no selector or an element it returned before; only then set `tab.complete` to `true`. Then set the window to 640 px width (200 % of 1280), reload, run `collect.js` again (`zoomed`) and set the window back.
-3. Write `{"pages": [{"url", "view", "zoomed", "tab": {"complete", "steps"}}]}` with the returned values unchanged to a file **outside the repository** and run `audit.py browser --results <file>`. Leave out what you did not do: a missing part is never filled in or assumed.
+3. Write `{"pages": [{"url", "view", "zoomed", "tab": {"complete", "steps"}}]}` with the returned values unchanged to a file **outside the repository** and run `audit.py browser --results <file>` (add `--screenreader` only when the person asked for the screen reader check). Leave out what you did not do: a missing part is never filled in or assumed.
 4. Report from its result: new and open findings like the others, `done`, and for every check what is in `not_checked` and `unmeasured`. A check counts as done only for the pages in `checked`.
 
-Without a browser tool, a script tool or a Tab key, or when the page cannot be started or opened (`port-conflict`, `needs-install`, any failure), try once, do not work around it, and say plainly which of the four checks are open. A screen reader reading aloud and the feel of keyboard and zoom stay with the person.
+Without a browser tool, a script tool or a Tab key, or when the page cannot be started or opened (`port-conflict`, `needs-install`, any failure), try once, do not work around it, and say plainly which of these checks are open. The feel of keyboard and zoom stays with the person.
+
+### Screen reader (only on request)
+
+Never run or judge it on your own, and never report it as passed or as a failed part of the run. A result of a run without it carries `hint`: how to ask optimize for it and how to listen oneself with the computer's screen reader. End the answer with that text unchanged (once, when both the audit and the browser result carry it).
+
+When the person asks (an order that names the screen reader): do the browser checks above for each page (a `view` is enough for it) and pass `--screenreader`.
 
 ## Claims
 

@@ -474,11 +474,12 @@ Test: tests/contracts/test_optimize_contract.py
 ## R38: optimize – Barrierefreiheit im Browser
 
 Status: confirmed
-Acceptance: Farbkontrast, Tastaturbedienung, 200 % Zoom und die für Screenreader nötigen Namen gehören zu `optimize` und werden bei jedem Audit mit dem Browserwerkzeug des Hosts an der lokalen Vorschau (`preview`-Controller) geprüft. Zwei nur lesende Skripte erfassen die Seite; die Regeln stehen in `scripts/browser.py`, nicht im Ermessen des Modells. Gefundene Probleme sind normale Barrierefreiheitsbefunde mit Status, Entscheidung und Erfassungsdatum. Als geprüft gilt je Seite nur, wozu in diesem Lauf Daten vorliegen; ein Browserbefund endet nur, wenn dieselbe Prüfung derselben Seite ihn nicht mehr findet oder die Seite nicht mehr gebaut wird. Nicht Messbares (Text auf Bildern oder Verläufen), das Anhören mit einem Screenreader und das Bediengefühl bleiben bei der Person. Ohne Browser oder startbare Vorschau bleiben die Prüfungen offen und werden so genannt; `optimize` installiert dafür nichts und startet keinen eigenen Browser.
+Acceptance: Farbkontrast, Tastaturbedienung, 200 % Zoom und die für Screenreader nötigen Namen gehören zu `optimize`. Die ersten drei werden bei jedem Audit mit dem Browserwerkzeug des Hosts an der lokalen Vorschau (`preview`-Controller) geprüft. Die Screenreader-Prüfung läuft nur auf ausdrückliche Anfrage der Person; lief sie nicht, endet die Antwort mit einem Hinweis, wie man sie anfordert und wie man den Screenreader des Rechners selbst startet (macOS `Cmd+F5`, Windows `Strg+Windows+Eingabe`), und ohne Anfrage wird dazu weder ein Befund angelegt noch beendet. Zwei nur lesende Skripte erfassen die Seite; die Regeln stehen in `scripts/browser.py`, nicht im Ermessen des Modells. Gefundene Probleme sind normale Barrierefreiheitsbefunde mit Status, Entscheidung und Erfassungsdatum. Als geprüft gilt je Seite nur, wozu in diesem Lauf Daten vorliegen; ein Browserbefund endet nur, wenn dieselbe Prüfung derselben Seite ihn nicht mehr findet oder die Seite nicht mehr gebaut wird. Nicht Messbares (Text auf Bildern oder Verläufen), das Anhören mit einem Screenreader und das Bediengefühl bleiben bei der Person. Ohne Browser oder startbare Vorschau bleiben die Prüfungen offen und werden so genannt; `optimize` installiert dafür nichts und startet keinen eigenen Browser.
 Source: skills/optimize/scripts/browser.py
 Source: skills/optimize/scripts/audit.py
 Source: skills/optimize/resources/collect.js
 Source: skills/optimize/resources/focus.js
+Source: skills/_shared/scripts/website_messages.py
 Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_browser.py
 Test: tests/contracts/test_optimize_contract.py

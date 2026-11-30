@@ -13,7 +13,8 @@ Improves search visibility (SEO) and accessibility of one website based on audit
 Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
 
 1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
-2. **Check in the browser:** with every audit it opens the local preview and checks colour contrast, keyboard use, 200 % zoom and the names a screen reader announces. What it finds are normal findings. Without a browser or preview it names these checks as open.
+2. **Check in the browser:** with every audit it opens the local preview and checks colour contrast, keyboard use and 200 % zoom. What it finds are normal findings. Without a browser or preview it names these checks as open.
+   The screen reader check runs only when you ask for it: `/website-manager:optimize <site> screenreader`. To listen yourself: open the page with [`preview`](preview.md), then start VoiceOver (macOS `Cmd+F5`) or Windows Narrator (`Ctrl+Windows+Enter`).
 3. **Confirm claims:** it lists checkable statements of your site (years, prices, qualifications); you confirm what is true. You are asked again only when the text changes.
 4. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks first what to implement and then what you never want implemented, as checkboxes where the interface offers them. What you pick in neither stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
 5. **Implement:** approved proposals only, then it checks again itself.
