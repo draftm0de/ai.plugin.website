@@ -64,7 +64,7 @@ GERMAN_UNCLASSIFIED = ("Meldung der Prüfung ist nicht zugeordnet", "Die Meldung
 # The manual points, in the order of audit.MANUAL.
 GERMAN_MANUAL = (
     "Kontrast von Text auf Bildern und Verläufen", "ob sich Tastaturbedienung und Zoom auch für einen Menschen gut anfühlen",
-    "Vorlesen der Seite durch einen Screenreader", "ob alle Aussagen auf der Seite stimmen", "Alternativtext großer Titelbilder",
+    "Vorlesen der Seite durch einen Screenreader", "ob deine Texte stimmen (einmal durchlesen)", "Alternativtext großer Titelbilder",
     "Rechtsseiten (Impressum, Datenschutz): nur der Inhaber",
     "Weiterleitungen, HTTPS, Kopfzeilen und 404-Status am echten Server (hier nicht getestet)", "Search Console, Bing Webmaster und DNS",
 )
@@ -74,7 +74,7 @@ TEXT = {
         "head": "**Check of {site}: {status}**", "columns": "| ID | Where | Finding | Proposal | Priority | State |", "none": "No open findings.",
         "whole": "whole site", "new": "new", "open": "open", "approved": "approved, not yet done", "deferred": "deferred", "file": "file: {files}",
         "judgement": "editorial", "rejected": "Rejected earlier: {n} (listed on request).", "done": "Done in this run:", "nothing_done": "Nothing was done in this run.",
-        "claims": "Statements for you to confirm:", "no_browser": "The browser checks did not run in this call.", "manual": "Only you can check:",
+        "no_browser": "The browser checks did not run in this call.", "manual": "Only you can check:",
         "status": {"clean": "no errors", "clean-with-warnings": "notes, no errors", "errors": "errors", "incomplete": "incomplete, not passed",
                    "readonly-violated": "not valid, project files changed during the run", None: "no run yet"},
         "level": {"high": "high", "medium": "medium", "low": "low"},
@@ -83,7 +83,7 @@ TEXT = {
         "head": "**Prüfung von {site}: {status}**", "columns": "| ID | Wo | Befund | Vorschlag | Priorität | Stand |", "none": "Keine offenen Befunde.",
         "whole": "ganze Website", "new": "neu", "open": "offen", "approved": "freigegeben, noch nicht erledigt", "deferred": "zurückgestellt", "file": "Datei: {files}",
         "judgement": "redaktionell", "rejected": "Früher abgelehnt: {n} (Liste auf Wunsch).", "done": "In diesem Lauf erledigt:", "nothing_done": "In diesem Lauf wurde nichts erledigt.",
-        "claims": "Aussagen, die du bestätigen sollst:", "no_browser": "Die Browserprüfungen sind in diesem Aufruf nicht gelaufen.", "manual": "Das kannst nur du prüfen:",
+        "no_browser": "Die Browserprüfungen sind in diesem Aufruf nicht gelaufen.", "manual": "Das kannst nur du prüfen:",
         "status": {"clean": "keine Fehler", "clean-with-warnings": "Hinweise, keine Fehler", "errors": "Fehler", "incomplete": "unvollständig, nicht bestanden",
                    "readonly-violated": "nicht gültig, Projektdateien haben sich während des Laufs geändert", None: "noch kein Lauf"},
         "level": {"high": "hoch", "medium": "mittel", "low": "niedrig"},
@@ -151,9 +151,6 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         where = t["whole"] if f["location"] == fx.GLOBAL else f["location"]
         lines.append(f"- {fid} ({where}): {done_title(f, code)}")
     blocks.append("\n".join([t["done"], *lines]) if lines else t["nothing_done"])
-    claims = state.get("claims", [])
-    if claims:
-        blocks.append("\n".join([t["claims"], *(f"- {c['id']} ({c['location']}): „{c['text']}“" for c in claims)]))
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
     manual = GERMAN_MANUAL if code == "de" else [m for run in runs for m in run.get("manual_checks", [])]
     manual = list(dict.fromkeys(manual))

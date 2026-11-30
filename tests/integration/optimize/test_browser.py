@@ -1,5 +1,4 @@
-"""R38 and R39: what the browser showed becomes findings only through fixed rules, a check counts only with its data, and
-claims are confirmed once. Fictional snapshots and pages; the fake npm of the other optimize tests. No browser is run."""
+"""R38: what the browser showed becomes findings only through fixed rules, a check counts only with its data. Fictional snapshots and pages; the fake npm of the other optimize tests. No browser is run."""
 import json
 import unittest
 
@@ -7,6 +6,7 @@ from tests.support import optimize_helpers as h
 import audit
 import browser
 import website_messages
+from site_common import project_layout
 from messages_base import Failure
 
 
@@ -122,7 +122,6 @@ class Rules(unittest.TestCase):
 
 
 class Stored(h.AuditCase):
-    CLAIM = "Seit 2010 in Wien"
 
     def pages(self, body="<h1>Praxis</h1><p>Seit 2010 in Wien</p>"):
         dist = self.site / "dist"
@@ -188,27 +187,23 @@ class Stored(h.AuditCase):
         self.assertEqual(len(self.mine()), 1)
         self.assertEqual((result["pages"], result["browser_checks"], result["on_request"]), (["/"], ["contrast", "keyboard", "zoom"], ["screenreader"]))
 
+    def test_a_work_list_with_statements_to_confirm_is_refused_before_any_write(self):
+        path = self.state_dir() / "optimize.json"
+        state = dict(self.state(), confirmed_claims=["Seit 2010 in Wien"])
+        state.pop("checksum", None)
+        path.write_text(project_layout.render_optimize(state), encoding="utf-8")
+        before = path.read_bytes()
+        with self.assertRaises(Failure) as caught:
+            self.look(view=view())
+        self.assertEqual((caught.exception.code, path.read_bytes()), ("WORKLIST_VERSION", before))
+
     def test_a_page_that_was_not_built_is_refused(self):
         before = self.stored()
         with self.assertRaises(Failure):
             audit.do_browser(self.root, h.COMPONENT, {"pages": [page_data(view(), url="/nowhere")]})
         self.assertEqual(self.stored(), before)
 
-    def test_claims_are_confirmed_once_and_asked_again_only_when_the_text_changes(self):
-        claims = [{"location": "/", "text": self.CLAIM}, {"location": "/", "text": "Erfunden"}]
-        result = audit.do_claims(self.root, h.COMPONENT, claims, now=self.now(1))
-        self.assertEqual(([c["id"] for c in result["claims"]], result["not_on_the_site"]), (["CL-001"], ["Erfunden"]))
-        audit.do_claims(self.root, h.COMPONENT, confirm=["CL-001"])
-        self.assertNotIn("claims", self.state())
-        self.assertEqual(audit.do_claims(self.root, h.COMPONENT, claims)["claims"], [])
-        self.audit(minutes=2, hooks={"after_checks": lambda: self.pages("<p>Seit 2012 in Wien</p>")})
-        self.assertNotIn("confirmed_claims", self.state())                # the old text is gone, nothing about it is kept
-        result = audit.do_claims(self.root, h.COMPONENT, [{"location": "/", "text": "Seit 2012 in Wien"}])
-        self.assertEqual([c["id"] for c in result["claims"]], ["CL-002"])
-
-    def test_unknown_claim_and_command_line(self):
-        with self.assertRaises(Failure):
-            audit.do_claims(self.root, h.COMPONENT, confirm=["CL-009"])
+    def test_command_line(self):
         results = self.tmp / "results.json"
         results.write_text(json.dumps({"pages": [page_data(view())]}))
         code, out = self.cli("browser", "--results", str(results))
@@ -231,8 +226,6 @@ class Stored(h.AuditCase):
         code, out = self.cli("browser", "--results", str(results))
         self.assertEqual((code, self.stored()), (1, before), out)
         self.assertIn("http://localhost:4321/", out)
-        code, out = self.cli("claims")
-        self.assertEqual((code, json.loads(out)["claims"]), (0, []), out)
 
 
 if __name__ == "__main__":

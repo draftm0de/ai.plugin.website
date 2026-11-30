@@ -15,9 +15,8 @@ Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs
 1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
 2. **Check in the browser:** with every audit it opens the local preview and checks colour contrast, keyboard use and 200 % zoom. What it finds are normal findings. Without a browser or preview it names these checks as open.
    The screen reader check runs only when you ask for it: `/website-manager:optimize <site> screenreader`. To listen yourself: open the page with [`preview`](preview.md), then start VoiceOver (macOS `Cmd+F5`) or Windows Narrator (`Ctrl+Windows+Enter`).
-3. **Confirm claims:** it lists checkable statements of your site (years, prices, qualifications); you confirm what is true. You are asked again only when the text changes.
-4. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks once per finding whether to implement it, keep it open or never implement it, as choices to click where the interface offers them. Without an answer the finding stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
-5. **Implement:** approved proposals only, then it checks again itself.
+3. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks once per finding whether to implement it, keep it open or never implement it, as choices to click where the interface offers them. Without an answer the finding stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
+4. **Implement:** approved proposals only, then it checks again itself.
 
 | Decision | Meaning |
 |---|---|

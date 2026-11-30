@@ -15,7 +15,6 @@ class Wording(unittest.TestCase):
 
 
 class Report(h.AuditCase):
-    CLAIM = "Seit 2010 in Wien"
 
     def save(self, name, *args):
         code, out = self.cli(*args)
@@ -30,10 +29,7 @@ class Report(h.AuditCase):
         run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(editorial), "--language", "de")
         dist = self.site / "dist"
         dist.mkdir(exist_ok=True)
-        (dist / "index.html").write_text(f"<p>{self.CLAIM}</p>")
-        claims = self.tmp / "claims.json"
-        claims.write_text(json.dumps([{"location": "/", "text": self.CLAIM}]))
-        self.cli("claims", "--file", str(claims))
+        (dist / "index.html").write_text("<p>Praxis</p>")
         view = {"scheme": "light", "texts": [], "unnamed": [], "hiddenFocusable": [], "positiveTabindex": [], "focusable": []}
         results = self.tmp / "results.json"
         results.write_text(json.dumps({"pages": [{"url": "/", "views": [{"view": view}, {"view": {**view, "scheme": "dark"}}]}]}))
@@ -42,7 +38,7 @@ class Report(h.AuditCase):
         code, text = self.cli("report", "--run", str(run), "--browser-run", str(seen), "--language", "de")
         self.assertEqual((code, self.stored()), (0, before), text)
         for needle in ("**Prüfung von fx.test:", "| ID | Wo | Befund | Vorschlag | Priorität | Stand |", "Einleitung \\| doppelt (redaktionell)",
-                       "| neu |", "In diesem Lauf wurde nichts erledigt.", f"CL-001 (/): „{self.CLAIM}“", "Im Browser geprüft",
+                       "| neu |", "In diesem Lauf wurde nichts erledigt.", "ob deine Texte stimmen (einmal durchlesen)", "Im Browser geprüft",
                        "- Farbkontrast: /", "Das kannst nur du prüfen:", "Search Console, Bing Webmaster und DNS", "Die Screenreader-Prüfung ist nicht gelaufen."):
             self.assertIn(needle, text)
         for finding in self.state()["findings"]:

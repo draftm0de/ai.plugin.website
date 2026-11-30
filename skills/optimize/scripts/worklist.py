@@ -310,55 +310,6 @@ def reconcile_browser(state: dict, result: dict, *, now, root=None, site_path=""
     return changes, done
 
 
-# ---------------------------------------------------------------- claims
-
-def _words(text: str) -> str:
-    return " ".join(str(text).split())
-
-
-def set_claims(state: dict, claims: list, site_text: str, *, now) -> list:
-    """Replace the claims waiting for confirmation. Only text the built site really shows is taken; confirmed ones are not asked again."""
-    confirmed = state.get("confirmed_claims", [])
-    known = {c["text"]: c for c in state.get("claims", [])}
-    pending, ignored = [], []
-    for item in claims:
-        text = _words(item["text"])
-        if not text or text not in site_text:
-            ignored.append(text)
-        elif text not in confirmed and text not in [c["text"] for c in pending]:
-            old = known.get(text)
-            if old is None:
-                state["counters"]["CL"] = state["counters"].get("CL", 0) + 1
-                old = {"id": f"CL-{state['counters']['CL']:03d}", "location": item.get("location", fx.GLOBAL), "text": text, "recorded": iso(now)}
-            pending.append(old)
-    _store(state, "claims", pending)
-    return ignored
-
-
-def confirm_claims(state: dict, ids) -> list:
-    pending = {c["id"]: c for c in state.get("claims", [])}
-    for ref in ids:
-        if ref not in pending:
-            raise Failure('FINDING_UNKNOWN', value=ref)
-    _store(state, "confirmed_claims", state.get("confirmed_claims", []) + [pending[i]["text"] for i in dict.fromkeys(ids)])
-    _store(state, "claims", [c for c in pending.values() if c["id"] not in ids])
-    return [f"{i}: confirmed" for i in dict.fromkeys(ids)]
-
-
-def prune_claims(state: dict, site_text: str):
-    """A claim the site no longer shows is gone, confirmed or not: a changed text is asked again."""
-    _store(state, "claims", [c for c in state.get("claims", []) if c["text"] in site_text])
-    _store(state, "confirmed_claims", [t for t in state.get("confirmed_claims", []) if t in site_text])
-
-
-def _store(state: dict, key: str, value: list):
-    """An empty list is not stored."""
-    if value:
-        state[key] = value
-    else:
-        state.pop(key, None)
-
-
 # ---------------------------------------------------------------- decisions
 
 def decide(state: dict, ids, status: str, *, reason=None, change=False) -> list:
@@ -444,6 +395,8 @@ def validate(state, site: str) -> list:
         return [f"unsupported version {state.get('version')}"]
     if state.get("site") != site:
         return [f"belongs to site '{state.get('site')}', not '{site}'"]
+    if "claims" in state or "confirmed_claims" in state:            # a content optimize no longer keeps; never converted
+        return [f"unsupported version {state.get('version')} with statements to confirm"]
     if not isinstance(state.get("findings"), list) or not isinstance(state.get("counters"), dict) or "last_run" not in state:
         return ["the work list lacks required fields"]
     problems, ids, keys = [], set(), set()

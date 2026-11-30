@@ -1,6 +1,6 @@
 # optimize: behaviour reference (Website plugin)
 
-Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37, R38, R39 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
+Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37, R38 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
 
 ## 1. Purpose
 
@@ -8,7 +8,7 @@ Make SEO and accessibility of one site checkable, keep one work list of what is 
 
 ## 2. Modes and the approval flow
 
-Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|claims|report>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
+Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|report>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|
@@ -17,7 +17,6 @@ Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|claims|r
 | **apply** | "implement SEO-001", "implement the approved points" | only findings that are `approved` with an unchanged proposal and starting point, only the file of the documented edit, then the automatic recheck | anything outside the approved scope; unapproved or stale proposals; an install; a commit |
 | **show** | "what is open?" | read and summarise the work list | every write |
 | **browser** | part of every audit | judge what the host's browser showed and update the work list | a site change; counting a check without its data |
-| **claims** | part of every audit; "that is true" | list statements the site shows; confirm the ones the person confirms | confirming on its own; a site change |
 | **propose** | writing drafts | store proposals for existing findings (no new audit run) | every site change |
 
 An order that only says "optimize" is audit + proposals + work-list reconciliation. **Audit and decide never authorise apply.** Approval is bound to the **documented proposal and its starting point**; it is not a blanket permission and is not asked for again while both are unchanged. If either changed, the next run shows the deviation, resets the finding to `proposed` with an attention note and the person decides again. A finding gets a decision status only through `decide`; a done finding is removed, there is no status for it.
@@ -38,7 +37,7 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 |---|---|---|
 | `npm run build` | `dist/`, `.astro/`, tool caches (git-ignored) in the site; `package-lock.json` is versioned and is not touched | audit, apply |
 | `npm run seo:check`, `npm run a11y:check` | none | audit, apply |
-| work list | `.project/sites/<site>/optimize.json` only (replaced atomically under the lock file `.optimize.lock` beside it); no run report | audit, propose, decide, apply, browser, claims |
+| work list | `.project/sites/<site>/optimize.json` only (replaced atomically under the lock file `.optimize.lock` beside it); no run report | audit, propose, decide, apply, browser |
 | preview server for the browser checks | the launch entry `.claude/launch.json` (written by `preview`'s controller) | audit |
 | source edit | the one non-ignored project source file of the approved, non-stale mechanical edit (see section 7) | apply only |
 
@@ -81,7 +80,6 @@ Contrast and keyboard count as done for a page only when it was seen in light an
 
 A browser finding ends only when the same check of the same page was done again and no longer finds it, or the page is gone; an audit without the browser leaves it. The URL is the path of a page of the last build, never a full address. The `astro-dev-toolbar` that the preview's development server adds is not part of the website and is ignored in every check. Narrowing the window to 640 px stands for 200 % zoom (reflow); it is not a test of text-only zoom.
 
-**Claims** (R39): statements are kept in `claims` until the person confirms them; confirmed texts are kept in `confirmed_claims` only so that they are not asked again, and both are removed when the built pages no longer show the text. A changed text is a new claim.
 
 **Manual check points** are part of every run result and are **never** marked as passed by a script: contrast on images and gradients, how keyboard use and zoom feel, a screen reader reading aloud, truthfulness of every claim on the page, hero-image alt decisions, legal pages (only the owner can do these), redirects/HTTPS/headers/404 status at the live server, Search Console / Bing Webmaster registration and DNS.
 
@@ -102,7 +100,7 @@ Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimi
 
 **Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`, and only while there are some `claims` and `confirmed_claims`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
 
-**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`. `report` (R37) prints plain text, not JSON: the finished report from the work list and the given outputs (`scripts/run_report.py`, German or English; finding titles and generic proposals are translated there, drafted texts are shown as stored). It writes nothing.
+**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`. `report` (R37) prints plain text, not JSON: the finished report from the work list and the given outputs (`scripts/run_report.py`, German or English; finding titles and generic proposals are translated there, drafted texts are shown as stored). It writes nothing.
 
 **Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then one question per finding (implement, keep open, never); an unanswered finding stays open.
 

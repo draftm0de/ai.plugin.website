@@ -465,7 +465,7 @@ Test: tests/integration/optimize/test_store.py
 ## R37: optimize – Ergebnisanzeige und geführte Auswahl
 
 Status: confirmed
-Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Den Bericht erzeugt das Skript als fertigen Text (`audit.py report`): Befunde mit Vorschlag und Stand, Erledigtes, offene Aussagen, Prüfstand des Browsers, was nur die Person prüfen kann und der Screenreader-Hinweis; er ist in Deutsch oder Englisch, und der Befehl schreibt nichts. Der Skill gibt ihn vollständig und unverändert vor jeder Frage aus, und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Gibt es offene Entscheidungen, fragt der Skill je Befund genau einmal, mit den drei Antworten „Umsetzen“, „Offen lassen“ und „Nie“ (eine davon), über die Auswahl des Hosts und bei einer Höchstzahl an Fragen in Blöcken, sonst durch Nennen der IDs. Kein Befund steht in einer zweiten Frage. Erst wenn alle Antworten da sind, wird gehandelt. „Offen lassen“ und keine Antwort ändern nichts und gelten nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
+Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Den Bericht erzeugt das Skript als fertigen Text (`audit.py report`): Befunde mit Vorschlag und Stand, Erledigtes, Prüfstand des Browsers, was nur die Person prüfen kann und der Screenreader-Hinweis; er ist in Deutsch oder Englisch, und der Befehl schreibt nichts. Der Skill gibt ihn vollständig und unverändert vor jeder Frage aus, und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Gibt es offene Entscheidungen, fragt der Skill je Befund genau einmal, mit den drei Antworten „Umsetzen“, „Offen lassen“ und „Nie“ (eine davon), über die Auswahl des Hosts und bei einer Höchstzahl an Fragen in Blöcken, sonst durch Nennen der IDs. Kein Befund steht in einer zweiten Frage. Erst wenn alle Antworten da sind, wird gehandelt. „Offen lassen“ und keine Antwort ändern nichts und gelten nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
 Source: skills/optimize/SKILL.md
 Source: skills/optimize/scripts/audit.py
 Source: skills/optimize/scripts/run_report.py
@@ -485,14 +485,6 @@ Source: skills/_shared/scripts/website_messages.py
 Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_browser.py
 Test: tests/contracts/test_optimize_contract.py
-
-## R39: optimize – Aussagen bestätigen
-
-Status: confirmed
-Acceptance: Ob Aussagen der Website stimmen, ist keine Barrierefreiheitsprüfung; `optimize` führt sie getrennt als Liste zum Bestätigen. Aufgenommen wird nur Text, den die gebaute Website wirklich zeigt. Nur die Person bestätigt. Eine bestätigte Aussage wird nicht erneut vorgelegt, solange ihr Text unverändert ist; ein geänderter Text ist eine neue Aussage, und was die Website nicht mehr zeigt, wird aus der Datei entfernt.
-Source: skills/optimize/scripts/worklist.py
-Source: skills/optimize/SKILL.md
-Test: tests/integration/optimize/test_browser.py
 
 ## R40: setup – Fehlendes ergänzen
 

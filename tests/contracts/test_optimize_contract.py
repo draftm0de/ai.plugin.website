@@ -125,12 +125,12 @@ class SkillTextTests(unittest.TestCase):
         self.assertNotIn("PYTHONPATH=", TEXT)
         self.assertNotIn("cd ", TEXT.replace("cd <", ""))
 
-    def test_audit_call_forms_cover_the_seven_cli_commands_and_no_other_mode(self):
+    def test_audit_call_forms_cover_the_cli_commands_and_no_other_mode(self):
         listed = set(re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/scripts/audit\.py" (<?[\w|]+>?)', TEXT))
-        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "claims", "report"})
+        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "report"})
         driver = (SKILL / "scripts/audit.py").read_text()
-        self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "claims", "report"]', driver)
-        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--file", "--npm"):
+        self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "report"]', driver)
+        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--run", "--browser-run", "--npm"):
             self.assertIn(f'"{flag}"', driver, flag)
 
     def test_claude_and_codex_path_handling_are_separated(self):
@@ -151,7 +151,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
-                       "it alone starts or reuses a server", "Never confirm one yourself",
+                       "it alone starts or reuses a server",
                        "add `--screenreader` only when the person asked", "ends with how to ask optimize for it",
                        "colour scheme set to `light`, once set to `dark`", "never report the other one as seen"):
             self.assertIn(needle, TEXT, needle)
