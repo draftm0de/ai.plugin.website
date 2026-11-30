@@ -21,7 +21,7 @@ Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklung
 
 ## Nicht-Ziele
 
-- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine weiteren Seitentypen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine neue Browserintegration.
+- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine weiteren Seitentypen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine eigene Browserintegration (genutzt wird nur das Browserwerkzeug des Hosts mit der lokalen Vorschau).
 - Kein `setup update`, kein `--add-missing`, `--regenerate`, `--adopt-edits`, keine Rebaselining-Funktion für Besitz-Hashes, keine Erzeugung eines Workflow-Aufrufs.
 - Keine Veröffentlichung, kein Deployment, keine Schnittstelle zu `draftmode.srv`, keine Formulare.
 - Keine Kompatibilitätsaliases, keine Altformat-Unterstützung und keine automatische Migration von Projektdaten.
@@ -322,7 +322,7 @@ Test: tests/contracts/test_preview_contract.py
 ## R12: optimize – Audit und Arbeitsliste
 
 Status: confirmed
-Acceptance: `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus, liest die echten Exit-Codes und vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`; der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt. Geschrieben wird ausschließlich die eine Arbeitsliste `.project/sites/<site>/optimize.json`; es gibt keine Laufberichte und keine Historie, und die Datei wächst nur mit der Zahl der nicht erledigten Befunde, nicht mit der Zahl der Läufe. Sie enthält nur Nicht-Erledigtes mit Status und Erfassungsdatum. Ein Befund, den eine vollständige Prüfung nach erfolgreichem Build nicht mehr meldet, wird unabhängig von seinem Status ganz entfernt; kehrt das Problem zurück, ist es ein neuer Befund mit neuer ID (IDs werden nie wiederverwendet). Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt; redaktionelle Empfehlungen werden nie durch fehlende Prüfung entfernt; manuelle Prüfpunkte stehen in jedem Laufergebnis und gelten nie als bestanden. Befunde behalten stabile IDs (Site + Kriterium + Ort; redaktionelle Empfehlungen zusätzlich über ihren Ausgangstext am selben Ort), Entscheidungen bleiben über Läufe erhalten. Ausgaben fehlgeschlagener Schritte und angewendete Änderungen stehen nur im Ergebnis des Laufs. Eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen; Symlinks im Ordner der Arbeitsliste und unsichere Sitenamen werden abgelehnt; Tokenmuster in Werkzeugausgaben werden geschwärzt.
+Acceptance: `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus, liest die echten Exit-Codes und vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`; der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt. Geschrieben wird ausschließlich die eine Arbeitsliste `.project/sites/<site>/optimize.json`; es gibt keine Laufberichte und keine Historie, und die Datei wächst nur mit der Zahl der nicht erledigten Befunde, nicht mit der Zahl der Läufe. Sie enthält nur Nicht-Erledigtes mit Status und Erfassungsdatum. Ein Befund, den eine vollständige Prüfung nach erfolgreichem Build nicht mehr meldet, wird unabhängig von seinem Status ganz entfernt; kehrt das Problem zurück, ist es ein neuer Befund mit neuer ID (IDs werden nie wiederverwendet). Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt; redaktionelle Empfehlungen werden nie durch fehlende Prüfung entfernt; manuelle Prüfpunkte stehen in jedem Laufergebnis und gelten nie als bestanden (was der Browser prüft, regelt R38). Befunde behalten stabile IDs (Site + Kriterium + Ort; redaktionelle Empfehlungen zusätzlich über ihren Ausgangstext am selben Ort), Entscheidungen bleiben über Läufe erhalten. Ausgaben fehlgeschlagener Schritte und angewendete Änderungen stehen nur im Ergebnis des Laufs. Eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen; Symlinks im Ordner der Arbeitsliste und unsichere Sitenamen werden abgelehnt; Tokenmuster in Werkzeugausgaben werden geschwärzt.
 Source: skills/optimize/scripts/audit.py
 Source: skills/optimize/scripts/findings.py
 Source: skills/optimize/scripts/worklist.py
@@ -471,6 +471,26 @@ Source: skills/optimize/scripts/audit.py
 Test: tests/integration/optimize/test_audit.py
 Test: tests/contracts/test_optimize_contract.py
 
+## R38: optimize – Barrierefreiheit im Browser
+
+Status: confirmed
+Acceptance: Farbkontrast, Tastaturbedienung, 200 % Zoom und die für Screenreader nötigen Namen gehören zu `optimize` und werden bei jedem Audit mit dem Browserwerkzeug des Hosts an der lokalen Vorschau (`preview`-Controller) geprüft. Zwei nur lesende Skripte erfassen die Seite; die Regeln stehen in `scripts/browser.py`, nicht im Ermessen des Modells. Gefundene Probleme sind normale Barrierefreiheitsbefunde mit Status, Entscheidung und Erfassungsdatum. Als geprüft gilt je Seite nur, wozu in diesem Lauf Daten vorliegen; ein Browserbefund endet nur, wenn dieselbe Prüfung derselben Seite ihn nicht mehr findet oder die Seite nicht mehr gebaut wird. Nicht Messbares (Text auf Bildern oder Verläufen), das Anhören mit einem Screenreader und das Bediengefühl bleiben bei der Person. Ohne Browser oder startbare Vorschau bleiben die Prüfungen offen und werden so genannt; `optimize` installiert dafür nichts und startet keinen eigenen Browser.
+Source: skills/optimize/scripts/browser.py
+Source: skills/optimize/scripts/audit.py
+Source: skills/optimize/resources/collect.js
+Source: skills/optimize/resources/focus.js
+Source: skills/optimize/SKILL.md
+Test: tests/integration/optimize/test_browser.py
+Test: tests/contracts/test_optimize_contract.py
+
+## R39: optimize – Aussagen bestätigen
+
+Status: confirmed
+Acceptance: Ob Aussagen der Website stimmen, ist keine Barrierefreiheitsprüfung; `optimize` führt sie getrennt als Liste zum Bestätigen. Aufgenommen wird nur Text, den die gebaute Website wirklich zeigt. Nur die Person bestätigt. Eine bestätigte Aussage wird nicht erneut vorgelegt, solange ihr Text unverändert ist; ein geänderter Text ist eine neue Aussage, und was die Website nicht mehr zeigt, wird aus der Datei entfernt.
+Source: skills/optimize/scripts/worklist.py
+Source: skills/optimize/SKILL.md
+Test: tests/integration/optimize/test_browser.py
+
 ## Bekannte Einschränkung: edit und setup
 
 Nach einer `edit`-Änderung an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). `setup.md` und `edit.md` weisen die Zuständigkeit für die Koexistenz beide `setup` zu; eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).
@@ -481,6 +501,7 @@ Deterministische Tests (fiktive Fixtures, Fake-`npm`, lokale Prozesse) belegen L
 
 - Claude- und Codex-Verhalten je Skill, Installation und Import in einem Host, Aktivierung der Skills.
 - Ersetzung von `${CLAUDE_PLUGIN_ROOT}`, Wirkung von `allowed-tools` (auch Muster mit `..` zum gemeinsamen Resolver bzw. zu `skills/preview/`) und ob beide Hosts `skills/_shared/` mitinstallieren.
+- Die Browserprüfungen nach R38 in einem Hostlauf (Messskripte nur an einer erfundenen Testseite in der Claude-Desktop-App erprobt).
 - Verfügbarkeit von Browserwerkzeugen je Host, Wirkung von `"autoPort": false` in `.claude/launch.json` (Claude Desktop) und jede tatsächliche Sichtprüfung im Browser.
 - Modellverhalten: Passung eines Auftrags, Rückfragen, keine erfundenen Fakten, Qualität von Vorschlägen und Designs.
 - Echte `npm`/Node/Astro-Läufe: belegt nur für eine fiktive Site mit Node v26.12.1/npm 11.20.0 auf Darwin arm64; weitere Versionen und Plattformen sowie die Node-Untergrenze 22.23.4 von `optimize` sind offen.

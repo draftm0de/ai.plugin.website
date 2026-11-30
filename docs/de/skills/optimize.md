@@ -13,8 +13,10 @@ Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit ei
 Aufruf: `/website-manager:optimize` (Codex: `$website-manager:optimize`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
 
 1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „optimiere“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
-2. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Dann fragt er zuerst, was er umsetzen soll, und danach, was du nie umgesetzt haben willst, zum Ankreuzen, wo die Oberfläche das kann. Was du nirgends wählst, bleibt offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
-3. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
+2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung, 200 % Zoom und die Namen, die ein Screenreader ansagt. Gefundenes sind normale Befunde. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
+3. **Aussagen bestätigen:** Er listet überprüfbare Aussagen deiner Seite (Jahre, Preise, Qualifikationen); du bestätigst, was stimmt. Gefragt wirst du erst wieder, wenn sich der Text ändert.
+4. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Dann fragt er zuerst, was er umsetzen soll, und danach, was du nie umgesetzt haben willst, zum Ankreuzen, wo die Oberfläche das kann. Was du nirgends wählst, bleibt offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
+5. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
 
 | Entscheidung | Bedeutung |
 |---|---|
@@ -39,7 +41,7 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
 - Erledigtes wird ganz entfernt, sobald ein vollständiger Lauf nach erfolgreichem Build es nicht mehr meldet. Kommt das Problem wieder, ist es ein neuer Befund.
-- Jedes Laufergebnis listet, was nur ein Mensch prüfen kann (Kontrast, Tastatur, Screenreader, Wahrheitsgehalt, Rechtstexte). Diese Punkte gelten nie als bestanden.
+- Bei dir bleiben: Text auf Bildern und Verläufen, das Anhören mit einem Screenreader, das Gefühl bei Tastatur und Zoom, der Wahrheitsgehalt und die Rechtstexte. Diese Punkte gelten nie als bestanden.
 - Vorschläge erfinden keine Fakten, Bewertungen oder strukturierten Daten.
 - Suchmaschinen-Registrierung, DNS und Weiterleitungen machst du selbst.
 
@@ -68,6 +70,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 - **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/` und die Arbeitsliste.
 - **Schreibt:** nur die Arbeitsliste `.project/sites/<site-id>/optimize.json`; der Build erzeugt `dist/` und `.astro/`.
 - **Ändert deine Site nur bei der Umsetzung:** die eine Projektdatei des freigegebenen Vorschlags, oder von Hand genau im beschriebenen Umfang.
+- **Startet für die Browserprüfung:** die lokale Vorschau (wie [`preview`](preview.md)), dabei kann `.claude/launch.json` einen Eintrag bekommen.
 - **Nie:** Installation, Commit, Push, Änderung von Regeln, `package.json`, Lockfile oder Manifest.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.
 

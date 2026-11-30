@@ -5,6 +5,8 @@
   audit.py propose --proposals FILE      (store drafts for existing findings; no audit run)
   audit.py decide ID [ID ...] --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]
   audit.py apply  ID [ID ...]            (only approved findings whose proposal carries a mechanical edit)
+  audit.py browser --results FILE        (judge what the browser showed; browser.py; no build)
+  audit.py claims [--file FILE] [ID ...]  (record claims of the site to confirm; confirm the named ones)
   audit.py show                          (validate and summarise the work list; changes nothing)
 
 `--language` sets the language of messages and questions.
@@ -16,6 +18,7 @@ reads their real exit codes and reconciles the one optimize file of the site; no
 edits site content, never installs dependencies and never runs git write commands.
 """
 import difflib
+import html
 import json
 import os
 import re
@@ -30,6 +33,7 @@ from pathlib import Path
 for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
     sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
+import browser  # noqa: E402
 import findings as fx  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
@@ -42,11 +46,12 @@ from site_common.errors import EXIT_OK, Ask  # noqa: E402
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
 SECRET_RE = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_]*)\s*[=:]\s*\S+")
-MANUAL = ("colour contrast", "keyboard path and visible focus", "zoom/reflow at 200 %", "screen-reader reading of headings and links",
+MANUAL = ("contrast of text on images and gradients", "how the keyboard use and zoom feel to a person", "a screen reader reading the page aloud",
           "truthfulness of every claim on the page", "hero-image alt decisions", "legal pages (imprint, privacy): only the owner can do these",
           "redirects, HTTPS/HSTS, headers and the 404 status at the live server (not tested here; the site's requirement note is <site>/rules/serving.md where present)", "Search Console / Bing Webmaster registration, DNS")
 NOT_COVERED = ("No Lighthouse run, no live crawling, no ranking or traffic measurement, no GEO criteria (not implemented). "
-               "The checks are static checks of the built HTML/CSS; editorial suggestions are judgement, not test results.")
+               "The check scripts are static checks of the built HTML/CSS; contrast, keyboard, zoom and names count only where the browser really showed the page; "
+               "editorial suggestions are judgement, not test results.")
 
 
 # ------------------------------------------------------------------ helpers
@@ -210,6 +215,20 @@ def execute(root: Path, component: dict, npm, hooks) -> dict:
     return run
 
 
+# ------------------------------------------------------------------ the built site
+
+def built_pages(root: Path, site_path: str) -> dict:
+    """{URL: visible text} of every built page; the URLs are those the preview server answers."""
+    dist = root / site_path / "dist"
+    pages = {}
+    for path in sorted(dist.rglob("*.html")) if dist.is_dir() else []:
+        rel = path.relative_to(dist).as_posix()
+        url = "/" + (rel[:-len("index.html")] if rel == "index.html" or rel.endswith("/index.html") else rel[:-len(".html")])
+        body = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", path.read_text(encoding="utf-8", errors="replace"))
+        pages[url] = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
+    return pages
+
+
 # ------------------------------------------------------------------ commit
 
 def load_state(root, site):
@@ -275,6 +294,13 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
         still = tuple(i for i in applied if any(x["id"] == i and x["status"] == "approved" for x in state["findings"]))
         changes, done = wl.reconcile(state, run, now=now, proposals=proposals, editorial=editorial, applied=still, root=root,
                                      site_path=component["path"], verify_fn=make_verify(root))
+        pages = built_pages(root, component["path"]) if run["build"] and run["build"]["exit"] == 0 and not run["changed"] else {}
+        if pages:
+            wl.prune_claims(state, " ".join(pages.values()))
+            for finding in [x for x in state["findings"] if x["family"] == "browser" and x["location"] not in pages]:
+                state["findings"].remove(finding)                  # the page is gone
+                done.append(finding)
+                changes["resolved"].append(finding["id"])
         if hooks and hooks.get("before_replace"):
             hooks["before_replace"]()
         store.replace_worklist(root, site, wl.render(state), sha)
@@ -292,6 +318,7 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "counts": {s: len(v) for s, v in sections.items()},
               "rebased": rebased, "readonly_violations": run["changed"],
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
+              "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "claims": state.get("claims", []),
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
     if applied_info:
         result["applied"] = applied_info
@@ -353,6 +380,57 @@ def do_propose(root: Path, component: dict, proposals: dict) -> dict:
         if changes["proposal_changed"]:
             store.replace_worklist(root, site, wl.render(state), sha)
     return {"site": site, "changes": {k: v for k, v in changes.items() if v}}
+
+
+def _change_list(root: Path, component: dict, change):
+    """Read the work list, let `change(state)` alter it and store it; the result of `change` and the new state."""
+    site = component["name"]
+    store.site_root(root, site)
+    with store.Lock(root, site):
+        text, sha = store.read_worklist(root, site)
+        if text is None:
+            raise Failure('NO_WORKLIST', site=site)
+        state = wl.parse(text, site)
+        value = change(state)
+        if wl.render(state) != text:
+            store.replace_worklist(root, site, wl.render(state), sha)
+    return value, state
+
+
+def do_browser(root: Path, component: dict, document, *, path="browser results", now=None) -> dict:
+    """Store what the browser showed for the pages of the last build. A check without data stays open and is named."""
+    root = root.resolve()
+    now = now or datetime.now().astimezone()
+    judged = browser.evaluate(document, path)
+    pages = built_pages(root, component["path"])
+    unknown = sorted({url for _, url in judged["covered"] if url not in pages})
+    if unknown:
+        raise Failure('INPUT_UNREADABLE', path=str(path), more=f"not a page of the last build: {', '.join(unknown)}")
+    (changes, done), state = _change_list(root, component, lambda s: wl.reconcile_browser(s, judged, now=now, root=root, site_path=component["path"]))
+    mine = sorted((f for f in state["findings"] if f["family"] == "browser"), key=lambda f: f["id"])
+    return {"site": component["name"],
+            "checked": {c: sorted(u for check, u in judged["covered"] if check == c) for c in browser.CHECKS},
+            "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in browser.CHECKS},
+            "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
+            "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
+            "open": [wl.view(f) for f in mine if f["id"] not in changes["new"] and wl.section_of(f) == "open"],
+            "done": [{"id": f["id"], "title": f["title"], "location": f["location"]} for f in done],
+            "rejected_count": sum(1 for f in mine if f["status"] == "wont-do")}
+
+
+def do_claims(root: Path, component: dict, claims=None, confirm=(), *, now=None) -> dict:
+    root = root.resolve()
+    now = now or datetime.now().astimezone()
+    if claims is not None and not (isinstance(claims, list) and all(isinstance(c, dict) and isinstance(c.get("text"), str) for c in claims)):
+        raise Failure('ARGS_INVALID')
+    text = " ".join(built_pages(root, component["path"]).values())
+
+    def change(state):
+        ignored = wl.set_claims(state, claims, text, now=now) if claims is not None else []
+        return ignored, wl.confirm_claims(state, confirm) if confirm else []
+
+    (ignored, messages), state = _change_list(root, component, change)
+    return {"site": component["name"], "claims": state.get("claims", []), "not_on_the_site": ignored, "messages": messages}
 
 
 def _edit_target(root: Path, site_path: str, rel: str) -> Path:
@@ -492,15 +570,15 @@ def summarize(root: Path, component: dict) -> dict:
         return {"site": site, "worklist": None, "detail": "no work list yet"}
     state = wl.parse(text, site)
     rows = lambda sec: [wl.view(f) for f in sorted(state["findings"], key=lambda x: x["id"]) if wl.section_of(f) == sec]
-    return {"site": site, "worklist": project_layout.optimize_relative(site), "last_run": state["last_run"],
+    return {"site": site, "worklist": project_layout.optimize_relative(site), "last_run": state["last_run"], "claims": state.get("claims", []),
             "open": rows("open"), "deferred": rows("deferred"), "rejected": rows("rejected")}
 
 
 # ------------------------------------------------------------------ CLI
 
 def configure(p):
-    p.add_argument("command", choices=["audit", "propose", "decide", "apply", "show"])
-    p.add_argument("ids", nargs="*", help="finding IDs (decide, apply)")
+    p.add_argument("command", choices=["audit", "propose", "decide", "apply", "show", "browser", "claims"])
+    p.add_argument("ids", nargs="*", help="finding IDs (decide, apply) or claim IDs to confirm (claims)")
     p.add_argument("--site")
     p.add_argument("--cwd")
     p.add_argument("--last")
@@ -511,6 +589,8 @@ def configure(p):
     p.add_argument("--proposals", help="JSON file: {identity key or finding ID: proposal}")
     p.add_argument("--editorial", help="JSON file: list of editorial suggestions")
     p.add_argument("--applied", nargs="*", default=[], help="approved IDs implemented by hand, to be rechecked")
+    p.add_argument("--results", help="browser: JSON file with what the browser showed (see browser.py)")
+    p.add_argument("--file", help="claims: JSON list [{location, text}] of the claims the site makes")
     p.add_argument("--npm", help="path of the npm executable (default: PATH)")
 
 
@@ -537,6 +617,14 @@ def run(context, args) -> dict:
         if not args.ids or not args.status:
             raise Failure('ARGS_INVALID')
         return do_decide(root, component, args.ids, args.status, reason=args.reason, change=args.change)
+    if args.command == "browser":
+        if not args.results:
+            raise Failure('ARGS_INVALID')
+        return do_browser(root, component, read_json(args.results), path=args.results)
+    if args.command == "claims":
+        if not args.file and not args.ids:
+            return {"site": component["name"], "claims": summarize(root, component).get("claims", [])}
+        return do_claims(root, component, read_json(args.file) if args.file else None, args.ids)
     if args.command == "apply":
         if not args.ids:
             raise Failure('ARGS_INVALID')

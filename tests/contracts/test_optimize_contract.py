@@ -28,7 +28,8 @@ class IdentityTests(unittest.TestCase):
 
     def test_the_skill_ships_no_templates_and_no_contract_or_test_files(self):
         found = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*") if p.is_file()}
-        self.assertEqual(found, {"SKILL.md", "references/optimize.md", "scripts/audit.py", "scripts/findings.py", "scripts/store.py", "scripts/worklist.py"})
+        self.assertEqual(found, {"SKILL.md", "references/optimize.md", "resources/collect.js", "resources/focus.js", "scripts/audit.py", "scripts/browser.py", "scripts/findings.py",
+                                 "scripts/store.py", "scripts/worklist.py"})
 
 
     def test_the_work_list_format_is_project_data_and_no_run_report_exists(self):
@@ -40,7 +41,7 @@ class IdentityTests(unittest.TestCase):
 
 class RuntimeHygieneTests(unittest.TestCase):
     def test_scripts_import_only_standard_library_the_skill_modules_and_the_shared_package(self):
-        local = {"findings", "store", "worklist", "site_common", "messages_base", "website_messages"}
+        local = {"browser", "findings", "store", "worklist", "site_common", "messages_base", "website_messages"}
         for path in (SKILL / "scripts").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
@@ -98,13 +99,15 @@ class SkillTextTests(unittest.TestCase):
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py" *)',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" *)',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)',
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py")',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/which_site.py")',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/audit.py")',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash|Bash\(npm|Bash\(git")
-        calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./_shared/)?scripts/\w+\.py)" (\S+)', TEXT)
-        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "../_shared/scripts/which_site.py", "../_shared/scripts/messages_base.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
+        calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./(?:_shared|preview)/)?scripts/\w+\.py)" (\S+)', TEXT)
+        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "../_shared/scripts/which_site.py", "../_shared/scripts/messages_base.py", "../preview/scripts/control.py", "scripts/audit.py"})   # every call is covered by exactly one python pattern
         python_patterns = [t for t in tools if t.startswith("Bash(python3")]
         for script, _ in calls:
             covering = [t for t in python_patterns if f'"${{CLAUDE_SKILL_DIR}}/{script}" *)' in t]
@@ -113,21 +116,21 @@ class SkillTextTests(unittest.TestCase):
             self.assertTrue(any(f"/{script}\"" in pattern for script, _ in calls), pattern)
         for script in ("../_shared/scripts/which_site.py", "scripts/audit.py"):
             self.assertIn(f'test -f "${{CLAUDE_SKILL_DIR}}/{script}"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 4)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 5)
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():
             if "scripts/" in line and line.startswith("python3"):
-                self.assertRegex(line, r'^python3 -B "\$\{CLAUDE_SKILL_DIR\}/(\.\./_shared/)?scripts/\w+\.py" ')
+                self.assertRegex(line, r'^python3 -B "\$\{CLAUDE_SKILL_DIR\}/(\.\./(_shared|preview)/)?scripts/\w+\.py" ')
         self.assertNotIn("PYTHONPATH=", TEXT)
         self.assertNotIn("cd ", TEXT.replace("cd <", ""))
 
-    def test_audit_call_forms_cover_the_five_cli_commands_and_no_other_mode(self):
+    def test_audit_call_forms_cover_the_seven_cli_commands_and_no_other_mode(self):
         listed = set(re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/scripts/audit\.py" (<?[\w|]+>?)', TEXT))
-        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply"})
+        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "claims"})
         driver = (SKILL / "scripts/audit.py").read_text()
-        self.assertIn('choices=["audit", "propose", "decide", "apply", "show"]', driver)
-        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--npm"):
+        self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "claims"]', driver)
+        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--file", "--npm"):
             self.assertIn(f'"{flag}"', driver, flag)
 
     def test_claude_and_codex_path_handling_are_separated(self):
@@ -140,6 +143,14 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
         style_contract.reads_style(self, "optimize")
+
+    def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
+        for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
+                       "it alone starts or reuses a server", "Never confirm one yourself"):
+            self.assertIn(needle, TEXT, needle)
+        for name in ("collect.js", "focus.js"):
+            script = (SKILL / "resources" / name).read_text(encoding="utf-8")
+            self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|localStorage|document\.cookie|\.click\(|\.remove\(|\.setAttribute\(|innerHTML", name)
 
     def test_read_first_links_resolve(self):
         self.assertIn("`references/optimize.md`", TEXT)

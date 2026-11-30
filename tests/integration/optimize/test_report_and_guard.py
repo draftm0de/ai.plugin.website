@@ -155,7 +155,7 @@ class FindingClasses(h.AuditCase):
                 (self.site / "src" / "BREAK").write_text("")
             r = self.audit(minutes=ord(mode[0]))
             points = " ".join(r["manual_checks"])
-            for point in ("colour contrast", "keyboard path", "screen-reader reading", "truthfulness of every claim", "legal pages"):
+            for point in ("contrast of text on images", "keyboard use", "screen reader reading", "truthfulness of every claim", "legal pages"):
                 self.assertIn(point, points, (mode, point))
             self.assertIn("No Lighthouse", r["limits"])
 

@@ -13,8 +13,10 @@ Improves search visibility (SEO) and accessibility of one website based on audit
 Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
 
 1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
-2. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks first what to implement and then what you never want implemented, as checkboxes where the interface offers them. What you pick in neither stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
-3. **Implement:** approved proposals only, then it checks again itself.
+2. **Check in the browser:** with every audit it opens the local preview and checks colour contrast, keyboard use, 200 % zoom and the names a screen reader announces. What it finds are normal findings. Without a browser or preview it names these checks as open.
+3. **Confirm claims:** it lists checkable statements of your site (years, prices, qualifications); you confirm what is true. You are asked again only when the text changes.
+4. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks first what to implement and then what you never want implemented, as checkboxes where the interface offers them. What you pick in neither stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
+5. **Implement:** approved proposals only, then it checks again itself.
 
 | Decision | Meaning |
 |---|---|
@@ -39,7 +41,7 @@ A decision changes only at your explicit request. An approval covers exactly the
 - Technical errors, warnings and editorial recommendations stay separate.
 - IDs stay stable, decisions are kept across runs.
 - Done findings are removed entirely once a complete run after a successful build no longer reports them. If the problem returns, it is a new finding.
-- Every run result lists what only a person can check (contrast, keyboard, screen reader, truthfulness, legal texts). These points never count as passed.
+- With you remain: text on images and gradients, listening with a screen reader, how keyboard and zoom feel, truthfulness and legal texts. These points never count as passed.
 - Proposals invent no facts, ratings or structured data.
 - Search engine registration, DNS and redirects are up to you.
 
@@ -68,6 +70,7 @@ Invented example, not a recorded run:
 - **Reads:** the site, its rules, the brand rules under `.project/brand/` and the work list.
 - **Writes:** only the work list `.project/sites/<site-id>/optimize.json`; the build creates `dist/` and `.astro/`.
 - **Changes your site only when implementing:** the one project file of the approved proposal, or by hand exactly within the described scope.
+- **Starts for the browser checks:** the local preview (like [`preview`](preview.md)); `.claude/launch.json` may get an entry.
 - **Never:** install, commit, push, changes to rules, `package.json`, lockfile or manifest.
 - **On first use:** your operator language in `.project/operator.json`.
 

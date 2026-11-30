@@ -264,11 +264,95 @@ def reconcile(state: dict, run: dict, *, now, proposals=None, editorial=None, ap
                 continue
             if verify_fn(v)[0]:
                 finish(f)
+    for f in state["findings"]:
+        if f["family"] == "browser" and f["id"] in applied:
+            f["attention"] = "applied; check the page in the browser again; approval kept"
     state["last_run"] = {
         "at": iso(now), "status": run.get("status"),
         "families": {fam: {"complete": bool(run["families"].get(fam, {}).get("complete")), "exit": run["families"].get(fam, {}).get("exit")} for fam in FAMILIES},
     }
     return changes, done
+
+
+# ---------------------------------------------------------------- browser checks
+
+def reconcile_browser(state: dict, result: dict, *, now, root=None, site_path=""):
+    """Merge what the browser showed; returns (changes, done). Only a check of a page that was really done can end a finding."""
+    changes = {k: [] for k in ("new", "unchanged", "rejected", "resolved", "approval_void", "proposal_changed", "evidence_changed", "kept")}
+    done, seen = [], set()
+    for raw in result["raw"]:
+        key = fx.identity_key(raw)
+        seen.add(key)
+        existing = _find(state, key)
+        if existing is None:
+            f = _new_finding(state, raw, now, None, root, site_path)
+            state["findings"].append(f)
+            changes["new"].append(f["id"])
+        elif existing["status"] == "wont-do":
+            changes["rejected"].append(existing["id"])
+        else:
+            _touch(existing, raw, None, changes, root, site_path)
+            _void_if_changed(existing, changes)
+            changes["unchanged"].append(existing["id"])
+    for f in list(state["findings"]):
+        if f["family"] != "browser" or f["key"] in seen:
+            continue
+        if (f["criterion"].split(".")[1], f["location"]) in result["covered"]:
+            state["findings"].remove(f)
+            done.append(f)
+            changes["resolved"].append(f["id"])
+        else:
+            changes["kept"].append(f["id"])
+    return changes, done
+
+
+# ---------------------------------------------------------------- claims
+
+def _words(text: str) -> str:
+    return " ".join(str(text).split())
+
+
+def set_claims(state: dict, claims: list, site_text: str, *, now) -> list:
+    """Replace the claims waiting for confirmation. Only text the built site really shows is taken; confirmed ones are not asked again."""
+    confirmed = state.get("confirmed_claims", [])
+    known = {c["text"]: c for c in state.get("claims", [])}
+    pending, ignored = [], []
+    for item in claims:
+        text = _words(item["text"])
+        if not text or text not in site_text:
+            ignored.append(text)
+        elif text not in confirmed and text not in [c["text"] for c in pending]:
+            old = known.get(text)
+            if old is None:
+                state["counters"]["CL"] = state["counters"].get("CL", 0) + 1
+                old = {"id": f"CL-{state['counters']['CL']:03d}", "location": item.get("location", fx.GLOBAL), "text": text, "recorded": iso(now)}
+            pending.append(old)
+    _store(state, "claims", pending)
+    return ignored
+
+
+def confirm_claims(state: dict, ids) -> list:
+    pending = {c["id"]: c for c in state.get("claims", [])}
+    for ref in ids:
+        if ref not in pending:
+            raise Failure('FINDING_UNKNOWN', value=ref)
+    _store(state, "confirmed_claims", state.get("confirmed_claims", []) + [pending[i]["text"] for i in dict.fromkeys(ids)])
+    _store(state, "claims", [c for c in pending.values() if c["id"] not in ids])
+    return [f"{i}: confirmed" for i in dict.fromkeys(ids)]
+
+
+def prune_claims(state: dict, site_text: str):
+    """A claim the site no longer shows is gone, confirmed or not: a changed text is asked again."""
+    _store(state, "claims", [c for c in state.get("claims", []) if c["text"] in site_text])
+    _store(state, "confirmed_claims", [t for t in state.get("confirmed_claims", []) if t in site_text])
+
+
+def _store(state: dict, key: str, value: list):
+    """An empty list is not stored."""
+    if value:
+        state[key] = value
+    else:
+        state.pop(key, None)
 
 
 # ---------------------------------------------------------------- decisions

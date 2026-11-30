@@ -36,7 +36,7 @@ class FirstAndRepeatedAudit(h.AuditCase):
     def test_the_run_result_documents_exit_codes_manual_points_and_limits(self):
         r = self.audit()
         self.assertEqual((r["build_exit"], r["checks"]["seo"]["exit"], r["checks"]["a11y"]["exit"]), (0, 0, 0))
-        self.assertIn("colour contrast", r["manual_checks"])
+        self.assertIn("contrast of text on images and gradients", r["manual_checks"])
         self.assertIn("No Lighthouse", r["limits"])
         self.assertEqual(r["output"], {})
         self.assertEqual(self.state()["last_run"]["at"], "2026-11-17T14:44:00+01:00")

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ERROR, WARNING, EDITORIAL = "technical-error", "warning", "editorial-suggestion"
 CLASS_LABEL = {ERROR: "technical error", WARNING: "warning", EDITORIAL: "editorial suggestion"}
-FAMILY_PREFIX = {"seo": "SEO", "a11y": "A11Y", "editorial": "ED"}
+FAMILY_PREFIX = {"seo": "SEO", "a11y": "A11Y", "editorial": "ED", "browser": "A11Y"}      # browser checks are accessibility
 FAMILY_SCRIPT = {"seo": "seo-check.mjs (npm run seo:check)", "a11y": "a11y-check.mjs (npm run a11y:check)"}
 FAMILY_RULES = {"seo": "rules/seo.md", "a11y": "rules/accessibility.md"}
 GLOBAL = "(site)"
@@ -61,6 +61,15 @@ CATALOG = {
     "a11y.status-region-missing": ("filterable list without role=\"status\"", "Result changes must be announced.", "accessibility.md", "high", "check error", "Add the status region."),
     "a11y.font-size-absolute": ("font-size in absolute units", "Relative units respect the reader's text size.", "accessibility.md rule 24", "high", "check error", "Use rem."),
     "a11y.root-font-size": ("root font-size overrides the browser setting", "Relative units respect the reader's text size.", "accessibility.md rule 24", "high", "check error", "Remove the absolute root font size."),
+    # judged from the page as the browser shows it (browser.py); the static checks above do not cover these
+    "browser.contrast.low": ("text contrast is too low", "Low contrast makes text hard or impossible to read.", "accessibility.md; WCAG 1.4.3", "high", "text is affected", "Use a darker or lighter colour token of the theme."),
+    "browser.keyboard.focus-invisible": ("keyboard focus is not visible", "Keyboard users lose their place.", "accessibility.md; WCAG 2.4.7", "high", "keyboard use is affected", "Give the element a visible focus style."),
+    "browser.keyboard.unreachable": ("not reachable with the keyboard", "People without a mouse cannot use it.", "accessibility.md; WCAG 2.1.1", "high", "keyboard use is blocked", "Use a native link or button, or remove what keeps it out of the Tab order."),
+    "browser.keyboard.order-forced": ("Tab order is forced", "A forced order often contradicts the visible one.", "accessibility.md; WCAG 2.4.3", "medium", "order may confuse", "Remove the positive tabindex and order the markup."),
+    "browser.zoom.sideways-scroll": ("page scrolls sideways at 200 % zoom", "Enlarged text then has to be read by scrolling back and forth.", "accessibility.md; WCAG 1.4.10", "high", "zoom use is affected", "Let the wide element wrap or shrink."),
+    "browser.zoom.text-clipped": ("text is cut off at 200 % zoom", "Content gets lost when text is enlarged.", "accessibility.md; WCAG 1.4.4", "high", "content is lost", "Remove the fixed size that cuts the text off."),
+    "browser.structure.name-missing": ("control without a name", "Screen readers announce nothing useful.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Give the control visible text or a label."),
+    "browser.structure.hidden-focusable": ("focusable but hidden from screen readers", "The focus lands on something that is not announced.", "accessibility.md; WCAG 4.1.2", "high", "screen reader use is affected", "Remove aria-hidden or take the element out of the Tab order."),
 }
 UNCLASSIFIED = ("message is not known to the adapter", "The adapter does not recognise this message; it is kept verbatim so nothing is lost.", "unknown", "medium", "unknown message shape; review by hand", "Read the evidence and decide by hand.")
 

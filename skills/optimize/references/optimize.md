@@ -1,6 +1,6 @@
 # optimize: behaviour reference (Website plugin)
 
-Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
+Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37, R38, R39 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
 
 ## 1. Purpose
 
@@ -8,7 +8,7 @@ Make SEO and accessibility of one site checkable, keep one work list of what is 
 
 ## 2. Modes and the approval flow
 
-Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
+Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|claims>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|
@@ -16,6 +16,8 @@ Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--lang
 | **decide** | "SEO-001 approve / defer / reject" | change the decision of named finding IDs in the work list | any site change; changing an earlier decision needs an explicit instruction (`--change`) |
 | **apply** | "implement SEO-001", "implement the approved points" | only findings that are `approved` with an unchanged proposal and starting point, only the file of the documented edit, then the automatic recheck | anything outside the approved scope; unapproved or stale proposals; an install; a commit |
 | **show** | "what is open?" | read and summarise the work list | every write |
+| **browser** | part of every audit | judge what the host's browser showed and update the work list | a site change; counting a check without its data |
+| **claims** | part of every audit; "that is true" | list statements the site shows; confirm the ones the person confirms | confirming on its own; a site change |
 | **propose** | writing drafts | store proposals for existing findings (no new audit run) | every site change |
 
 An order that only says "optimize" is audit + proposals + work-list reconciliation. **Audit and decide never authorise apply.** Approval is bound to the **documented proposal and its starting point**; it is not a blanket permission and is not asked for again while both are unchanged. If either changed, the next run shows the deviation, resets the finding to `proposed` with an attention note and the person decides again. A finding gets a decision status only through `decide`; a done finding is removed, there is no status for it.
@@ -36,7 +38,8 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 |---|---|---|
 | `npm run build` | `dist/`, `.astro/`, tool caches (git-ignored) in the site; `package-lock.json` is versioned and is not touched | audit, apply |
 | `npm run seo:check`, `npm run a11y:check` | none | audit, apply |
-| work list | `.project/sites/<site>/optimize.json` only (replaced atomically under the lock file `.optimize.lock` beside it); no run report | audit, propose, decide, apply |
+| work list | `.project/sites/<site>/optimize.json` only (replaced atomically under the lock file `.optimize.lock` beside it); no run report | audit, propose, decide, apply, browser, claims |
+| preview server for the browser checks | the launch entry `.claude/launch.json` (written by `preview`'s controller) | audit |
 | source edit | the one non-ignored project source file of the approved, non-stale mechanical edit (see section 7) | apply only |
 
 **Audit, decide, propose and show leave all project source files unchanged**, including `package-lock.json` and `.gitignore`. The driver compares the paths and SHA-256 hashes of non-ignored, non-private files before and after (the work list and its lock excluded); a difference ends in `readonly-violated` with the list of changed files. Symlinks are recorded as link objects, never followed. Replacing a directory by a link is visible as removed source paths plus the new link; the target is never opened. Existing changes are audited as they were and kept. The skill never reverts a changed file (another cause is possible).
@@ -63,7 +66,20 @@ Classes are never mixed:
 
 The adapter (`findings.py`) adds no criteria: it reads the output of the site's own check scripts, verifies shape and agreement with the real exit code, and maps each message to a stable criterion. An unknown shape is `unparsed` (the check is incomplete), an unknown message stays visible as `<family>.unclassified`. The site's check scripts are never edited, wrapped or filtered. A changed script format needs an adapter update.
 
-**Manual check points** are part of every run result and are **never** marked as passed by a script: colour contrast, keyboard path and visible focus, zoom/reflow at 200 %, screen-reader reading of headings and links, truthfulness of every claim on the page, hero-image alt decisions, legal pages (only the owner can do these), redirects/HTTPS/headers/404 status at the live server, Search Console / Bing Webmaster registration and DNS.
+**Browser checks** (R38), judged by `scripts/browser.py` from what `resources/collect.js` and `focus.js` read, each per page and only with its data:
+
+| Check | Data | Findings (`browser.<check>.*`, IDs `A11Y-…`) |
+|---|---|---|
+| contrast | `view` | text below WCAG 4.5:1 (3:1 from 24 px, or 18.66 px bold); text on images or gradients and unknown colour notations are `unmeasured`, never passed |
+| structure | `view` | control without a name; focusable but `aria-hidden` (headings, link texts and labels are also checked by `a11y:check`) |
+| zoom | `zoomed` at 640 px or less | sideways scrolling; clipped text |
+| keyboard | `view` and a complete Tab walk | invisible focus; not reachable; positive `tabindex` |
+
+A browser finding ends only when the same check of the same page was done again and no longer finds it, or the page is gone; an audit without the browser leaves it. The URL must be a page of the last build. Narrowing the window to 640 px stands for 200 % zoom (reflow); it is not a test of text-only zoom.
+
+**Claims** (R39): statements are kept in `claims` until the person confirms them; confirmed texts are kept in `confirmed_claims` only so that they are not asked again, and both are removed when the built pages no longer show the text. A changed text is a new claim.
+
+**Manual check points** are part of every run result and are **never** marked as passed by a script: contrast on images and gradients, how keyboard use and zoom feel, a screen reader reading aloud, truthfulness of every claim on the page, hero-image alt decisions, legal pages (only the owner can do these), redirects/HTTPS/headers/404 status at the live server, Search Console / Bing Webmaster registration and DNS.
 
 **No invention.** Proposals use only facts already on the page and the rule files: no invented claims, sources, reviews, ratings, awards, dates, authors, statistics or quotes; no structured data (`Organization`, `Review`, `FAQPage`, `Product`, ...) for content the page does not visibly contain; no padding to reach a length; no promise or estimate of ranking, traffic, snippets or AI citations. A proposal without a source from a rule file or official documentation is labelled `opinion`. The checks are static checks of the built HTML/CSS; the run result says so and that no ranking is measured.
 
@@ -80,9 +96,9 @@ The adapter (`findings.py`) adds no criteria: it reads the output of the site's 
 
 Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimize`. `<site>` is the canonical manifest name and must match `[a-z0-9]+([.-][a-z0-9]+)*`. Every path component below the project root must be a real directory, not a symbolic link. `setup` creates the file empty; for a site set up earlier the first run creates it. Other files are left alone; `.project/reports/` of earlier versions is not read. While `.project/website/` exists, every command stops.
 
-**Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
+**Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`, and only while there are some `claims` and `confirmed_claims`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
 
-**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `manual_checks`, `limits`. `show` returns `open`, `deferred` and `rejected`.
+**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`.
 
 **Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then what should be implemented and what never; unselected findings stay open.
 
@@ -104,4 +120,4 @@ Audit, propose, decide and show need no confirmation (a decision is itself the p
 
 ## 10. Not available
 
-GEO criteria, Lighthouse, link-graph checks and orphan-page detection, an isolated dependency preparation (copy plus `npm ci`), live crawling, ranking or traffic measurement. They are not offered and not worked around; a request for them is answered with this limit.
+GEO criteria, Lighthouse, link-graph checks and orphan-page detection, an own browser or headless runner (only the host's browser is used), an isolated dependency preparation (copy plus `npm ci`), live crawling, ranking or traffic measurement. They are not offered and not worked around; a request for them is answered with this limit.
