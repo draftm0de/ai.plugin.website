@@ -64,6 +64,7 @@
     .filter((element) => shown(element) && element.getBoundingClientRect().right > root.clientWidth + 1);
   return JSON.stringify({
     path: location.pathname,
+    scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
     width: root.clientWidth,
     scrollWidth: root.scrollWidth,
     texts: [...texts.values()],

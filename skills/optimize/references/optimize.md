@@ -70,12 +70,14 @@ The adapter (`findings.py`) adds no criteria: it reads the output of the site's 
 
 | Check | Data | Findings (`browser.<check>.*`, IDs `A11Y-…`) |
 |---|---|---|
-| contrast | `view` | text below WCAG 4.5:1 (3:1 from 24 px, or 18.66 px bold); text on images or gradients and unknown colour notations are `unmeasured`, never passed (rgb, `color(srgb …)`, oklab and oklch are read). A page with no measurable text is not checked, and a contrast finding on an unmeasured text does not end |
-| screenreader (**only on request**, `--screenreader`) | `view` | control without a name; focusable but `aria-hidden` (headings, link texts and labels are checked by `a11y:check` in every run) |
+| contrast | `views` in light and dark | text below WCAG 4.5:1 (3:1 from 24 px, or 18.66 px bold); text on images or gradients and unknown colour notations are `unmeasured`, never passed (rgb, `color(srgb …)`, oklab and oklch are read). A page with no measurable text is not checked, and a contrast finding on an unmeasured text does not end |
+| screenreader (**only on request**, `--screenreader`) | one `view` | control without a name; focusable but `aria-hidden` (headings, link texts and labels are checked by `a11y:check` in every run) |
 | zoom | `zoomed` at 640 px or less | sideways scrolling; clipped text |
-| keyboard | `view` and a complete Tab walk | invisible focus; not reachable; positive `tabindex` |
+| keyboard | `view` and a complete Tab walk, each in light and dark | invisible focus; not reachable; positive `tabindex` |
 
 Without the request the screen reader check is neither judged nor ended, and the result carries `hint` (wording in `website_messages.py`): how to ask for it and how to listen oneself.
+
+Contrast and keyboard count as done for a page only when it was seen in light and in dark (`view.scheme`, read from the page itself); with one of them, findings are added, none ends, and the result names the missing one (`half`). A finding's message says in which scheme it was seen. Every website is checked in both, also one with a fixed theme.
 
 A browser finding ends only when the same check of the same page was done again and no longer finds it, or the page is gone; an audit without the browser leaves it. The URL is the path of a page of the last build, never a full address. The `astro-dev-toolbar` that the preview's development server adds is not part of the website and is ignored in every check. Narrowing the window to 640 px stands for 200 % zoom (reflow); it is not a test of text-only zoom.
 
@@ -100,7 +102,7 @@ Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimi
 
 **Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`, and only while there are some `claims` and `confirmed_claims`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
 
-**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`.
+**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`.
 
 **Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then what should be implemented and what never; unselected findings stay open.
 

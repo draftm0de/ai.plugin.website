@@ -1061,21 +1061,24 @@ def screenreader_hint(language, plugin, site) -> str:
 
 # What the browser checks of a run covered (R38): written unchanged, so that nothing done is reported as left open.
 BROWSER_SUMMARY = {
-    "en": {"head": "Checked in the browser:", "none": "Nothing was checked in the browser.", "clean": "no findings", "one": "1 finding",
+    "en": {"head": "Checked in the browser (colour contrast and keyboard in light and in dark):",
+           "light": "light", "dark": "dark", "only": "{page} (only {scheme})", "missing": "{page} ({scheme})", "none": "Nothing was checked in the browser.", "clean": "no findings", "one": "1 finding",
            "many": "{n} findings", "unmeasured": "Not measurable: colour contrast of {texts}.", "texts": "{n} text(s) on {page}",
            "open": "Not checked: {items}.", "on": "{check} on {pages}", "contrast": "Colour contrast", "keyboard": "Keyboard",
            "zoom": "200 % zoom", "screenreader": "Screen reader names"},
-    "de": {"head": "Im Browser geprüft:", "none": "Im Browser wurde nichts geprüft.", "clean": "keine Befunde", "one": "1 Befund",
+    "de": {"head": "Im Browser geprüft (Farbkontrast und Tastatur hell und dunkel):",
+           "light": "hell", "dark": "dunkel", "only": "{page} (nur {scheme})", "missing": "{page} ({scheme})", "none": "Im Browser wurde nichts geprüft.", "clean": "keine Befunde", "one": "1 Befund",
            "many": "{n} Befunde", "unmeasured": "Nicht messbar: Farbkontrast von {texts}.", "texts": "{n} Text(en) auf {page}",
            "open": "Nicht geprüft: {items}.", "on": "{check} auf {pages}", "contrast": "Farbkontrast", "keyboard": "Tastatur",
            "zoom": "200 % Zoom", "screenreader": "Namen für Screenreader"},
 }
 
 
-def browser_summary(language, checked, not_checked, found, unmeasured) -> str:
+def browser_summary(language, checked, not_checked, half, found, unmeasured) -> str:
     t = BROWSER_SUMMARY[pick_language(language)]
     lines = []
-    for check, pages in checked.items():
+    for check, done in checked.items():
+        pages = list(done) + [t["only"].format(page=p, scheme=t[s]) for p, s in half.get(check, {}).items()]
         if pages:
             n = found.get(check, 0)
             result = t["clean"] if not n else t["one"] if n == 1 else t["many"].format(n=n)
@@ -1087,7 +1090,10 @@ def browser_summary(language, checked, not_checked, found, unmeasured) -> str:
         counts[page] = counts.get(page, 0) + 1
     if counts:
         lines.append(t["unmeasured"].format(texts=", ".join(t["texts"].format(n=n, page=p) for p, n in counts.items())))
-    missing = [t["on"].format(check=t[c], pages=", ".join(pages)) for c, pages in not_checked.items() if pages]
+    other = {"light": "dark", "dark": "light"}
+    missing = [t["on"].format(check=t[c], pages=", ".join(
+        t["missing"].format(page=p, scheme=t[other[half[c][p]]]) if p in half.get(c, {}) else p for p in pages))
+        for c, pages in not_checked.items() if pages]
     if missing:
         lines.append(t["open"].format(items="; ".join(missing)))
     return "\n".join(lines)

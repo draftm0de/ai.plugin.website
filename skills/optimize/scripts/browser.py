@@ -1,11 +1,13 @@
 """Judge what the browser showed (R38). `resources/collect.js` and `focus.js` only read; every rule is here.
 
-Input:  {"pages": [{"url": "/", "view": <collect.js>, "zoomed": <collect.js at 640 px width or less>,
-                    "tab": {"complete": true, "steps": [<focus.js after each Tab>]}}]}
-A check of a page counts as done only when its data is there: `view` gives contrast, `zoomed` gives zoom, `tab` with
-`complete` (the walk left the page or came round) gives keyboard. Contrast needs at least one measurable text (or a page
-without text). The toolbar the local preview adds is not part of the website and is ignored. The screen reader check (the names it announces, from
-`view`) is judged only when the person asked for it; otherwise nothing of it is added or ended.
+Input:  {"pages": [{"url": "/", "views": [{"view": <collect.js>, "tab": {"complete": true, "steps": [<focus.js after each Tab>]}},
+                                         <the same in the other colour scheme>],
+                    "zoomed": <collect.js at 640 px width or less>}]}
+Contrast and keyboard are seen in light and in dark: `view.scheme` says in which one the page was shown. They count as
+done for a page only when both were seen; `view` gives contrast, `tab` with `complete` (the walk left the page or came
+round) gives keyboard, `zoomed` gives zoom. Contrast needs at least one measurable text (or a page without text). The
+toolbar the local preview adds is not part of the website and is ignored. The screen reader check (the names it announces,
+from a `view`) is judged only when the person asked for it; otherwise nothing of it is added or ended.
 """
 import math
 import re
@@ -14,6 +16,8 @@ from messages_base import Failure
 
 CHECKS = ("contrast", "keyboard", "zoom")      # part of every audit
 ON_REQUEST = ("screenreader",)                   # only when the person asks
+SCHEMES = ("light", "dark")
+BOTH_SCHEMES = ("contrast", "keyboard")          # what colours decide: done only when seen in light and in dark
 ZOOM_WIDTH = 640          # 200 % of a 1280 px window
 RGB_RE = re.compile(r"^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$")
 SRGB_RE = re.compile(r"^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*/\s*([\d.]+%?))?\s*\)$")
@@ -144,35 +148,56 @@ def _keyboard(url, view, tab):
     return found
 
 
+def _by_scheme(found):
+    """One finding per problem; its message says in which colour scheme it was seen."""
+    merged = {}
+    for scheme, item in found:
+        entry = merged.setdefault((item["criterion"], item["location"], item["detail"]), (item, {}))
+        entry[1].setdefault(scheme, item["message"])
+    for item, seen in merged.values():
+        messages = sorted(set(seen.values()), key=list(seen.values()).index)
+        text = "; ".join(f"{' and '.join(s for s in SCHEMES if seen.get(s) == m)} mode: {m}" for m in messages)
+        yield dict(item, message=text)
+
+
 def evaluate(document, path, screenreader=False) -> dict:
-    """{"raw": findings, "covered": {(check, url)}, "unmeasured": [...]}; a coded failure for data of another shape."""
-    raw, covered, unmeasured = [], set(), []
+    """{"raw": findings, "covered": {(check, url)}, "half": {(check, url): scheme seen}, "unmeasured": [...]}; a coded
+    failure for data of another shape."""
+    raw, coloured, covered, seen, unmeasured = [], [], set(), {}, []
     try:
         for page in document["pages"]:
-            url, tab = page["url"], page.get("tab")
-            view, zoomed = _without_overlay(page.get("view")), _without_overlay(page.get("zoomed"))
+            url, zoomed = page["url"], _without_overlay(page.get("zoomed"))
             if not isinstance(url, str) or not url.startswith("/"):
                 raise Failure('BROWSER_PAGE_UNKNOWN', value=str(url))
-            if tab:
-                tab = dict(tab, steps=[s for s in tab["steps"] if _own(s.get("selector"))])
-            if view:
+            if set(page) - {"url", "views", "zoomed"}:
+                raise ValueError(f"unknown keys: {', '.join(sorted(set(page) - {'url', 'views', 'zoomed'}))}")
+            for shown in page.get("views", []):
+                view, tab = _without_overlay(shown["view"]), shown.get("tab")
+                scheme = view["scheme"]
+                if scheme not in SCHEMES:
+                    raise ValueError("scheme")
+                if tab:
+                    tab = dict(tab, steps=[s for s in tab["steps"] if _own(s.get("selector"))])
                 missed = []
-                raw += _contrast(url, view, missed)
+                coloured += [(scheme, item) for item in _contrast(url, view, missed)]
                 unmeasured += missed
                 if not view["texts"] or len(missed) < len(view["texts"]):
-                    covered.add(("contrast", url))
-            if view and screenreader:
-                raw += _screenreader(url, view)
-                covered.add(("screenreader", url))
+                    seen.setdefault(("contrast", url), set()).add(scheme)
+                if tab and tab.get("complete") is True and (tab["steps"] or not view["focusable"]):
+                    coloured += [(scheme, item) for item in _keyboard(url, view, tab)]
+                    seen.setdefault(("keyboard", url), set()).add(scheme)
+                if screenreader:
+                    raw += _screenreader(url, view)
+                    covered.add(("screenreader", url))
             if zoomed and zoomed["width"] <= ZOOM_WIDTH:
                 raw += _zoom(url, zoomed)
                 covered.add(("zoom", url))
-            if view and tab and tab.get("complete") is True and (tab["steps"] or not view["focusable"]):
-                raw += _keyboard(url, view, tab)
-                covered.add(("keyboard", url))
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise Failure('INPUT_UNREADABLE', path=str(path), more=f"not browser results: {error!r}") from error
+    covered |= {key for key, schemes in seen.items() if len(schemes) == len(SCHEMES)}
     merged = {}
     for item in raw:
         merged.setdefault((item["criterion"], item["location"], item["detail"]), item)
-    return {"raw": list(merged.values()), "covered": covered, "unmeasured": sorted(set(unmeasured))}
+    return {"raw": list(merged.values()) + list(_by_scheme(coloured)), "covered": covered,
+            "half": {key: next(iter(schemes)) for key, schemes in seen.items() if len(schemes) == 1},
+            "unmeasured": sorted(set(unmeasured))}

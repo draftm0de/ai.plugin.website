@@ -412,6 +412,7 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
     return {"site": component["name"],
             "checked": {c: sorted(u for check, u in judged["covered"] if check == c) for c in checks},
             "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in checks},
+            "half": {c: {u: s for (check, u), s in judged["half"].items() if check == c and u in pages} for c in checks},
             "found": {c: sum(1 for f in mine if f["status"] != "wont-do" and f["criterion"].split(".")[1] == c) for c in checks},
             "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
             "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
@@ -661,7 +662,8 @@ def main(argv=None, out=None, err=None, context=None) -> int:
         if "on_request" in result:         # the screen reader check did not run in this call (R38)
             result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
         if "not_checked" in result:        # what the browser part of the answer says, word for word (R38)
-            result["summary"] = website_messages.browser_summary(language, result["checked"], result["not_checked"], result["found"], result["unmeasured"])
+            result["summary"] = website_messages.browser_summary(language, result["checked"], result["not_checked"], result["half"],
+                                                               result["found"], result["unmeasured"])
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)

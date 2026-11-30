@@ -152,8 +152,10 @@ class SkillTextTests(unittest.TestCase):
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
                        "it alone starts or reuses a server", "Never confirm one yourself",
-                       "add `--screenreader` only when the person asked", "End the answer with that text unchanged"):
+                       "add `--screenreader` only when the person asked", "End the answer with that text unchanged",
+                       "colour scheme set to `light`, once set to `dark`", "never report the other one as seen"):
             self.assertIn(needle, TEXT, needle)
+        self.assertIn("prefers-color-scheme: dark", (SKILL / "resources/collect.js").read_text(encoding="utf-8"))
         for name in ("collect.js", "focus.js"):
             script = (SKILL / "resources" / name).read_text(encoding="utf-8")
             self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|localStorage|document\.cookie|\.click\(|\.remove\(|\.setAttribute\(|innerHTML", name)
