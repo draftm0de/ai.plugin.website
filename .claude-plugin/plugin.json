@@ -4,7 +4,7 @@
   "author": {
     "name": "Peter Fux"
   },
-  "repository": "https://github.com/draftm0de/ai.plugin.website",
+  "repository": "https://github.com/draftm0de/ai.plugin.website-manager",
   "license": "MIT",
   "displayName": "Website Manager"
 }
