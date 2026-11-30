@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Website plugin, skill `setup`: static Astro sites: create | adopt | plan | verify.
+"""Website plugin, skill `setup`: static Astro sites: complete | create | adopt | plan | verify.
 
+    site_setup.py complete [--root R] [--json]               # create what is missing in a set-up project; never overwrites
     site_setup.py create <site-id> [--domain D] --type astro-static [options]
     site_setup.py adopt  <site-id> [--domain D] [options]
     site_setup.py plan create|adopt <site-id> [options]      # writes, installs and builds nothing
@@ -8,7 +9,7 @@
     site_setup.py verify <site-id> [--root R] [--json]       # install + build + check of the current content
 
 Every command takes `--language <tag>`, the language of questions and messages (default English).
-Exit codes: 0 ok (created, adopted, verified, unchanged, planned), 1 refused or failed (the finished message is the field
+Exit codes: 0 ok (completed, created, adopted, verified, unchanged, planned), 1 refused or failed (the finished message is the field
 `message` of a JSON result, else it goes to stderr), 2 input missing (needs-input).
 Only the type `astro-static` exists. `update`, `--add-missing`, `--regenerate`, `--adopt-edits` and `plan` without an
 operation are NOT available; any other option (including the options of the removed Docker/Caddy path) is an argument error.
@@ -50,6 +51,10 @@ def build_parser(p=None):
     s = sub.add_parser("plan", parents=[common])
     s.add_argument("target", nargs="?", help="create | adopt")
     s.add_argument("site", nargs="?")
+    s = sub.add_parser("complete")
+    s.add_argument("--root")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--language", default=argparse.SUPPRESS)
     s = sub.add_parser("verify")
     s.add_argument("site", nargs="?")
     s.add_argument("--root")
@@ -90,6 +95,8 @@ def run(args, language, context, runner=None) -> dict:
     if args.command == "set-domain":
         return static_setup.set_domain(static_setup.Options("set-domain", args.site, root=args.root, domain=args.domain,
                                                             language=language, context=context), plan_only_mode=args.plan)
+    if args.command == "complete":
+        return static_setup.complete(static_setup.Options("complete", None, root=args.root, language=language, context=context))
     if args.command == "verify":
         return static_setup.verify(static_setup.Options("verify", args.site, root=args.root, language=language, context=context), runner)
     return static_setup.execute(options_from(args, args.command, language, context), runner)

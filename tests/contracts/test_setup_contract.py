@@ -90,7 +90,7 @@ class SkillTextTests(unittest.TestCase):
             self.assertNotIn("Bash(*)", pattern)
         call_block = re.search(r"## Call\n\n```\n(.*?)```", self.text, re.S).group(1).strip().splitlines()
         prefix = 'python3 -B "${CLAUDE_SKILL_DIR}/scripts/site_setup.py" '
-        self.assertEqual(len(call_block), 5)
+        self.assertEqual(len(call_block), 6)
         covered = set()
         for line in call_block:
             matching = [p for p in patterns if p.startswith("Bash(") and p.endswith(" *)") and line.startswith(p[len("Bash("):-len("*)")])]
@@ -112,7 +112,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_status_names_only_implemented_functions_as_available(self):
         status = re.search(r"\*\*Status \(local development\)\.\*\*(.*)", self.text).group(1)
-        self.assertIn("Implemented: `create`", status)
+        self.assertIn("Implemented: `complete`, `create`", status)
         self.assertIn("**Not available (do not offer, do not work around):** `update`, `--add-missing`, `--regenerate`, `--adopt-edits`", status)
 
     def test_reference_is_linked_with_a_reading_instruction_and_resolves_from_the_skill_folder(self):

@@ -68,6 +68,7 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the templates and schema of the plugin, the manifest, the ownership record and the site folder.
+- **Writes on every call (`complete`):** in a set-up project only what is missing: the schema copy and each website's empty `.project/sites/<site-id>/optimize.json`. Nothing is overwritten.
 - **Writes on `create`:** the site folder; the entry in the manifest `.project/specs/website.json`; the schema copy `.project/specs/website.schema.json` (only if it is missing or unchanged since `setup` wrote it); the ownership record `.project/specs/website.managed.json` with checksums of the generated files; the working folder `.tmp/` and its line in `.gitignore`; the folder `.project/sites/<site-id>/` with the empty work list `optimize.json`. While the earlier folder `.project/website/` exists, the plugin stops: move its content to `.project/sites/` yourself. `adopt` writes the same but no file in the site folder.
 - **Writes on `verify` and `--build`:** `node_modules/`, `dist/`, `.astro/` and possibly `package-lock.json`.
 - **Never:** commit, push, server access, Docker, global installs, changes outside the project.

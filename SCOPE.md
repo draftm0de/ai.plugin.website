@@ -268,7 +268,7 @@ Test: tests/integration/flow/test_flow_review_regressions.py
 ## R8: setup – anlegen, planen, Besitzprotokoll
 
 Status: confirmed
-Acceptance: `setup create <site-id> --type astro-static` schreibt in einen fehlenden oder leeren `sites/<site-id>/` das vollständige statische Template (keine Docker-/Caddy-/Workflow-Dateien), registriert die Komponente, legt die Schema-Kopie nur bei Fehlen an, ergänzt `.tmp/` samt `.gitignore`-Eintrag, legt die leere Arbeitsliste `.project/sites/<site-id>/optimize.json` an (R36) und schreibt das Besitzprotokoll; `plan create|adopt` schreibt, installiert und baut nichts und liefert dasselbe Urteil wie der echte Lauf; identische Wiederholung ergibt `unchanged` ohne Schreibzugriff; Abweichungen, geänderte oder fehlende erzeugte Dateien und fremde Schema-Kopien ergeben `conflict` ohne Schreibzugriff; ein Schreibfehler stellt alle Dateien und die Registrierung wieder her (`failed-rolled-back`, sonst `failed-partial` mit Rest); Zustände und Exit-Codes: `created|adopted|verified|unchanged|planned` = 0, `needs-input` = 2, alles andere = 1.
+Acceptance: `setup create <site-id> --type astro-static` schreibt in einen fehlenden oder leeren `sites/<site-id>/` das vollständige statische Template (keine Docker-/Caddy-/Workflow-Dateien), registriert die Komponente, legt die Schema-Kopie nur bei Fehlen an, ergänzt `.tmp/` samt `.gitignore`-Eintrag, legt die leere Arbeitsliste `.project/sites/<site-id>/optimize.json` an (R36) und schreibt das Besitzprotokoll; `plan create|adopt` schreibt, installiert und baut nichts und liefert dasselbe Urteil wie der echte Lauf; identische Wiederholung ergibt `unchanged` ohne Schreibzugriff; Abweichungen, geänderte oder fehlende erzeugte Dateien und fremde Schema-Kopien ergeben `conflict` ohne Schreibzugriff; ein Schreibfehler stellt alle Dateien und die Registrierung wieder her (`failed-rolled-back`, sonst `failed-partial` mit Rest); Zustände und Exit-Codes: `completed|created|adopted|verified|unchanged|planned` = 0, `needs-input` = 2, alles andere = 1.
 Source: skills/setup/scripts/site_setup.py
 Source: skills/setup/scripts/static_setup.py
 Source: skills/setup/scripts/ownership.py
@@ -455,7 +455,7 @@ Test: tests/integration/compat/test_compat_fixture.py
 ## R36: Zustandsordner je Site
 
 Status: confirmed
-Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Entwürfe, Ablaufstand, Arbeitsliste), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site legt der erste Lauf an, was er braucht. Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `optimize` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
+Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Entwürfe, Ablaufstand, Arbeitsliste), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site ergänzt `setup` das Fehlende (R40). Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `optimize` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
 Source: skills/_shared/scripts/site_common/project_layout.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/setup/scripts/static_setup.py
@@ -491,6 +491,15 @@ Acceptance: Ob Aussagen der Website stimmen, ist keine Barrierefreiheitsprüfung
 Source: skills/optimize/scripts/worklist.py
 Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_browser.py
+
+## R40: setup – Fehlendes ergänzen
+
+Status: confirmed
+Acceptance: Jeder Aufruf von `setup` beginnt mit `complete`: In einem eingerichteten Projekt wird ohne Rückfrage angelegt, was an eigenen Dateien des Plugins fehlt (die Schemakopie, je registrierter Website die leere `.project/sites/<site-id>/optimize.json`). Vorhandenes wird nie überschrieben, es wird keine Datei der Website, kein Manifest und keine `.gitignore` geändert und nichts installiert. Fehlt nichts oder ist keine Website eingerichtet, wird nichts geschrieben. Installieren und Prüfen bleiben eine eigene Frage (R9).
+Source: skills/setup/scripts/static_setup.py
+Source: skills/setup/scripts/site_setup.py
+Source: skills/setup/SKILL.md
+Test: tests/integration/setup/test_complete.py
 
 ## Bekannte Einschränkung: edit und setup
 

@@ -1,6 +1,6 @@
 # setup: behaviour reference (Website plugin)
 
-Normative description of the implemented `setup` skill. Product scope and acceptance live in the repository's `SCOPE.md` (R5, R8, R9, R21); this file describes what the script does so that the skill can report it correctly. Shared vocabulary and rules: `../../_shared/references/interfaces.md`. Nothing here describes planned functions.
+Normative description of the implemented `setup` skill. Product scope and acceptance live in the repository's `SCOPE.md` (R5, R8, R9, R21, R40); this file describes what the script does so that the skill can report it correctly. Shared vocabulary and rules: `../../_shared/references/interfaces.md`. Nothing here describes planned functions.
 
 ## 1. Purpose and scope
 
@@ -13,6 +13,7 @@ Create, take over and check static Astro websites in `<sites folder>/<site-id>/`
 ## 2. Commands and exit codes
 
 ```
+site_setup.py complete [--root R] [--json]                     # create what is missing in a set-up project
 site_setup.py create <site-id> --type astro-static [--domain D] [--path P] [--title T] [--alias A]... [--port N] [--environment E] [--root R] [--json] [--build]
 site_setup.py adopt  <site-id> [--type astro-static] [--domain D] [same options]
 site_setup.py plan create|adopt <site-id> [same options]      # writes, installs and builds nothing
@@ -22,7 +23,7 @@ site_setup.py verify <site-id> [--root R] [--json]            # install, build, 
 
 - `--path P` is the **sites folder** (relative to the repository root, default `sites`); the site folder is `<P>/<site-id>`. `--root` selects the project folder (default: working directory). No Git program, repository, commit or remote is required; never suggest `git init` as a setup prerequisite.
 - Defaults live in `templates/types.json`. `environment` is written only if given.
-- Exit `0`: `created`, `adopted`, `verified`, `unchanged`, `planned`. Exit `2`: `needs-input` (site ID or `--type` missing). Exit `1`: everything else (`conflict`, `invalid`, `failed-rolled-back`, `failed-partial`, `failed-build`, `failed-check`, commands that are not available).
+- Exit `0`: `completed`, `created`, `adopted`, `verified`, `unchanged`, `planned`. Exit `2`: `needs-input` (site ID or `--type` missing). Exit `1`: everything else (`conflict`, `invalid`, `failed-rolled-back`, `failed-partial`, `failed-build`, `failed-check`, commands that are not available).
 - Refused with exit 1 and nothing written: `update`, `--add-missing`, `--regenerate`, `--adopt-edits`, `plan` without `create|adopt`. Any other unknown option (including `--serve`, `--network`, `--host`, `--email`, `--legacy-docker`) is a bad call and ends with exit 1 too; exit 2 is only a question. Unsupported type 'astro': the removed type is `invalid`; only `astro-static` exists.
 - Every command takes `--language <tag>` (the operator language). A refusal or failure carries the finished two-paragraph message: the field `message` of a `--json` result, otherwise on stderr; `codes` names the causes, `problems` lists them, `details` holds technical lines for a diagnosis.
 - `--json` prints `{state, operation, site, changes[{path, action, reason}], findings[{level, text}], notes, verification{install,build,check: {command?, ran, exit}}, exit}` plus, when present, `problems`, `error`, `remaining`, `rollback_errors`, `failed_step`, `output_tail` (last 40 lines), `local_output`, `lockfile` (`created|changed|unchanged|absent`).
@@ -31,6 +32,7 @@ site_setup.py verify <site-id> [--root R] [--json]            # install, build, 
 ## 3. Behaviour
 
 - **One planner.** Validates inputs, paths (relative, no `..`, no absolute path, no symlink along the site path, `.project/specs`, `.gitignore`, `.tmp`), the manifest and ownership record, the resulting manifest (plugin schema, semantic rules, name/alias/port collisions as `conflict`), template placeholders and file conflicts. `plan` prints that result; `create`/`adopt` apply exactly that plan. No `origin` remote is needed.
+- **complete**: needs no site. With a valid manifest it creates a missing schema copy (and records it) and each registered website's missing `.project/sites/<site-id>/optimize.json`. It overwrites nothing, writes no site file, `.gitignore` or manifest and installs nothing. Without a manifest or with nothing missing: `unchanged`, no write.
 - **create**: the target folder must be absent or empty (otherwise `conflict`; use `adopt`). Output: the one complete template (pages, layout, foundation CSS, `STYLEGUIDE.md`, rules `accessibility.md` and `seo.md`, audit scripts, `CLAUDE.md`). No Docker, Caddy, compose or workflow file.
 - **adopt**: registers an existing static folder and writes no file below the site folder (a tree hash before and after; a difference rolls the run back). Blocking findings (state `invalid`, nothing written): missing or invalid `package.json`, no `build` script, build output paths not git-ignored, folder missing or behind a symlink. Warnings (reported, never repaired): no lockfile, no `check` script, missing `rules/accessibility.md`, `rules/seo.md` or audit scripts, adapter/server output in the Astro config (heuristic), Docker/Caddy files of an old architecture (foreign, kept, not carried over). With `--build` the declared install/build/check run.
 - **Identical repetition** (same effective options, recorded mode equals the operation, every recorded file exists with its recorded hash, project schema copy equals the plugin schema, preconditions re-checked): `unchanged`, exit 0, no write. Any difference on a registered site (including a different or newly stated `--domain`), a modified or missing generated file, a site without ownership record, or `create` on an adopted site is a `conflict` (nothing written). The message names `setup verify` as the way to re-run checks and says that `update`/`--regenerate` are not available.

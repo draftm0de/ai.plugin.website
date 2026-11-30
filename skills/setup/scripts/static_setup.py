@@ -671,6 +671,8 @@ def verify_written(plan: Plan) -> list:
                 continue
             if left:
                 problems.append(f"unresolved placeholders {left} in {path}")
+    if plan.manifest_file is None:      # complete: no registration and no site file is part of it
+        return problems
     try:
         data = manifest.load(plan.manifest_file)
         stored = next((c for c in data["components"] if c["name"] == plan.site), None)
@@ -848,7 +850,7 @@ def _not_run():
 
 # ---------------------------------------------------------------- results
 
-EXIT = {"updated": 0, "created": 0, "adopted": 0, "verified": 0, "unchanged": 0, "planned": 0, "needs-input": 2}
+EXIT = {"updated": 0, "created": 0, "adopted": 0, "verified": 0, "completed": 0, "unchanged": 0, "planned": 0, "needs-input": 2}
 
 
 def _result(operation, domain, state, plan=None, **extra):
@@ -968,6 +970,55 @@ def set_domain(opts, plan_only_mode=False) -> dict:
     if not outcome["ok"]:
         return _write_failure(plan, outcome)
     return _result("set-domain", opts.site, "updated", plan)
+
+
+def complete(opts) -> dict:
+    """Bring an already set-up project up to date: create what is missing of the plugin's own files (the schema copy and each
+    website's empty optimize file). Never overwrites, never touches a site file, installs nothing (R40)."""
+    plan = Plan("complete", "", language=opts.language, context=opts.context)
+    try:
+        root = check_root(opts.root)
+        project_layout.require_current_layout(root)
+        plan.root = root
+        manifest_file, schema_file = manifest.files(root)
+        if not manifest_file.is_file():
+            plan.notes.append("no website is set up in this project: nothing to complete")
+            return _result("complete", "", "unchanged", plan)
+        check_no_symlink(root, [".project", "specs"], ".project/specs")
+        config = validate.load_config(opts.context.templates("setup"))
+        data = manifest.load(manifest_file)
+        record = ownership.load(root / ownership.MANAGED)
+        writes, schema = [], schema_file
+        if not schema_file.exists() and not schema_file.is_symlink():
+            new_bytes = load_schema_bytes(opts.context)
+            schema, write = _schema_plan(plan, root, schema_file, record, new_bytes)
+            record = copy.deepcopy(record)
+            record["project_files"][schema_file.relative_to(root).as_posix()] = {
+                "sha256": ownership.sha256(new_bytes), "template_version": config["types"]["astro-static"]["template_version"]}
+            writes += [write, Write(root / ownership.MANAGED, ownership.dumps(record), "file", "ownership record")]
+            plan.change(ownership.MANAGED, "modify", "records the restored schema copy")
+        errors = manifest.problems(opts.context, data, schema, list(config["types"]))
+        if errors:
+            raise shared_manifest.invalid(manifest_file, errors)
+        plan.site = ", ".join(component["name"] for component in data["components"])
+        for component in data["components"]:
+            site = component["name"]
+            check_no_symlink(root, [*project_layout.BASE.parts, site], "website state folder")
+            rel = project_layout.optimize_relative(site)
+            if not (root / rel).exists() and not (root / rel).is_symlink():
+                writes.append(Write(root / rel, project_layout.render_optimize(project_layout.new_optimize(site)).encode("utf-8"),
+                                    "file", "empty optimize file"))
+                plan.change(rel, "create", "empty optimize file")
+    except Failure as failure:
+        plan.add("invalid", failure)
+        return _problem_result(plan, "invalid")
+    if not writes:
+        return _result("complete", "", "unchanged", plan)
+    plan.writes = writes
+    outcome = apply(plan)
+    if not outcome["ok"]:
+        return _write_failure(plan, outcome)
+    return _result("complete", "", "completed", plan)
 
 
 def verify(opts, runner=None) -> dict:
