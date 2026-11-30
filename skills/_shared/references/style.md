@@ -9,9 +9,18 @@ Every skill reads this after `operator-language.md`. It governs what the person 
 - **Finish the work yourself:** do everything the order covers and that is technically possible. A blocked part never stops independent parts: do those, report the blocked one at the end. Do not extend to deployment, other people's processes or project changes the order does not cover.
 - **Ask rarely:** only when information or a decision is missing that really changes the result, as one specific question. Never "how should we continue?" while authorised, technically possible work is left or when the next step follows from the order.
 - **Progress:** a message only for an important new finding, a longer wait or a needed decision; none per tool call, browser step or test.
-- **Final answer:** normally 2-4 short sentences, about 100 words at most. It says what changed for the person, whether it works according to the checks that were run, where to look at it (a clickable link), and what the person must still decide or do (only if really needed). A relevant limit is said plainly. A required check that is missing means the order is not fully checked, and it is never relabelled as optional afterwards. An optional extra check that was left out does not stop the work: mention it only if its absence matters for this result, briefly, and do not repeat it endlessly.
+- **Final answer:** normally 2-4 short sentences, about 100 words at most (a report a script prints is written in full and does not count). It says what changed for the person, whether it works according to the checks that were run, where to look at it (a clickable link), and what the person must still decide or do (only if really needed). A relevant limit is said plainly. A required check that is missing means the order is not fully checked, and it is never relabelled as optional afterwards. An optional extra check that was left out does not stop the work: mention it only if its absence matters for this result, briefly, and do not repeat it endlessly.
 - **Not in the default answer:** process IDs, ports, script names, exit codes, hashes, CSS measurements, console messages, full diffs, git status, temporary archive paths, and repeated "no commit, push or deployment". Keep them internally for a diagnosis or audit the person asks for. After a failure keep what is needed to recover (what was kept, where) and say it briefly and plainly.
 - **Calls:** wherever you name a call to the person, name both forms: `/website-manager:<skill>` (Claude) and `$website-manager:<skill>` (Codex).
+
+## Plain language (binding)
+
+The person is no technician. Everything they read follows this, also questions and the short remarks between steps:
+
+- Short sentences, everyday words, one thought per sentence. Say what it means for their website and what they can do.
+- No internal numbers (finding or other IDs), file or folder names, tool or script names, selectors, measured values or technical terms such as build, audit, commit, SEO field names or colour values. Name a page the way a visitor sees it ("home page"). A call they can type is given as exactly that text.
+- A text a script prints for the person (a report, a message) is written unchanged; what you add around it follows these rules too and repeats nothing.
+- Details for technicians only when the person asks for them.
 
 ## Writing and asking first
 

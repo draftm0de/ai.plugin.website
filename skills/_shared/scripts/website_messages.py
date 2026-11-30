@@ -1050,8 +1050,8 @@ def question(code, language, facts) -> str:
 
 # The screen reader check runs only on request (R38): the hint every run without it carries.
 SCREENREADER_HINT = {
-    "en": "The screen reader check has not run. To check the names a screen reader announces, call /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page with preview and start the screen reader of your computer: macOS VoiceOver with Cmd+F5, Windows Narrator with Ctrl+Windows+Enter; the same keys switch it off.",
-    "de": "Die Screenreader-Prüfung ist nicht gelaufen. Um die Namen zu prüfen, die ein Screenreader ansagt, rufe /{plugin}:optimize {site} screenreader auf (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanhören öffne die Seite mit preview und starte den Screenreader deines Rechners: macOS VoiceOver mit Cmd+F5, Windows-Sprachausgabe mit Strg+Windows+Eingabe; dieselben Tasten schalten ihn wieder aus.",
+    "en": "I have not checked how your site works with a reading program (screen reader). If you want that, write /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page and press Cmd+F5 on a Mac or Ctrl+Windows+Enter on Windows; the same keys switch it off.",
+    "de": "Wie deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert, habe ich nicht gepr\u00fcft. Wenn du das m\u00f6chtest, schreib /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanh\u00f6ren \u00f6ffne die Seite und dr\u00fccke am Mac Cmd+F5, unter Windows Strg+Windows+Eingabe; dieselben Tasten schalten es wieder aus.",
 }
 
 
@@ -1059,41 +1059,56 @@ def screenreader_hint(language, plugin, site) -> str:
     return SCREENREADER_HINT[pick_language(language)].format(plugin=plugin, site=site)
 
 
-# What the browser checks of a run covered (R38): written unchanged, so that nothing done is reported as left open.
+# What the browser checks of a run covered (R38), in the words of someone who is no technician (R41): written unchanged,
+# so that nothing done is reported as left open and nothing unseen as fine.
 BROWSER_SUMMARY = {
-    "en": {"head": "Checked in the browser (colour contrast and keyboard in light and in dark):",
-           "light": "light", "dark": "dark", "only": "{page} (only {scheme})", "missing": "{page} ({scheme})", "none": "Nothing was checked in the browser.", "clean": "no findings", "one": "1 finding",
-           "many": "{n} findings", "unmeasured": "Not measurable: colour contrast of {texts}.", "texts": "{n} text(s) on {page}",
-           "open": "Not checked: {items}.", "on": "{check} on {pages}", "contrast": "Colour contrast", "keyboard": "Keyboard",
-           "zoom": "200 % zoom", "screenreader": "Screen reader names"},
-    "de": {"head": "Im Browser geprüft (Farbkontrast und Tastatur hell und dunkel):",
-           "light": "hell", "dark": "dunkel", "only": "{page} (nur {scheme})", "missing": "{page} ({scheme})", "none": "Im Browser wurde nichts geprüft.", "clean": "keine Befunde", "one": "1 Befund",
-           "many": "{n} Befunde", "unmeasured": "Nicht messbar: Farbkontrast von {texts}.", "texts": "{n} Text(en) auf {page}",
-           "open": "Nicht geprüft: {items}.", "on": "{check} auf {pages}", "contrast": "Farbkontrast", "keyboard": "Tastatur",
-           "zoom": "200 % Zoom", "screenreader": "Namen für Screenreader"},
+    "en": {"head": "**Looked at in the browser, in light and in dark**", "none": "I could not look at your pages in the browser.",
+           "home": "home page", "lost": "page \u201cNot found\u201d", "page": "page {url}", "light": "light", "dark": "dark",
+           "good": {"contrast": "The text is easy to read", "keyboard": "The pages can be used without a mouse",
+                    "zoom": "The pages stay usable when enlarged a lot", "screenreader": "Buttons and links have names a reading program can say"},
+           "bad": {"contrast": "Some text is hard to read", "keyboard": "Not everything works well without a mouse",
+                   "zoom": "Something breaks when the page is enlarged a lot", "screenreader": "A reading program cannot name everything"},
+           "see": "see above", "unmeasured": "I could not measure everywhere how easy the text is to read: {pages}.",
+           "open": "Not checked: {items}.", "what": {"contrast": "readability", "keyboard": "use without a mouse",
+                                                  "zoom": "enlarging", "screenreader": "reading program"},
+           "only": "only {scheme} seen"},
+    "de": {"head": "**Im Browser angesehen, hell und dunkel**", "none": "Ich konnte deine Seiten nicht im Browser ansehen.",
+           "home": "Startseite", "lost": "Seite \u201eNicht gefunden\u201c", "page": "Seite {url}", "light": "hell", "dark": "dunkel",
+           "good": {"contrast": "Die Schrift ist gut lesbar", "keyboard": "Die Seiten lassen sich ohne Maus bedienen",
+                    "zoom": "Die Seiten bleiben auch stark vergr\u00f6\u00dfert benutzbar", "screenreader": "Kn\u00f6pfe und Links haben Namen, die ein Vorleseprogramm sagen kann"},
+           "bad": {"contrast": "Manche Schrift ist schwer lesbar", "keyboard": "Ohne Maus klappt nicht alles",
+                   "zoom": "Stark vergr\u00f6\u00dfert passt etwas nicht", "screenreader": "Ein Vorleseprogramm kann nicht alles benennen"},
+           "see": "siehe oben", "unmeasured": "Nicht \u00fcberall konnte ich messen, wie gut die Schrift lesbar ist: {pages}.",
+           "open": "Nicht gepr\u00fcft: {items}.", "what": {"contrast": "Lesbarkeit", "keyboard": "Bedienung ohne Maus",
+                                                      "zoom": "Vergr\u00f6\u00dfern", "screenreader": "Vorleseprogramm"},
+           "only": "nur {scheme} gesehen"},
 }
+
+
+def page_name(language, url) -> str:
+    t = BROWSER_SUMMARY[pick_language(language)]
+    return t["home"] if url == "/" else t["lost"] if url == "/404" else t["page"].format(url=url)
 
 
 def browser_summary(language, checked, not_checked, half, found, unmeasured) -> str:
     t = BROWSER_SUMMARY[pick_language(language)]
+    names = lambda pages: ", ".join(page_name(language, p) for p in pages)
     lines = []
-    for check, done in checked.items():
-        pages = list(done) + [t["only"].format(page=p, scheme=t[s]) for p, s in half.get(check, {}).items()]
+    for check, pages in checked.items():
         if pages:
-            n = found.get(check, 0)
-            result = t["clean"] if not n else t["one"] if n == 1 else t["many"].format(n=n)
-            lines.append(f"- {t[check]}: {', '.join(pages)} – {result}")
+            word = f"{t['bad'][check]}, {t['see']}" if found.get(check) else t["good"][check]
+            lines.append(f"- {word} ({names(pages)}).")
     lines = [t["head"], *lines] if lines else [t["none"]]
-    counts = {}
-    for item in unmeasured:
-        page = item.split(" ", 1)[0]
-        counts[page] = counts.get(page, 0) + 1
-    if counts:
-        lines.append(t["unmeasured"].format(texts=", ".join(t["texts"].format(n=n, page=p) for p, n in counts.items())))
-    other = {"light": "dark", "dark": "light"}
-    missing = [t["on"].format(check=t[c], pages=", ".join(
-        t["missing"].format(page=p, scheme=t[other[half[c][p]]]) if p in half.get(c, {}) else p for p in pages))
-        for c, pages in not_checked.items() if pages]
+    blind = list(dict.fromkeys(item.split(" ", 1)[0] for item in unmeasured))
+    if blind:
+        lines.append(t["unmeasured"].format(pages=names(blind)))
+    missing = []
+    for check, pages in not_checked.items():
+        if not pages:
+            continue
+        seen = half.get(check, {})
+        where = ", ".join(page_name(language, p) + (f" ({t['only'].format(scheme=t[seen[p]])})" if p in seen else "") for p in pages)
+        missing.append(f"{t['what'][check]}: {where}")
     if missing:
         lines.append(t["open"].format(items="; ".join(missing)))
     return "\n".join(lines)

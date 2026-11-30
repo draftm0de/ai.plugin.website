@@ -495,6 +495,17 @@ Source: skills/setup/scripts/site_setup.py
 Source: skills/setup/SKILL.md
 Test: tests/integration/setup/test_complete.py
 
+## R41: Einfache Sprache für Menschen ohne Technikwissen
+
+Status: confirmed
+Acceptance: Wer das Plugin benutzt, ist keine Technikerin und kein Techniker. Alles, was die Person liest (Berichte, Fragen, Zwischenmeldungen, Abschlussantworten und Meldungen), ist in einfacher Sprache: kurze Sätze, Alltagswörter, keine internen Nummern, Dateinamen, Befehlsnamen von Werkzeugen, Selektoren oder Messwerte; was nötig ist (etwa der Aufruf einer Funktion), wird als genau dieser eine Text genannt. Technische Einzelheiten gibt es nur auf Nachfrage. Der Bericht von `optimize` sagt, was offen ist, was die Person tun kann, was erledigt ist, was angesehen wurde und was sie selbst prüfen soll. Nichts Ungeprüftes wird als in Ordnung dargestellt.
+Source: skills/_shared/references/style.md
+Source: skills/optimize/scripts/run_report.py
+Source: skills/_shared/scripts/website_messages.py
+Source: skills/optimize/SKILL.md
+Test: tests/integration/optimize/test_report_text.py
+Test: tests/contracts/test_style_contract.py
+
 ## Bekannte Einschränkung: edit und setup
 
 Nach einer `edit`-Änderung an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). `setup.md` und `edit.md` weisen die Zuständigkeit für die Koexistenz beide `setup` zu; eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).

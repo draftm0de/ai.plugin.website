@@ -178,8 +178,8 @@ class Stored(h.AuditCase):
         result = self.look(False, view=view(texts=[text("rgb(0, 0, 0)")]), schemes=("light",))
         self.assertEqual((result["done"], len(self.mine()), result["half"]["contrast"]), ([], 1, {"/": "light"}))
         summary = website_messages.browser_summary("de", result["checked"], result["not_checked"], result["half"], result["found"], result["unmeasured"])
-        self.assertIn("- Farbkontrast: / (nur hell) – 1 Befund", summary)
-        self.assertIn("Farbkontrast auf / (dunkel)", summary)
+        self.assertIn("Ich konnte deine Seiten nicht im Browser ansehen.", summary)
+        self.assertIn("Lesbarkeit: Startseite (nur hell gesehen)", summary)
 
     def test_an_audit_alone_neither_ends_browser_findings_nor_counts_the_browser_checks(self):
         self.look(view=view(unnamed=["button.menu"]))
@@ -215,11 +215,11 @@ class Stored(h.AuditCase):
             self.assertIn(needle, data["hint"])
         self.assertNotIn("hint", json.loads(self.cli("browser", "--results", str(results), "--screenreader")[1]))
         self.assertIn("hint", json.loads(self.cli("audit", "--npm", str(self.npm))[1]))
-        self.assertIn("Im Browser geprüft (Farbkontrast und Tastatur hell und dunkel):\n- Farbkontrast: / – keine Befunde", data["summary"])
-        self.assertIn("Nicht geprüft: Tastatur auf /", data["summary"])
+        self.assertIn("**Im Browser angesehen, hell und dunkel**\n- Die Schrift ist gut lesbar (Startseite).", data["summary"])
+        self.assertIn("Nicht geprüft: Bedienung ohne Maus: Startseite", data["summary"])
         results.write_text(json.dumps({"pages": [page_data(view(texts=[text("rgb(0, 0, 0)", image=True)]))]}))
         summary = json.loads(self.cli("browser", "--results", str(results))[1])["summary"]
-        for needle in ("Nothing was checked in the browser.", "Not measurable: colour contrast of 1 text(s) on /.", "Colour contrast on /"):
+        for needle in ("I could not look at your pages in the browser.", "how easy the text is to read: home page.", "readability: home page"):
             self.assertIn(needle, summary)
         results.write_text(json.dumps({"pages": [page_data(view(), url="http://localhost:4321/")]}))
         before = self.stored()

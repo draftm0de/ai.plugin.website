@@ -1,129 +1,134 @@
-"""The finished report of an optimize run (R37): what the person reads, built here so that nothing is left out.
+"""The finished report of an optimize run (R37): what the person reads, built here so that nothing is left out, in the
+words of someone who is no technician (R41): no IDs, file names, selectors or technical values.
 
 It reads the work list and the results this run printed; it writes nothing and judges nothing. The wording is German or
 English (like the messages); texts the model drafted itself are shown as stored.
 """
 import findings as fx
 import website_messages
-import worklist as wl
 
-# German for the title and the generic proposal of every criterion; English is the catalogue itself.
-GERMAN = {
-    "seo.title-missing": ("Seite ohne <title>", "BaseLayout einen eigenen Titel mit 30–60 Zeichen übergeben."),
-    "seo.title-too-long": ("Titel ist lang", "Den Titel auf höchstens 60 Zeichen kürzen, Hauptthema zuerst, ohne Sinnverlust."),
-    "seo.title-too-short": ("Titel ist sehr kurz", "Den Titel mit zutreffenden Wörtern der Seite auf 30–60 Zeichen erweitern."),
-    "seo.description-missing": ("Seite ohne Meta-Beschreibung", "BaseLayout eine eigene Beschreibung mit 120–160 Zeichen übergeben."),
-    "seo.description-too-long": ("Meta-Beschreibung ist lang", "Die Beschreibung auf höchstens 160 Zeichen kürzen."),
-    "seo.description-too-short": ("Meta-Beschreibung ist kurz", "Als einen konkreten Satz mit 120–160 Zeichen aus Angaben der Seite neu schreiben, ohne Schlagwörter."),
-    "seo.canonical-missing": ("Canonical-Link fehlt", "Den Canonical-Link in BaseLayout wiederherstellen."),
-    "seo.no-domain": ("keine Domain eingetragen", "Domain festlegen und dann im Projekt und in der Website eintragen lassen."),
-    "seo.canonical-without-domain": ("Canonical-Link ohne eingetragene Domain", "Die absolute Adresse entfernen oder die echte Domain eintragen."),
-    "seo.canonical-offsite": ("Canonical zeigt auf eine andere Website", "Die Canonical-Adresse auf diese Website richten."),
-    "seo.h1-count": ("Seite hat nicht genau eine <h1>", "Genau eine h1 behalten, passend zum Titel."),
-    "seo.lang-missing": ("Sprachangabe am <html> fehlt", "Die Sprache am <html> setzen."),
-    "seo.viewport-missing": ("Viewport-Angabe fehlt", "Die Viewport-Angabe in BaseLayout wiederherstellen."),
-    "seo.open-graph-missing": ("Open-Graph-Angabe fehlt", "Die Open-Graph-Angaben in BaseLayout wiederherstellen."),
-    "seo.twitter-card-missing": ("twitter:card fehlt", "Die Angabe twitter:card in BaseLayout wiederherstellen."),
-    "seo.image-alt-missing": ("Bild ohne Alternativtext", "Einen beschreibenden Alternativtext ergänzen, bei Schmuckbildern alt=\"\"."),
-    "seo.image-size-missing": ("Bild ohne Breite und Höhe", "Breite und Höhe am Bild setzen."),
-    "seo.json-ld-invalid": ("JSON-LD ist fehlerhaft", "Die Schreibweise des JSON-LD korrigieren."),
-    "seo.duplicate-title-description": ("Titel oder Beschreibung doppelt", "Jeder genannten Seite einen eigenen Titel und eine eigene Beschreibung geben."),
-    "seo.site-file-missing": ("benötigte Datei der Website fehlt", "Die Seite wiederherstellen, die die Datei erzeugt."),
-    "seo.sitemap-url-without-page": ("Sitemap-Adresse ohne Seite", "Den Eintrag entfernen oder die Seite bauen."),
-    "seo.page-not-in-sitemap": ("Seite fehlt in der Sitemap", "Die Seite in src/pages/sitemap.xml.ts ergänzen."),
-    "a11y.main-count": ("Seite hat nicht genau ein <main>", "Genau ein <main> verwenden."),
-    "a11y.header-missing": ("<header> fehlt", "Den Kopfbereich wiederherstellen."),
-    "a11y.footer-missing": ("<footer> fehlt", "Den Fußbereich wiederherstellen."),
-    "a11y.nav-label-missing": ("<nav> ohne aria-label", "Der Navigation ein aria-label geben."),
-    "a11y.skip-link-missing": ("Sprunglink fehlt", "Den Sprunglink zu #main wiederherstellen."),
-    "a11y.main-id-missing": ("<main> ohne id=\"main\"", "id=\"main\" am <main> setzen."),
-    "a11y.heading-jump": ("Überschriftenebene wird übersprungen", "Die nächstfolgende Ebene verwenden."),
-    "a11y.link-name-missing": ("Link ohne zugänglichen Namen", "Dem Link sichtbaren Text oder ein aria-label geben."),
-    "a11y.link-text-vague": ("nichtssagender Linktext", "Einen beschreibenden Linktext verwenden."),
-    "a11y.link-text-ambiguous": ("gleicher Linktext, verschiedene Ziele", "Die Linktexte unterscheidbar machen."),
-    "a11y.button-name-missing": ("Schaltfläche ohne zugänglichen Namen", "Text oder ein aria-label ergänzen."),
-    "a11y.symbol-read-aloud": ("Symbol wird vorgelesen", "Das Symbol mit aria-hidden=\"true\" umschließen."),
-    "a11y.image-alt-missing": ("Bild ohne Alternativtext", "Alternativtext ergänzen, bei Schmuckbildern alt=\"\"."),
-    "a11y.image-size-missing": ("Bild ohne Breite und Höhe", "Breite und Höhe setzen."),
-    "a11y.table-header-missing": ("Tabelle ohne <th>", "Kopfzellen <th> ergänzen."),
-    "a11y.form-label-missing": ("Formularfeld ohne Beschriftung", "Dem Feld eine Beschriftung zuordnen."),
-    "a11y.status-region-missing": ("filterbare Liste ohne role=\"status\"", "Den Statusbereich ergänzen."),
-    "a11y.font-size-absolute": ("Schriftgröße in festen Einheiten", "rem verwenden."),
-    "a11y.root-font-size": ("Grundschriftgröße übergeht die Browsereinstellung", "Die feste Grundschriftgröße entfernen."),
-    "browser.contrast.low": ("Textkontrast ist zu schwach", "Eine dunklere oder hellere Farbe des Themes verwenden."),
-    "browser.keyboard.focus-invisible": ("Tastaturfokus ist nicht sichtbar", "Dem Element einen sichtbaren Fokusstil geben."),
-    "browser.keyboard.unreachable": ("mit der Tastatur nicht erreichbar", "Einen echten Link oder Button verwenden oder entfernen, was die Tab-Folge verhindert."),
-    "browser.keyboard.order-forced": ("Tab-Reihenfolge ist erzwungen", "Den positiven tabindex entfernen und die Reihenfolge im Markup ordnen."),
-    "browser.zoom.sideways-scroll": ("Seite scrollt bei 200 % seitwärts", "Das breite Element umbrechen oder schrumpfen lassen."),
-    "browser.zoom.text-clipped": ("Text wird bei 200 % abgeschnitten", "Die feste Größe entfernen, die den Text abschneidet."),
-    "browser.screenreader.name-missing": ("Bedienelement ohne Namen", "Sichtbaren Text oder eine Beschriftung ergänzen."),
-    "browser.screenreader.hidden-focusable": ("per Tastatur erreichbar, aber für Screenreader versteckt", "aria-hidden entfernen oder das Element aus der Tab-Folge nehmen."),
+# What every criterion means for someone who is no technician (R41): (German, English), each (what is wrong, what to do).
+FIX_DE, FIX_EN = "Sag Bescheid, dann bringe ich das in Ordnung.", "Tell me and I will fix it."
+
+
+def _p(de, en, de_do=FIX_DE, en_do=FIX_EN):
+    return {"de": (de, de_do), "en": (en, en_do)}
+
+
+PLAIN = {
+    "seo.title-missing": _p("Einer Seite fehlt die \u00dcberschrift f\u00fcr Suchergebnisse", "A page has no headline for search results"),
+    "seo.title-too-long": _p("Die \u00dcberschrift f\u00fcr Suchergebnisse ist zu lang und wird abgeschnitten", "The headline for search results is too long and gets cut off"),
+    "seo.title-too-short": _p("Die \u00dcberschrift f\u00fcr Suchergebnisse sagt sehr wenig", "The headline for search results says very little"),
+    "seo.description-missing": _p("Der kurze Beschreibungstext f\u00fcr Suchergebnisse fehlt", "The short description for search results is missing"),
+    "seo.description-too-long": _p("Der Beschreibungstext f\u00fcr Suchergebnisse ist zu lang", "The description for search results is too long"),
+    "seo.description-too-short": _p("Der Beschreibungstext f\u00fcr Suchergebnisse ist sehr kurz", "The description for search results is very short"),
+    "seo.canonical-missing": _p("Suchmaschinen fehlt der Hinweis, welche Adresse zu einer Seite geh\u00f6rt", "Search engines are not told which address belongs to a page"),
+    "seo.no-domain": _p("Deine Internetadresse fehlt noch", "Your web address is still missing",
+                        "Ohne sie finden Suchmaschinen deine Seite schlechter. Nenne mir die Adresse, wenn du sie hast (zum Beispiel deine-praxis.at).", "Without it search engines find your site less well. Tell me the address when you have it (for example your-practice.com)."),
+    "seo.canonical-without-domain": _p("Eine Seite nennt eine Internetadresse, obwohl noch keine festgelegt ist", "A page names a web address although none is decided yet"),
+    "seo.canonical-offsite": _p("Eine Seite verweist Suchmaschinen auf eine fremde Website", "A page points search engines to another website"),
+    "seo.h1-count": _p("Eine Seite hat keine oder mehrere Haupt\u00fcberschriften", "A page has no main heading or several"),
+    "seo.lang-missing": _p("Bei einer Seite ist nicht angegeben, in welcher Sprache sie ist", "A page does not say which language it is in"),
+    "seo.viewport-missing": _p("Eine Seite passt sich am Handy nicht richtig an", "A page does not fit itself to phones"),
+    "seo.open-graph-missing": _p("Beim Teilen des Links erscheint keine ordentliche Vorschau", "Sharing the link shows no proper preview"),
+    "seo.twitter-card-missing": _p("Beim Teilen des Links erscheint keine ordentliche Vorschau", "Sharing the link shows no proper preview"),
+    "seo.image-alt-missing": _p("Ein Bild hat keine Beschreibung", "A picture has no description"),
+    "seo.image-size-missing": _p("Ein Bild l\u00e4sst die Seite beim Laden springen", "A picture makes the page jump while loading"),
+    "seo.json-ld-invalid": _p("Eine versteckte Angabe f\u00fcr Suchmaschinen ist fehlerhaft", "Hidden information for search engines is broken"),
+    "seo.duplicate-title-description": _p("Mehrere Seiten haben dieselbe \u00dcberschrift oder Beschreibung in Suchergebnissen", "Several pages share a headline or description in search results"),
+    "seo.site-file-missing": _p("Eine Datei, die Suchmaschinen erwarten, fehlt", "A file that search engines expect is missing"),
+    "seo.sitemap-url-without-page": _p("Das Seitenverzeichnis f\u00fcr Suchmaschinen nennt eine Seite, die es nicht gibt", "The page list for search engines names a page that does not exist"),
+    "seo.page-not-in-sitemap": _p("Eine Seite fehlt im Seitenverzeichnis f\u00fcr Suchmaschinen", "A page is missing from the page list for search engines"),
+    "a11y.main-count": _p("Vorleseprogramme finden den Hauptinhalt einer Seite nicht eindeutig", "Reading programs cannot find the main content of a page"),
+    "a11y.header-missing": _p("Der Kopfbereich ist f\u00fcr Vorleseprogramme nicht erkennbar", "Reading programs cannot recognise the top of the page"),
+    "a11y.footer-missing": _p("Der Fu\u00dfbereich ist f\u00fcr Vorleseprogramme nicht erkennbar", "Reading programs cannot recognise the bottom of the page"),
+    "a11y.nav-label-missing": _p("Ein Men\u00fc hat keinen Namen f\u00fcr Vorleseprogramme", "A menu has no name for reading programs"),
+    "a11y.skip-link-missing": _p("Man kann das Men\u00fc nicht \u00fcberspringen", "The menu cannot be skipped"),
+    "a11y.main-id-missing": _p("Der Sprung zum Inhalt hat kein Ziel", "The jump to the content has no target"),
+    "a11y.heading-jump": _p("Die \u00dcberschriften sind nicht sauber abgestuft", "The headings skip a level"),
+    "a11y.link-name-missing": _p("Ein Link hat keinen erkennbaren Namen", "A link has no name"),
+    "a11y.link-text-vague": _p("Ein Link sagt nicht, wohin er f\u00fchrt", "A link does not say where it leads"),
+    "a11y.link-text-ambiguous": _p("Gleich lautende Links f\u00fchren an verschiedene Orte", "Links with the same words lead to different places"),
+    "a11y.button-name-missing": _p("Ein Knopf hat keinen erkennbaren Namen", "A button has no name"),
+    "a11y.symbol-read-aloud": _p("Ein Schmuckzeichen wird mit vorgelesen", "A decorative symbol is read aloud"),
+    "a11y.image-alt-missing": _p("Ein Bild hat keine Beschreibung f\u00fcr Menschen, die es nicht sehen", "A picture has no description for people who cannot see it"),
+    "a11y.image-size-missing": _p("Ein Bild l\u00e4sst die Seite beim Laden springen", "A picture makes the page jump while loading"),
+    "a11y.table-header-missing": _p("Eine Tabelle hat keine Spalten\u00fcberschriften", "A table has no column headings"),
+    "a11y.form-label-missing": _p("Ein Eingabefeld hat keine Beschriftung", "An input field has no label"),
+    "a11y.status-region-missing": _p("\u00c4ndert sich eine gefilterte Liste, merkt ein Vorleseprogramm das nicht", "A reading program does not notice when a filtered list changes"),
+    "a11y.font-size-absolute": _p("Die Schrift w\u00e4chst nicht mit, wenn jemand sie gr\u00f6\u00dfer einstellt", "The text does not grow when someone sets larger text"),
+    "a11y.root-font-size": _p("Die eingestellte Schriftgr\u00f6\u00dfe der Besucher wird nicht beachtet", "The visitor's chosen text size is ignored"),
+    "browser.contrast.low": _p("Eine Schrift ist schwer lesbar, weil sie sich zu wenig vom Hintergrund abhebt", "Some text is hard to read against its background"),
+    "browser.keyboard.focus-invisible": _p("Wer ohne Maus bedient, sieht nicht, wo er gerade ist", "Someone without a mouse cannot see where they are"),
+    "browser.keyboard.unreachable": _p("Etwas l\u00e4sst sich ohne Maus nicht erreichen", "Something cannot be reached without a mouse"),
+    "browser.keyboard.order-forced": _p("Ohne Maus springt man in einer seltsamen Reihenfolge durch die Seite", "Without a mouse the page is walked in a strange order"),
+    "browser.zoom.sideways-scroll": _p("Stark vergr\u00f6\u00dfert muss man seitlich schieben", "Enlarged, the page has to be pushed sideways"),
+    "browser.zoom.text-clipped": _p("Stark vergr\u00f6\u00dfert wird Text abgeschnitten", "Enlarged, text gets cut off"),
+    "browser.screenreader.name-missing": _p("Ein Knopf oder Link hat keinen Namen, den ein Vorleseprogramm sagen kann", "A button or link has no name a reading program can say"),
+    "browser.screenreader.hidden-focusable": _p("Etwas ist anklickbar, aber f\u00fcr Vorleseprogramme unsichtbar", "Something can be used but is hidden from reading programs"),
 }
-GERMAN_UNCLASSIFIED = ("Meldung der Prüfung ist nicht zugeordnet", "Die Meldung ansehen und von Hand entscheiden.")
-
-# The manual points, in the order of audit.MANUAL.
-GERMAN_MANUAL = (
-    "Kontrast von Text auf Bildern und Verläufen", "ob sich Tastaturbedienung und Zoom auch für einen Menschen gut anfühlen",
-    "Vorlesen der Seite durch einen Screenreader", "ob deine Texte stimmen (einmal durchlesen)", "Alternativtext großer Titelbilder",
-    "Rechtsseiten (Impressum, Datenschutz): nur der Inhaber",
-    "Weiterleitungen, HTTPS, Kopfzeilen und 404-Status am echten Server (hier nicht getestet)", "Search Console, Bing Webmaster und DNS",
-)
+PLAIN_UNCLASSIFIED = _p("Die Pr\u00fcfung meldet etwas, das ich nicht einordnen kann", "The check reports something I cannot place",
+                        "Sag Bescheid, dann sehe ich es mir an.", "Tell me and I will look at it.")
 
 TEXT = {
     "en": {
-        "head": "**Check of {site}: {status}**", "columns": "| ID | Where | Finding | Proposal | Priority | State |", "none": "No open findings.",
-        "whole": "whole site", "new": "new", "open": "open", "approved": "approved, not yet done", "deferred": "deferred", "file": "file: {files}",
-        "judgement": "editorial", "rejected": "Rejected earlier: {n} (listed on request).", "done": "Done in this run:", "nothing_done": "Nothing was done in this run.",
-        "no_browser": "The browser checks did not run in this call.", "manual": "Only you can check:",
-        "status": {"clean": "no errors", "clean-with-warnings": "notes, no errors", "errors": "errors", "incomplete": "incomplete, not passed",
-                   "readonly-violated": "not valid, project files changed during the run", None: "no run yet"},
-        "level": {"high": "high", "medium": "medium", "low": "low"},
+        "head": "**Your website was checked. {verdict}**",
+        "fine": "Everything is fine.", "one": "One point is still open.", "many": "{n} points are still open.",
+        "errors": "There are faults that should be fixed.", "incomplete": "The check did not run completely, so the result does not count yet.",
+        "readonly-violated": "Files changed while checking, so the result does not count.",
+        "open": "**Open**", "later": "**For later**", "done": "**Done \u2013 this is no longer the case**", "rejected": "You turned down {n} suggestion(s) earlier; ask if you want to see them.",
+        "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
+        "no_browser": "I did not look at your pages in the browser this time.",
+        "manual": ("**Please check yourself**", "whether your texts are correct", "whether legal notice and privacy statement are there",
+                   "whether text on pictures is readable, picture descriptions fit and the site feels good to use",
+                   "after publishing: whether the site can be reached and is registered with Google and Bing"),
     },
     "de": {
-        "head": "**Prüfung von {site}: {status}**", "columns": "| ID | Wo | Befund | Vorschlag | Priorität | Stand |", "none": "Keine offenen Befunde.",
-        "whole": "ganze Website", "new": "neu", "open": "offen", "approved": "freigegeben, noch nicht erledigt", "deferred": "zurückgestellt", "file": "Datei: {files}",
-        "judgement": "redaktionell", "rejected": "Früher abgelehnt: {n} (Liste auf Wunsch).", "done": "In diesem Lauf erledigt:", "nothing_done": "In diesem Lauf wurde nichts erledigt.",
-        "no_browser": "Die Browserprüfungen sind in diesem Aufruf nicht gelaufen.", "manual": "Das kannst nur du prüfen:",
-        "status": {"clean": "keine Fehler", "clean-with-warnings": "Hinweise, keine Fehler", "errors": "Fehler", "incomplete": "unvollständig, nicht bestanden",
-                   "readonly-violated": "nicht gültig, Projektdateien haben sich während des Laufs geändert", None: "noch kein Lauf"},
-        "level": {"high": "hoch", "medium": "mittel", "low": "niedrig"},
+        "head": "**Deine Website wurde gepr\u00fcft. {verdict}**",
+        "fine": "Es ist alles in Ordnung.", "one": "Ein Punkt ist noch offen.", "many": "{n} Punkte sind noch offen.",
+        "errors": "Es gibt Fehler, die behoben werden sollten.", "incomplete": "Die Pr\u00fcfung ist nicht vollst\u00e4ndig gelaufen, das Ergebnis z\u00e4hlt noch nicht.",
+        "readonly-violated": "W\u00e4hrend der Pr\u00fcfung haben sich Dateien ge\u00e4ndert, das Ergebnis z\u00e4hlt nicht.",
+        "open": "**Offen**", "later": "**F\u00fcr sp\u00e4ter**", "done": "**Erledigt \u2013 das ist jetzt nicht mehr so**", "rejected": "{n} Vorschlag/Vorschl\u00e4ge hast du fr\u00fcher abgelehnt; frag, wenn du sie sehen willst.",
+        "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
+        "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
+        "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen", "ob Impressum und Datenschutz vorhanden sind",
+                   "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt",
+                   "nach dem Ver\u00f6ffentlichen: ob die Seite erreichbar ist und bei Google und Bing angemeldet ist"),
     },
 }
 
 
-def _cell(text) -> str:
-    return " ".join(str(text).split()).replace("|", "\\|").replace("<", "&lt;")
+def plain(criterion: str, language: str) -> tuple:
+    return PLAIN.get(criterion, PLAIN_UNCLASSIFIED)[website_messages.pick_language(language)]
 
 
-def _wording(f: dict, language: str):
-    """(title, generic proposal) of a script finding in the report language."""
-    entry = fx.catalog_entry(f["criterion"])
-    if language == "de":
-        return GERMAN.get(f["criterion"], GERMAN_UNCLASSIFIED)
-    return entry[0], entry[5]
+def _sentence(text) -> str:
+    text = " ".join(str(text).split())
+    return text if text.endswith((".", "!", "?", "\u201c")) else text + "."
 
 
-def _row(f: dict, language: str, new: set) -> str:
-    t = TEXT[language]
-    title, proposal = f["title"], f["proposal"]
-    summary = proposal["summary"]
-    if f["family"] != "editorial":
-        title, generic = _wording(f, language)
-        if summary == fx.catalog_entry(f["criterion"])[5]:
-            summary = generic
+def _item(f: dict, language: str, new: set) -> str:
+    """One point: what it is, what to do, and its state; no ID, file name or technical value."""
+    code = website_messages.pick_language(language)
+    t = TEXT[code]
+    proposal = f["proposal"]
+    if f["family"] == "editorial":
+        what, todo = f["title"], proposal["summary"]
     else:
-        title = f"{title} ({t['judgement']})"
-    if f["family"] == "browser" and f["detail"]:
-        title = f"{title} ({f['detail']})"
+        what, todo = plain(f["criterion"], code)
+        if proposal["summary"] != fx.catalog_entry(f["criterion"])[5]:       # drafted for this site
+            todo = proposal["summary"]
+    if f["location"] != fx.GLOBAL:
+        what = t["where"].format(what=what, page=website_messages.page_name(code, f["location"]))
+    words = [_sentence(todo)]
     if proposal.get("proposed"):
-        summary = f"{summary} → „{proposal['proposed']}“"
-    files = sorted({e["file"] for e in proposal["edits"]})
-    if files:
-        summary = f"{summary} ({t['file'].format(files=', '.join(files))})"
-    where = t["whole"] if f["location"] == fx.GLOBAL else f["location"]
-    state = t[f["status"]] if f["status"] in ("approved", "deferred") else t["new"] if f["id"] in new else t["open"]
-    level = f["priority"]["level"]
-    return "| " + " | ".join(_cell(v) for v in (f["id"], where, title, summary, t["level"].get(level, level), state)) + " |"
+        words.append(t["draft"].format(text=" ".join(proposal["proposed"].split())))
+    tag = t["approved"] if f["status"] == "approved" else t["new"] if f["id"] in new else ""
+    return f"- **{what}**{f' ({tag})' if tag else ''}. {' '.join(words)}"
+
+
+def done_title(f: dict, language: str) -> str:
+    return f["title"] if f["family"] == "editorial" else plain(f["criterion"], language)[0]
 
 
 def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> str:
@@ -133,34 +138,25 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     everything = [*runs, *([browser_run] if browser_run else [])]
     new = {f["id"] for run in everything for f in run.get("new", [])}
     findings = sorted(state["findings"], key=lambda f: f["id"])
-    shown = [f for f in findings if f["status"] != "wont-do"]
+    now = [f for f in findings if f["status"] in ("proposed", "approved")]
+    later = [f for f in findings if f["status"] == "deferred"]
     status = (state["last_run"] or {}).get("status")
-    blocks = [t["head"].format(site=state["site"], status=t["status"].get(status, status))]
-    blocks.append("\n".join([t["columns"], "|---|---|---|---|---|---|", *(_row(f, code, new) for f in shown)]) if shown else t["none"])
-    rejected = len(findings) - len(shown)
+    verdict = t[status] if status in ("errors", "incomplete", "readonly-violated") else \
+        t["fine"] if not now else t["one"] if len(now) == 1 else t["many"].format(n=len(now))
+    blocks = [t["head"].format(verdict=verdict)]
+    for title, group in ((t["open"], now), (t["later"], later)):
+        if group:
+            blocks.append("\n".join([title, *(_item(f, code, new) for f in group)]))
+    still = {f["id"] for f in findings}
+    done = {f["id"]: f for run in everything for f in run.get("done", []) if f["id"] not in still}
+    if done:
+        blocks.append("\n".join([t["done"], *(f"- {done_title(f, code)}" for _, f in sorted(done.items()))]))
+    rejected = len(findings) - len(now) - len(later)
     if rejected:
         blocks.append(t["rejected"].format(n=rejected))
-    still = {f["id"] for f in findings}
-    done = {}
-    for run in everything:
-        for f in run.get("done", []):
-            if f["id"] not in still:
-                done[f["id"]] = f
-    lines = []
-    for fid, f in sorted(done.items()):
-        where = t["whole"] if f["location"] == fx.GLOBAL else f["location"]
-        lines.append(f"- {fid} ({where}): {done_title(f, code)}")
-    blocks.append("\n".join([t["done"], *lines]) if lines else t["nothing_done"])
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
-    manual = GERMAN_MANUAL if code == "de" else [m for run in runs for m in run.get("manual_checks", [])]
-    manual = list(dict.fromkeys(manual))
-    if manual:
-        blocks.append("\n".join([t["manual"], *(f"- {m}" for m in manual)]))
+    head, *points = t["manual"]
+    blocks.append("\n".join([head, *(f"- {p}" for p in points)]))
     if not browser_run or "on_request" in browser_run:
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     return "\n\n".join(blocks)
-
-
-def done_title(f: dict, language: str) -> str:
-    """The title of a finished finding in the report language."""
-    return f["title"] if f["family"] == "editorial" else _wording(f, language)[0]

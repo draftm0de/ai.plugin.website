@@ -8,10 +8,12 @@ import run_report
 
 
 class Wording(unittest.TestCase):
-    def test_every_criterion_has_german_wording_and_every_manual_point(self):
-        import audit
-        self.assertEqual(set(run_report.GERMAN), set(findings.CATALOG))
-        self.assertEqual(len(run_report.GERMAN_MANUAL), len(audit.MANUAL))
+    def test_every_criterion_has_plain_wording_in_both_languages(self):
+        self.assertEqual(set(run_report.PLAIN), set(findings.CATALOG))
+        for wording in [*run_report.PLAIN.values(), run_report.PLAIN_UNCLASSIFIED]:
+            for what, todo in wording.values():
+                self.assertTrue(what and todo)
+                self.assertNotRegex(what + todo, r"<|aria-|\balt\b|tabindex|canonical|Meta|h1|CSS|rem\b")
 
 
 class Report(h.AuditCase):
@@ -37,16 +39,17 @@ class Report(h.AuditCase):
         before = self.stored()
         code, text = self.cli("report", "--run", str(run), "--browser-run", str(seen), "--language", "de")
         self.assertEqual((code, self.stored()), (0, before), text)
-        for needle in ("**Prüfung von fx.test:", "| ID | Wo | Befund | Vorschlag | Priorität | Stand |", "Einleitung \\| doppelt (redaktionell)",
-                       "| neu |", "In diesem Lauf wurde nichts erledigt.", "ob deine Texte stimmen (einmal durchlesen)", "Im Browser geprüft",
-                       "- Farbkontrast: /", "Das kannst nur du prüfen:", "Search Console, Bing Webmaster und DNS", "Die Screenreader-Prüfung ist nicht gelaufen."):
+        for needle in ("**Deine Website wurde geprüft.", "**Offen**", "**Einleitung | doppelt (Startseite)** (neu). Kürzen.", "**Im Browser angesehen, hell und dunkel**",
+                       "- Die Schrift ist gut lesbar (Startseite).", "**Bitte selbst prüfen**", "- ob deine Texte stimmen", "Vorleseprogramm"):
             self.assertIn(needle, text)
         for finding in self.state()["findings"]:
-            self.assertIn(f"| {finding['id']} |", text)
+            self.assertNotIn(finding["id"], text)
             if finding["family"] != "editorial":
-                self.assertIn(run_report.GERMAN[finding["criterion"]][0], text)
+                self.assertIn(run_report.PLAIN[finding["criterion"]]["de"][0], text)
+        for technical in ("sites/", ".astro", "<title>", "SEO-", "ED-", "package.json"):
+            self.assertNotIn(technical, text)
         code, text = self.cli("report", "--run", str(run))
-        self.assertIn("The browser checks did not run in this call.", text)
+        self.assertIn("I did not look at your pages in the browser this time.", text)
 
     def test_states_done_findings_and_rejections_are_named(self):
         self.audit()
@@ -56,10 +59,10 @@ class Report(h.AuditCase):
         state = self.state()
         done = {"id": "SEO-099", "title": "title is long", "location": "(site)", "family": "seo", "criterion": "seo.title-too-long"}
         text = run_report.render("de", state, [{"site": "fx.test", "new": [], "done": [done]}], None, "website-manager")
-        self.assertIn("freigegeben, noch nicht erledigt", text)
-        self.assertIn("Früher abgelehnt: 1", text)
-        self.assertNotIn(f"| {second} |", text)
-        self.assertIn("In diesem Lauf erledigt:\n- SEO-099 (ganze Website): Titel ist lang", text)
+        self.assertIn("(zugesagt, noch nicht fertig)", text)
+        self.assertIn("1 Vorschlag/Vorschläge hast du früher abgelehnt", text)
+        self.assertIn("**Erledigt – das ist jetzt nicht mehr so**\n- Die Überschrift für Suchergebnisse ist zu lang und wird abgeschnitten", text)
+        self.assertNotIn("SEO-099", text)
 
     def test_a_file_that_is_not_a_result_of_this_site_is_refused(self):
         self.audit()
