@@ -25,7 +25,7 @@ class StyleContract(unittest.TestCase):
         self.assertNotRegex(STYLE, r"(?i)language of the person|answer in the language")
 
     def test_the_style_asks_for_plain_language_for_people_who_are_no_technicians(self):
-        for needle in ("The person is no technician", "No internal numbers", "Details for technicians only when the person asks"):
+        for needle in ("The person is no technician", "No internal numbers", "step list entries and command descriptions in the operator language", "Details for technicians only when the person asks"):
             self.assertIn(needle, STYLE)
 
     def test_the_style_sets_the_informal_address_for_every_answer(self):

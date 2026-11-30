@@ -79,6 +79,7 @@ TEXT = {
         "open": "**Open**", "later": "**For later**", "done": "**Done \u2013 this is no longer the case**", "rejected": "You turned down {n} suggestion(s) earlier; ask if you want to see them.",
         "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
         "no_browser": "I did not look at your pages in the browser this time.",
+        "go_one": "**Shall we go through the open point?** Just answer \u201cyes\u201d.", "go_many": "**Shall we go through the open points?** Just answer \u201cyes\u201d.",
         "manual": ("**Please check yourself**", "whether your texts are correct", "whether legal notice and privacy statement are there",
                    "whether text on pictures is readable, picture descriptions fit and the site feels good to use",
                    "after publishing: whether the site can be reached and is registered with Google and Bing"),
@@ -91,6 +92,7 @@ TEXT = {
         "open": "**Offen**", "later": "**F\u00fcr sp\u00e4ter**", "done": "**Erledigt \u2013 das ist jetzt nicht mehr so**", "rejected": "{n} Vorschlag/Vorschl\u00e4ge hast du fr\u00fcher abgelehnt; frag, wenn du sie sehen willst.",
         "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
         "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
+        "go_one": "**Wollen wir den offenen Punkt durchgehen?** Antworte einfach mit \u201eja\u201c.", "go_many": "**Wollen wir die offenen Punkte durchgehen?** Antworte einfach mit \u201eja\u201c.",
         "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen", "ob Impressum und Datenschutz vorhanden sind",
                    "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt",
                    "nach dem Ver\u00f6ffentlichen: ob die Seite erreichbar ist und bei Google und Bing angemeldet ist"),
@@ -159,4 +161,8 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     blocks.append("\n".join([head, *(f"- {p}" for p in points)]))
     if not browser_run or "on_request" in browser_run:
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
+    # the answer ends here and the choice comes in the next one; not again right after implementing
+    undecided = sum(1 for f in findings if f["status"] == "proposed")
+    if undecided and not any(run.get("rechecked") for run in runs):
+        blocks.append(t["go_one" if undecided == 1 else "go_many"])
     return "\n\n".join(blocks)

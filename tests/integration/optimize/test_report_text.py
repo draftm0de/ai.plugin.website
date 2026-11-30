@@ -48,6 +48,7 @@ class Report(h.AuditCase):
                 self.assertIn(run_report.PLAIN[finding["criterion"]]["de"][0], text)
         for technical in ("sites/", ".astro", "<title>", "SEO-", "ED-", "package.json"):
             self.assertNotIn(technical, text)
+        self.assertTrue(text.rstrip().endswith("**Wollen wir die offenen Punkte durchgehen?** Antworte einfach mit \u201eja\u201c."), text[-200:])
         code, text = self.cli("report", "--run", str(run))
         self.assertIn("I did not look at your pages in the browser this time.", text)
 
@@ -63,6 +64,14 @@ class Report(h.AuditCase):
         self.assertIn("1 Vorschlag/Vorschläge hast du früher abgelehnt", text)
         self.assertIn("**Erledigt – das ist jetzt nicht mehr so**\n- Die Überschrift für Suchergebnisse ist zu lang und wird abgeschnitten", text)
         self.assertNotIn("SEO-099", text)
+
+    def test_the_closing_question_comes_only_while_something_is_undecided_and_not_after_implementing(self):
+        run = self.audit()
+        state = self.state()
+        self.assertIn("Shall we go through", run_report.render("en", state, [run], None, "website-manager"))
+        self.assertNotIn("Shall we go through", run_report.render("en", state, [dict(run, rechecked=["ED-001"])], None, "website-manager"))
+        self.decide([f["id"] for f in state["findings"]], "deferred")
+        self.assertNotIn("Shall we go through", run_report.render("en", self.state(), [run], None, "website-manager"))
 
     def test_a_file_that_is_not_a_result_of_this_site_is_refused(self):
         self.audit()

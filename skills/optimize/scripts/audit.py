@@ -319,6 +319,8 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
               "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "on_request": list(browser.ON_REQUEST),
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
+    if applied:
+        result["rechecked"] = list(applied)          # the run after an implementation
     if applied_info:
         result["applied"] = applied_info
     failure = run_failure(component, run, root)
