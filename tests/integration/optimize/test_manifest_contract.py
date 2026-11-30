@@ -26,7 +26,7 @@ def entries(sb):
 
 
 class OptimizeManifestContract(ContractMixin, unittest.TestCase):
-    FORBIDDEN = (".project/reports", "sites/site.example/dist")
+    FORBIDDEN = (".project/sites", "sites/site.example/dist")
 
     def test_old_and_loosened_inputs_are_refused_by_every_optimize_entry_before_build_or_report(self):
         self.refusal_matrix(entries(self.sb))

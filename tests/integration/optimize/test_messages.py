@@ -47,14 +47,14 @@ class MessageTests(h.AuditCase):
         self.assert_message(done.stderr, "de")
         self.assertIn("es keinen Befund 'SEO-999' gibt. Es wurde nichts geändert.", done.stderr)
 
-    def test_an_incomplete_audit_names_the_missing_packages_and_says_that_a_report_was_written(self):
+    def test_an_incomplete_audit_names_the_missing_packages_and_says_that_the_list_was_updated(self):
         shutil.rmtree(self.site / "node_modules")
         code, out = self.cli("audit", "--npm", str(self.npm), "--language", "de")
         result = json.loads(out)
         self.assertEqual((code, result["status"], result["code"]), (1, "incomplete", "AUDIT_NEEDS_PACKAGES"), out)
         self.assert_message(result["message"], "de")
         self.assertIn("```bash\nnpm ci\n```", result["message"])
-        self.assertIn("Ein Bericht wurde geschrieben", result["message"])
+        self.assertIn("Die Liste der Befunde wurde aktualisiert", result["message"])
         self.assertNotIn("failure", result)
 
     def test_a_failed_build_and_a_changing_check_are_named(self):
@@ -62,7 +62,7 @@ class MessageTests(h.AuditCase):
         h.sh(self.root, "git", "add", "-A")
         result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
         self.assertEqual(result["code"], "AUDIT_BUILD_FAILED", result)
-        self.assertIn(result["report"], result["message"])           # the request names the file to look into
+        self.assertIn("```bash\nnpm run build\n```", result["message"])
         self.assert_message(result["message"])
         (self.site / "src" / "BREAK").unlink()
         (self.site / "src" / "MUTATE").write_text("")
@@ -82,7 +82,7 @@ class MessageTests(h.AuditCase):
     def test_a_check_that_changed_files_is_never_reported_as_changing_nothing(self):
         (self.site / "src" / "MUTATE").write_text("")
         message = json.loads(self.cli("audit", "--npm", str(self.npm))[1])["message"]
-        self.assertIn("A report was written; the changed files stay as they are.", message)
+        self.assertIn("The list of findings was updated; the changed files stay as they are.", message)
         self.assertNotIn("no website file was changed", message)
 
     def run_main(self, *args):
@@ -92,14 +92,14 @@ class MessageTests(h.AuditCase):
         code = audit.main(["--root", str(self.root), *args, "--npm", str(self.npm)], out, err)
         return code, out.getvalue(), err.getvalue()
 
-    def test_a_list_failure_after_the_report_names_the_report(self):
+    def test_a_list_failure_after_the_build_claims_only_what_is_true(self):
         import store
         from messages_base import Failure
         for error in (Failure("FILE_NOT_REGULAR", path="x"), OSError("disk full")):
             with mock.patch.object(store, "replace_worklist", side_effect=error):
                 code, _, err = self.run_main("audit")
             self.assertEqual(code, 1, err)
-            self.assertIn("the work list was not updated.", err)
+            self.assertIn("No website file was changed; installed packages and build output may have been created.", err)
             self.assertNotIn("Nothing was changed", err)
 
     def test_a_stop_after_the_build_does_not_claim_that_nothing_happened(self):

@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
 from site_common import flowstate, sites  # noqa: E402
+from site_common.project_layout import require_current_layout  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
@@ -96,6 +97,7 @@ def with_blocker(context, root: Path, report: dict, language, skill) -> dict:
 
 def run(context, args, language="en", skill=SKILLS[0]) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
+    require_current_layout(root)
     if args.command == "status":
         site = site_id(context, root, args.site, allow_missing=args.skill not in ("brief", "design"))
         if site is None:

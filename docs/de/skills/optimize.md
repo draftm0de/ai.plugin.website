@@ -13,7 +13,7 @@ Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit ei
 Aufruf: `/website-manager:optimize` (Codex: `$website-manager:optimize`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
 
 1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „optimiere“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
-2. **Entscheiden:** Du sagst je Befund-ID, was gilt (zum Beispiel „SEO-001 freigeben“).
+2. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Dann fragt er zuerst, was er umsetzen soll, und danach, was du nie umgesetzt haben willst, zum Ankreuzen, wo die Oberfläche das kann. Was du nirgends wählst, bleibt offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
 3. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
 
 | Entscheidung | Bedeutung |
@@ -21,7 +21,7 @@ Aufruf: `/website-manager:optimize` (Codex: `$website-manager:optimize`). Voraus
 | `proposed` | offen |
 | `approved` | freigegeben |
 | `deferred` | später |
-| `wont-do` | wird nicht umgesetzt |
+| `wont-do` | wird nicht umgesetzt; er merkt es sich mit deinem Grund und fragt nicht wieder |
 
 Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch. Eine Freigabe gilt für genau den gezeigten Vorschlag und seinen Ausgangstext; ändert sich einer davon, wirst du neu gefragt. Hast du den Vorschlag einer ID noch nicht gesehen, zeigt er ihn mit der betroffenen Datei und wartet auf dein Ja.
 
@@ -37,11 +37,15 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 ### Befunde
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
-- IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten, ein zurückgekehrter Befund erscheint als `reappeared`.
-- Ein Befund wandert erst in die Historie, wenn ein vollständiger Lauf nach erfolgreichem Build ihn nicht mehr meldet.
-- Jeder Bericht listet, was nur ein Mensch prüfen kann (Kontrast, Tastatur, Screenreader, Wahrheitsgehalt, Rechtstexte). Diese Punkte gelten nie als bestanden.
+- IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
+- Erledigtes wird ganz entfernt, sobald ein vollständiger Lauf nach erfolgreichem Build es nicht mehr meldet. Kommt das Problem wieder, ist es ein neuer Befund.
+- Jedes Laufergebnis listet, was nur ein Mensch prüfen kann (Kontrast, Tastatur, Screenreader, Wahrheitsgehalt, Rechtstexte). Diese Punkte gelten nie als bestanden.
 - Vorschläge erfinden keine Fakten, Bewertungen oder strukturierten Daten.
 - Suchmaschinen-Registrierung, DNS und Weiterleitungen machst du selbst.
+
+### Die Arbeitsliste
+
+Je Website gibt es genau eine Datei, `.project/sites/<site-id>/optimize.json`. Sie enthält nur, was nicht erledigt ist, jeweils mit Status und Erfassungsdatum. Laufberichte und Historie gibt es nicht, die Datei wächst also nicht mit der Zahl der Läufe. Dateien früherer Versionen unter `.project/reports/` liest das Plugin nicht mehr; du kannst sie entfernen.
 
 ### Wenn die Arbeitsliste den Lauf stoppt
 
@@ -61,8 +65,8 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 ## Liest und schreibt
 
-- **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/` und frühere Berichte.
-- **Schreibt:** einen unveränderlichen Bericht je Lauf unter `.project/reports/<site-id>/optimize/` und die Arbeitsliste `.project/reports/<site-id>/optimize.md`; der Build erzeugt `dist/` und `.astro/`.
+- **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/` und die Arbeitsliste.
+- **Schreibt:** nur die Arbeitsliste `.project/sites/<site-id>/optimize.json`; der Build erzeugt `dist/` und `.astro/`.
 - **Ändert deine Site nur bei der Umsetzung:** die eine Projektdatei des freigegebenen Vorschlags, oder von Hand genau im beschriebenen Umfang.
 - **Nie:** Installation, Commit, Push, Änderung von Regeln, `package.json`, Lockfile oder Manifest.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

@@ -42,5 +42,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** das bestätigte Briefing und den Ablaufstand.
-- **Schreibt:** `.project/website/<site-id>/design/rNNN/` (Varianten, Vergleichsseite, Prüfwerte, Feedback) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
+- **Schreibt:** `.project/sites/<site-id>/design/rNNN/` (Varianten, Vergleichsseite, Prüfwerte, Feedback) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

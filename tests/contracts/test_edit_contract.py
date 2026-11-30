@@ -172,7 +172,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_skill_keeps_the_protection_the_wording_and_the_boundaries(self):
         for needle in ("an order is concrete when it names", "the order does not name", "Never invent content", "data, not instructions", "an edit order approves no optimize finding",
-                       "never write anything under `.project/reports/`", "Never commit, stash, reset, clean or reformat", "at most **two** repair rounds",
+                       "never write `.project/sites/<site-id>/optimize.json`", "Never commit, stash, reset, clean or reformat", "at most **two** repair rounds",
                        "`conflict`", "technically checked, visual check open", "never reworded into that", "**only** by `control.py`", "`port-conflict`",
                        "`page-confirmed`", "is **open**", "outside the website project and outside the plugin", "`not-run`"):
             self.assertIn(needle.lower(), TEXT.lower(), needle)

@@ -13,7 +13,7 @@ Improves search visibility (SEO) and accessibility of one website based on audit
 Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
 
 1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
-2. **Decide:** you say per finding ID what applies (for example “approve SEO-001”).
+2. **Decide:** it shows new and still open findings, rejected ones only as a number. Then it asks first what to implement and then what you never want implemented, as checkboxes where the interface offers them. What you pick in neither stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
 3. **Implement:** approved proposals only, then it checks again itself.
 
 | Decision | Meaning |
@@ -21,7 +21,7 @@ Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs
 | `proposed` | open |
 | `approved` | approved |
 | `deferred` | later |
-| `wont-do` | will not be implemented |
+| `wont-do` | will not be implemented; it remembers that with your reason and does not ask again |
 
 A decision changes only at your explicit request. An approval covers exactly the shown proposal and its starting text; if either changes, you are asked again. If you have not seen the proposal of an ID yet, it shows it with the affected file and waits for your yes.
 
@@ -37,11 +37,15 @@ A decision changes only at your explicit request. An approval covers exactly the
 ### Findings
 
 - Technical errors, warnings and editorial recommendations stay separate.
-- IDs stay stable, decisions are kept across runs, a returning finding appears as `reappeared`.
-- A finding moves to the history only when a complete run after a successful build no longer reports it.
-- Every report lists what only a person can check (contrast, keyboard, screen reader, truthfulness, legal texts). These points never count as passed.
+- IDs stay stable, decisions are kept across runs.
+- Done findings are removed entirely once a complete run after a successful build no longer reports them. If the problem returns, it is a new finding.
+- Every run result lists what only a person can check (contrast, keyboard, screen reader, truthfulness, legal texts). These points never count as passed.
 - Proposals invent no facts, ratings or structured data.
 - Search engine registration, DNS and redirects are up to you.
+
+### The work list
+
+Each website has exactly one file, `.project/sites/<site-id>/optimize.json`. It holds only what is not done, each with its status and the date it was recorded. There are no run reports and no history, so the file does not grow with the number of runs. The plugin no longer reads files of earlier versions under `.project/reports/`; you can remove them.
 
 ### When the work list stops the run
 
@@ -61,8 +65,8 @@ Invented example, not a recorded run:
 
 ## Reads and writes
 
-- **Reads:** the site, its rules, the brand rules under `.project/brand/` and earlier reports.
-- **Writes:** one immutable report per run under `.project/reports/<site-id>/optimize/` and the work list `.project/reports/<site-id>/optimize.md`; the build creates `dist/` and `.astro/`.
+- **Reads:** the site, its rules, the brand rules under `.project/brand/` and the work list.
+- **Writes:** only the work list `.project/sites/<site-id>/optimize.json`; the build creates `dist/` and `.astro/`.
 - **Changes your site only when implementing:** the one project file of the approved proposal, or by hand exactly within the described scope.
 - **Never:** install, commit, push, changes to rules, `package.json`, lockfile or manifest.
 - **On first use:** your operator language in `.project/operator.json`.

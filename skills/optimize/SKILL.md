@@ -13,7 +13,7 @@ allowed-tools:
 
 # optimize (Website plugin)
 
-> **Status (local development).** Available: audit with durable reports and a running work list, decisions, bounded `apply` of approved mechanical proposals with an automatic recheck, and the site resolver. **Not available (do not offer, do not work around):** GEO, Lighthouse, link-graph checks, an isolated dependency copy with `npm ci`. This skill never installs dependencies, not even for `apply`.
+> **Status (local development).** Available: audit with one work list per site, decisions, bounded `apply` of approved mechanical proposals with an automatic recheck, and the site resolver. **Not available (do not offer, do not work around):** GEO, Lighthouse, link-graph checks, an isolated dependency copy with `npm ci`. This skill never installs dependencies, not even for `apply`.
 
 > **Script location (binding).** The scripts are `scripts/audit.py` next to the **actually loaded** `SKILL.md` and the shared resolver `../_shared/scripts/which_site.py` (relative to the folder of that `SKILL.md`). Run them with the **website project** as working directory (or `--root`). Site configuration (`.project/`, `sites/`) and content always come from that project; the plugin folder is read-only and holds no state. The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything is built or written; an invalid manifest stops the skill with a diagnosis.
 >
@@ -61,21 +61,32 @@ Works on one site of `.project/specs/website.json`. Brand rules (tone, colors, i
 
 ## What the default call does
 
-A bare "optimize" is **audit, write proposals, reconcile the work list. No repair.** An audit never edits site content, never installs dependencies, never commits. It writes only:
+A bare "optimize" is **audit, write proposals, reconcile the work list. No repair.** An audit never edits site content, never installs dependencies, never commits. It writes only one file:
 
-- `.project/reports/<site>/optimize/<timestamp>.md`: immutable snapshot of this run (time with zone, source commit, every check with its real exit code, output tail, skipped or failed checks, findings, changes since the last run, limits).
-- `.project/reports/<site>/optimize.md`: the **one authoritative work list** (open work, deferred/rejected, done history). It is generated from a machine-readable block at its end and must not be edited by hand (a hand edit makes the next run stop; restore it from your own backup).
+- `.project/sites/<site>/optimize.json`: the **one work list** of the site. It holds only what is not done, each finding with its status and the date it was first recorded. It is replaced on every run and must not be edited by hand (a hand edit makes the next run stop). No run report and no history are stored.
 
-Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`. "Done" is not a status: it is a recorded result of a passed recheck. Audit and decision never authorise `apply`.
+Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`. A finding that a complete check no longer reports is removed from the file; if the problem returns it is a new finding. Audit and decision never authorise `apply`.
 
 ## Steps
 
 Every stop of a script (stderr) and every `incomplete` or `readonly-violated` result (`message`) carries the finished message: write it unchanged; `detail`, reasons and codes are diagnosis.
 
 1. **Site:** `which_site.py [site] ... --require-rules`. Exit `0`: JSON with `site`, `path`, `rule_files`, ... (if `confirm` is true, say which site you use). Exit `2`: ask the `ask` question with the `options`, then run again. Exit `1`: write the finished message from stderr unchanged and stop (also when the site lacks its binding rule files).
-2. **Audit:** `audit.py audit --site <name>`. It builds into the git-ignored `dist/`, then runs `seo:check` and `a11y:check` **independently** (an SEO error does not hide the accessibility result), reads the process exit codes and compares project source paths and hashes before and after. The JSON `status` is `clean`, `clean-with-warnings`, `errors`, `incomplete` (a tool, dependency, lockfile, build or unreadable output is missing: **never** reported as clean) or `readonly-violated` (a project source file changed during the run: listed, not reverted). Exit `0` only for `clean*`. Report the status honestly; for `incomplete` and `readonly-violated` the finished message names the reason and the way (see above); this skill does not install. Report the result as passed only for a check that ran in this call and ended with exit `0`.
-3. **Proposals:** for each finding that needs concrete text, read the source file named in the work list and write a draft that follows the rules and the brand voice. Use only facts already on the page; no invented claims, ratings, dates or structured data; no ranking promise; do not pad text to reach a length. Write a proposals file **outside the repository** (scratchpad) as JSON `{"<finding ID or criterion|location|detail>": {"summary", "kind": "draft", "current", "proposed", "edit": {"file", "find", "replace"}, "source", "limits"}}` and store it with `audit.py propose --proposals <file>` (no new run). `edit` makes the proposal mechanically applicable: `file` repo-relative inside the site, `find` text occurring exactly once. Editorial suggestions (judgement, not a check) go in a JSON list passed with `audit --editorial <file>` (`criterion`, `location`, `title`, `evidence`, `proposal`, optional `proposal.verify` `{file, present|absent}` to make one property confirmable). Mark them as editorial; never present them as test results.
-4. **Show:** `audit.py show` lists open, parked and done findings. Present open work with ID, class, location, evidence, proposal and priority. Do not ask for approval of things that are already `approved`.
+2. **Audit:** `audit.py audit --site <name>`. It builds into the git-ignored `dist/`, then runs `seo:check` and `a11y:check` **independently** (an SEO error does not hide the accessibility result), reads the process exit codes and compares project source paths and hashes before and after. The JSON `status` is `clean`, `clean-with-warnings`, `errors`, `incomplete` (a tool, dependency, lockfile, build or unreadable output is missing: **never** reported as clean) or `readonly-violated` (a project source file changed during the run: listed, not reverted). Exit `0` only for `clean*`. Report the status honestly; for `incomplete` and `readonly-violated` the finished message names the reason and the way (see above); this skill does not install. Report the result as passed only for a check that ran in this call and ended with exit `0`. The result of this call is the only record of the run: `output` holds the end of the output of a failed step and `applied` the applied change; tell them when asked, store them nowhere.
+3. **Proposals:** for each new or open finding that needs concrete text, read the source file named in the result and write a draft that follows the rules and the brand voice. Use only facts already on the page; no invented claims, ratings, dates or structured data; no ranking promise; do not pad text to reach a length. Write a proposals file **outside the repository** (scratchpad) as JSON `{"<finding ID or criterion|location|detail>": {"summary", "kind": "draft", "current", "proposed", "edit": {"file", "find", "replace"}, "source", "limits"}}` and store it with `audit.py propose --proposals <file>` (no new run). `edit` makes the proposal mechanically applicable: `file` repo-relative inside the site, `find` text occurring exactly once. Editorial suggestions (judgement, not a check): run `audit.py show` first and do not suggest anything again that is already listed, above all nothing in `rejected`; give each suggestion that concerns a text its exact `proposal.current`, which is how a rejected one is recognised. They go in a JSON list passed with `audit --editorial <file>` (`criterion`, `location`, `title`, `evidence`, `proposal`, optional `proposal.verify` `{file, present|absent}` to make one property confirmable). Mark them as editorial; never present them as test results.
+4. **Present** the run in this order, from the fields of the audit result (after `propose`, take the proposals from `audit.py show`):
+   - **New** (`new`) and **still open** (`open`, including approved ones; `deferred` marked as later): ID, location, finding, proposal, priority.
+   - **Rejected:** only the number (`counts.rejected`); list them only when the person asks.
+   - **Done in this run:** the entries of `done`. Then the manual check points (`manual_checks`), never as passed.
+   Do not ask for approval of things that are already `approved`.
+
+## Guided choice
+
+When there are new or open findings with status `proposed`, lead the person through two questions, in this order:
+
+1. "What should I implement?" 2. "What do you never want implemented?" (only the findings not chosen in the first).
+
+Offer them as checkboxes (multiple selection) where the host has such a question control; ask in groups when it limits the number of options. Otherwise ask for the numbers or IDs in one sentence. What the person selects in neither question stays open: not selected is never rejected. The first answer is the order to approve and implement the chosen findings (see below), the second is `decide ... --status wont-do`. "Yes, but leave this as it is" about one finding changes its proposal first: store the changed draft with `propose`, show it and wait for the yes.
 
 ## Decisions (by finding ID)
 
@@ -83,8 +94,8 @@ Every stop of a script (stderr) and every `incomplete` or `readonly-violated` re
 |---|---|---|
 | approve SEO-001 | `audit.py decide SEO-001 --status approved [--reason "..."]` | stores the decision for the documented proposal only; changes nothing else |
 | defer SEO-001 | `... --status deferred` | kept across runs |
-| reject SEO-001 | `... --status wont-do` | not proposed or released again automatically |
-| an explicit change of an earlier decision | add `--change` | without it a decided finding is refused |
+| reject SEO-001 | `... --status wont-do` | kept short (with `--reason`) so that it is recognised; not proposed or asked again |
+| an explicit change of an earlier decision | add `--change` | without it a decided finding is refused; a rejected one is reopened as `proposed` before it can be approved |
 | implement SEO-001 | decide `approved` if it is still open (the scope must already be concrete), then apply | see below |
 | implement the approved points | apply exactly the findings that are already `approved` | no other finding |
 
@@ -94,15 +105,15 @@ An approval is bound to the documented proposal **and** its starting point. If e
 
 An order to implement a finding makes the file of its documented proposal evident: present each proposal with the file it changes. If the person has not seen the proposal of an ID yet, show file and change and wait for a yes before `decide` and `apply`.
 
-1. Check each ID is `approved` and unresolved. Do not touch anything else: no neighbouring wording, design, rules, `package.json`, lockfile.
+1. Check each ID is `approved`. Do not touch anything else: no neighbouring wording, design, rules, `package.json`, lockfile.
 2. If the proposal has an `edit`: `audit.py apply SEO-001 [SEO-003 ...]`. It refuses unapproved or stale proposals, requires the find text exactly once in a non-ignored project source file inside the selected site (no path outside the site, no traversal, no symbolic link, no unversioned file), edits only that file, then runs the recheck itself. It installs nothing and commits nothing.
 3. If the proposal has no mechanical `edit`: make the change by hand **within the documented scope only** (one file at a time), then run `audit.py audit --applied SEO-001`.
-4. The recheck is the same audit (build, `seo:check`, `a11y:check` independently, guard) and is **not** left to the person. A finding moves to the history only when a complete run after a successful build no longer reports it; the decision and the evidence stay with it. If it persists, the check is incomplete or the build fails, it stays open and approved, with the reason and the next step in its attention note. Improving within the same approved scope needs no new approval.
+4. The recheck is the same audit (build, `seo:check`, `a11y:check` independently, guard) and is **not** left to the person. A finding is removed only when a complete run after a successful build no longer reports it. If it persists, the check is incomplete or the build fails, it stays open and approved, with the reason and the next step in its attention note. Improving within the same approved scope needs no new approval.
 5. Report what changed, the check results and what could not be checked. Do not commit.
 
 ## Repeated audits
 
-Findings are matched by site + criterion + location (never by message text or line number): IDs and decisions are preserved, nothing is duplicated, `wont-do` stays, `deferred` stays. A problem marked done that returns is shown as **reappeared** (same ID) and goes back to the person. A fix made outside optimize is accepted only when a complete run proves it. Confirmed means only what a check can confirm locally: never better rankings, traffic or snippets. Technical errors, warnings and editorial recommendations stay separate classes; manual check points (contrast, keyboard, screen reader, truthfulness of claims, legal pages) are listed in every report and are never reported as passed.
+Findings are matched by site + criterion + location (never by message text or line number); an editorial suggestion also by its current text at the same location. IDs and decisions are preserved, nothing is duplicated, `wont-do` stays, `deferred` stays, and an ID is never used twice. Nothing about a done finding is kept: a problem that returns is a new finding and is decided again. A fix made outside optimize is accepted only when a complete run proves it. Confirmed means only what a check can confirm locally: never better rankings, traffic or snippets. Technical errors, warnings and editorial recommendations stay separate classes; manual check points (contrast, keyboard, screen reader, truthfulness of claims, legal pages) are part of every run result and are never reported as passed.
 
 Things only the person can do (list them, do not attempt): Search Console and Bing Webmaster registration, DNS and server redirects, legal pages (imprint, privacy policy), colour contrast, keyboard and screen-reader checks, truthfulness of page claims.
 
@@ -110,8 +121,8 @@ Things only the person can do (list them, do not attempt): Search Console and Bi
 
 - Scripts contain logic only. `scripts/` holds the driver `audit.py` and its helpers `findings.py` (adapter for the output of the site's checks), `worklist.py` and `store.py`; the site resolver and the manifest validator are shared (`../_shared/`). Dev tests are not part of this skill; do not run any.
 - Do not weaken a check, do not edit the site's check scripts to make a finding disappear.
-- Never put secrets or full environment variables in a report or the chat.
-- The report and work-list formats and their markers (`website-manager-optimize:*`) are project data and stay as they are.
+- Never put secrets or full environment variables in a file or the chat.
+- The work-list format (`website-manager-optimize-worklist`) is project data and stays as it is. Files under `.project/reports/` of earlier versions are not read, converted or deleted.
 
 ## Failures and stops
 

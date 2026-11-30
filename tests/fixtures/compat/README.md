@@ -8,6 +8,13 @@
 `website-project/` ist ein fiktives Websiteprojekt, erzeugt mit dem Code des genannten Commits. Späterer Code muss es
 unverändert lesen. Nicht neu erzeugen oder anpassen, damit neuer Code besteht.
 
+## Changed with the format (R36, optimize format version 2)
+
+The confirmed change of the project data format made two parts of the stored project unreadable on purpose. The folder
+`.project/website/` was renamed to `.project/sites/` (its files are byte-identical), and the work list and run report
+under `.project/reports/` were replaced by `.project/sites/atelier-beispiel/optimize.json`, converted once from the
+stored work list with the same findings and decisions. That one file was therefore not written by the commit above.
+
 ## How it was produced
 
 Only the plugin's own command lines, in an isolated temporary folder with its own `HOME`, `TMPDIR` and
@@ -32,5 +39,5 @@ Left out of the copy: `node_modules/`, `dist/` and the empty `.tmp/` (ignored lo
 ## Not covered by this fixture
 
 An implemented design (`implementation` and `checks` in `flow.json` are `null`), an `edit` session, a site without a
-domain, an adopted site, several sites, several brief or design revisions, a finding in the history, and
+domain, an adopted site, several sites, several brief or design revisions, and
 `.claude/launch.json` from `preview`.

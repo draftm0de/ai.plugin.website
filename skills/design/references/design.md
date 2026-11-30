@@ -1,7 +1,7 @@
 # design (reference)
 
 ## Where things live
-`.project/website/<site-id>/design/rNNN/`: `A.html`, `B.html`, ... (variants), `index.html` (comparison page, generated), `manifest.json` (hashes), `feedback.jsonl` (append only), optional `from-feedback.txt`. Outside `sites/`: nothing here can become part of the built or published website, and the existing start page is not touched. Registered revisions are immutable: changes are a new revision, old ones stay.
+`.project/sites/<site-id>/design/rNNN/`: `A.html`, `B.html`, ... (variants), `index.html` (comparison page, generated), `manifest.json` (hashes), `feedback.jsonl` (append only), optional `from-feedback.txt`. Outside `sites/`: nothing here can become part of the built or published website, and the existing start page is not touched. Registered revisions are immutable: changes are a new revision, old ones stay.
 
 ## Viewing and comparing
 Open `design/rNNN/index.html` (side by side) or a single `X.html` in the host's browser tool; if the host refuses `file://` addresses, serve the revision folder locally on 127.0.0.1 with `python3 -m http.server --bind 127.0.0.1 --directory <folder>` and open the printed address. Prototypes are static: no scripts, no external resources, no web fonts.

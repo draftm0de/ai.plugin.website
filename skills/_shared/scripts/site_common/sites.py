@@ -6,12 +6,14 @@ from messages_base import Failure
 
 from . import manifest
 from .errors import Ask
+from .project_layout import require_current_layout
 
 MANIFEST = manifest.SPECS / manifest.FILE
 BASE_PORT = 4321
 
 
 def load(context, root: Path) -> list:
+    require_current_layout(root)
     file = root / MANIFEST
     if not file.is_file():
         raise Failure('SITE_LIST_MISSING', path=str(file))

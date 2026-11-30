@@ -42,5 +42,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the confirmed brief and the flow state.
-- **Writes:** `.project/website/<site-id>/design/rNNN/` (variants, comparison page, checksums, feedback) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
+- **Writes:** `.project/sites/<site-id>/design/rNNN/` (variants, comparison page, checksums, feedback) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
 - **On first use:** your operator language in `.project/operator.json`.

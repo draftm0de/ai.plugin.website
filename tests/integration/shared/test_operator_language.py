@@ -50,7 +50,7 @@ class OperatorLanguage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             module.preference(root, 'de')
-            other = root/'.project/website.json'; other.write_text('fictional website data')
+            other = root/'.project/sites.json'; other.write_text('fictional website data')
             with self.assertRaises(module.OperatorLanguageError) as raised: module.preference(root, '../bad')
             self.assertEqual('LANGUAGE_TAG_INVALID', raised.exception.code)
             module.preference(root, 'en')

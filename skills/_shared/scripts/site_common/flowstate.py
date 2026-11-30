@@ -1,11 +1,11 @@
-"""Versioned project state of the guided website flow (`.project/website/<site-id>/`). Standard library only.
+"""Versioned project state of the guided website flow (`.project/sites/<site-id>/`). Standard library only.
 
 Layout (all inside the selected website project, never in the installed plugin, never inside `sites/`):
 
-    .project/website/<site-id>/flow.json            state record (schema_version 1), written only by this module
-    .project/website/<site-id>/brief.json           the current brief (schema_version 1)
-    .project/website/<site-id>/brief-history/rNNN.json   every saved brief revision (kept)
-    .project/website/<site-id>/design/rNNN/         one immutable design revision: A.html, B.html, ..., index.html (comparison),
+    .project/sites/<site-id>/flow.json            state record (schema_version 1), written only by this module
+    .project/sites/<site-id>/brief.json           the current brief (schema_version 1)
+    .project/sites/<site-id>/brief-history/rNNN.json   every saved brief revision (kept)
+    .project/sites/<site-id>/design/rNNN/         one immutable design revision: A.html, B.html, ..., index.html (comparison),
                                                     manifest.json, feedback.jsonl (append only)
 
 Principles (docs/development/guided-flow.md):
@@ -31,10 +31,10 @@ from messages_base import Failure
 
 from . import consistency
 from . import manifest as manifest_lib
+from .project_layout import BASE, require_current_layout
 from . import sites
 
 SCHEMA_VERSION = 1
-BASE = Path(".project") / "website"
 FLOW = "flow.json"
 BRIEF = "brief.json"
 SITE_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
@@ -391,7 +391,7 @@ def existing_artifacts(root: Path, site: str = None) -> list:
 
     def present(rel):
         return os.path.lexists(root / rel)
-    for rel in (".project/specs", ".project/reports"):
+    for rel in (".project/specs",):
         folder = root / rel
         if os.path.lexists(folder):
             try:
@@ -495,6 +495,7 @@ def require_set_up(context, root: Path, query=None, cwd=None, last=None) -> tupl
     Deliberately not `setup_state == complete`: an adopted site without package or start page is set up too; what a skill needs
     beyond the registration is checked by that skill."""
     root = Path(root)
+    require_current_layout(root)
     manifest_file = root / manifest_lib.SPECS / manifest_lib.FILE
     if not manifest_file.is_file():
         if existing_artifacts(root):      # not a new project: the list got lost

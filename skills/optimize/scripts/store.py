@@ -1,13 +1,12 @@
-"""Safe storage of optimize reports and the work list (standard library only).
+"""Safe storage of the one optimize file of a website (standard library only).
 
 Layout (per canonical site name from the manifest):
-  .project/reports/<site>/optimize/<timestamp>.md   immutable snapshots, created exclusively
-  .project/reports/<site>/optimize.md               the one authoritative work list, replaced atomically
+  .project/sites/<site>/optimize.json    the work list: everything that is not done, replaced atomically
 
 Guarantees: the site name is validated, no path component below the repository root may be a
-symlink, snapshots never overwrite (a collision gets a numeric suffix), the work list is replaced
-only through a private temp file in the same folder (os.replace), updates are serialised by an
-exclusively created lock file, and a changed work list is detected by its SHA-256.
+symlink, the file is replaced only through a private temp file in the same folder (os.replace),
+updates are serialised by an exclusively created lock file, and a changed file is detected by its
+SHA-256. No run leaves a further file behind.
 """
 import hashlib
 import os
@@ -17,11 +16,9 @@ import time
 from pathlib import Path
 
 from messages_base import Failure
+from site_common import project_layout
 
 SITE_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)*$")
-REPORTS = Path(".project") / "reports"
-WORKLIST = "optimize.md"
-SNAPSHOTS = "optimize"
 LOCK = ".optimize.lock"
 
 
@@ -46,11 +43,11 @@ def _no_symlinks(root: Path, target: Path):
 
 
 def site_root(root: Path, site: str, create: bool = False) -> Path:
-    """.project/reports/<site>/ after validating the name and every component; optionally create it."""
+    """.project/sites/<site>/ after validating the name and every component; optionally create it."""
     if not isinstance(site, str) or not SITE_RE.match(site) or ".." in site:
         raise Failure('SITE_NAME_UNUSABLE', value=site)
     root = root.resolve()
-    target = root / REPORTS / site
+    target = root / project_layout.BASE / site
     _no_symlinks(root, target)
     if create:
         current = root
@@ -67,20 +64,9 @@ def site_root(root: Path, site: str, create: bool = False) -> Path:
     return target
 
 
-def snapshot_dir(root: Path, site: str, create: bool = False) -> Path:
-    base = site_root(root, site, create)
-    path = base / SNAPSHOTS
-    _no_symlinks(root.resolve(), path)
-    if create:
-        path.mkdir(exist_ok=True)
-        if path.is_symlink() or not path.is_dir():
-            raise Failure('REPORT_NOT_FOLDER', path=str(path))
-    return path
-
-
 def worklist_path(root: Path, site: str) -> Path:
     base = site_root(root, site)
-    path = base / WORKLIST
+    path = base / project_layout.OPTIMIZE
     _no_symlinks(root.resolve(), path)
     return path
 
@@ -93,7 +79,7 @@ def read_worklist(root: Path, site: str):
     if not path.is_file():
         raise Failure('FILE_NOT_REGULAR', path=str(path))
     try:
-        text = path.read_bytes().decode("utf-8")     # no newline translation: carriage returns inside proposal text are part of the stored text
+        text = path.read_bytes().decode("utf-8")     # no newline translation: the text is compared byte for byte
     except (OSError, UnicodeDecodeError) as error:
         raise Failure('WORKLIST_UNREADABLE', path=str(path), more=str(error)) from error
     return text, sha256_text(text)
@@ -111,32 +97,6 @@ def _private_tmp(directory: Path, prefix: str, text: str) -> Path:
         Path(name).unlink(missing_ok=True)
         raise
     return Path(name)
-
-
-def write_snapshot(root: Path, site: str, stamp: str, make_text, before_link=None) -> tuple:
-    """Create <stamp>.md exclusively (never overwrites); on collision use <stamp>-2.md, -3.md, ...
-
-    make_text(report_name) is called per candidate name so the text can name itself. Returns (path, report_name)
-    where report_name is the work-list-relative reference 'optimize/<file>'. before_link is a test hook.
-    """
-    directory = snapshot_dir(root, site, create=True)
-    for n in range(1, 1000):
-        file = f"{stamp}.md" if n == 1 else f"{stamp}-{n}.md"
-        final = directory / file
-        if final.exists() or final.is_symlink():
-            continue
-        name = f"{SNAPSHOTS}/{file}"
-        tmp = _private_tmp(directory, ".snapshot-", make_text(name))
-        try:
-            if before_link:
-                before_link(final)
-            os.link(tmp, final)   # atomic and never overwrites: fails if the name appeared meanwhile
-        except FileExistsError:
-            continue
-        finally:
-            tmp.unlink(missing_ok=True)
-        return final, name
-    raise Failure('REPORT_NO_NAME', path=str(directory))
 
 
 class Lock:

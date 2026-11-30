@@ -12,7 +12,7 @@ Exit codes: 0 clean / clean-with-warnings / done, 1 errors / incomplete / readon
 An incomplete or readonly-violated result carries the finished message (`code`, `message`); a stop writes it to stderr.
 
 An audit builds into the git-ignored dist/, runs the site's `seo:check` and `a11y:check` independently,
-reads their real exit codes, writes an immutable snapshot report and reconciles the work list. It never
+reads their real exit codes and reconciles the one optimize file of the site; no run report is stored. It never
 edits site content, never installs dependencies and never runs git write commands.
 """
 import difflib
@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
@@ -33,7 +33,7 @@ for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parent
 import findings as fx  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
-from site_common import manifest, sites, project_files  # noqa: E402
+from site_common import manifest, sites, project_files, project_layout  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
@@ -60,10 +60,15 @@ def tail(text: str, lines: int = 40, chars: int = 4000) -> str:
     return redact(out[-chars:])
 
 
-def source_state(root: Path, exclude: str) -> dict:
+def own_files(site: str) -> tuple:
+    """What a run writes itself and the read-only guard therefore leaves out; brief and designs beside it stay guarded."""
+    return (project_layout.optimize_relative(site), f"{project_layout.BASE.as_posix()}/{site}/{store.LOCK}")
+
+
+def source_state(root: Path, exclude: tuple) -> dict:
     """Current project files, independent of Git, excluding local/private output."""
     import hashlib
-    hashes = project_files.snapshot(root, exclude=(exclude,))
+    hashes = project_files.snapshot(root, exclude=exclude)
     digest = hashlib.sha256("\n".join(f"{k}\0{v}" for k, v in sorted(hashes.items())).encode()).hexdigest()
     return {"digest": digest, "hashes": hashes}
 
@@ -91,7 +96,7 @@ def display(argv) -> str:
 
 
 class Gap(str):
-    """A missing prerequisite: the line the report names, plus the failure a message names."""
+    """A missing prerequisite: the line the run result names, plus the failure a message names."""
 
     def __new__(cls, text, failure):
         self = super().__new__(cls, text)
@@ -144,7 +149,7 @@ def prerequisites(root: Path, site_path: str, npm) -> tuple:
 
 def execute(root: Path, component: dict, npm, hooks) -> dict:
     site, site_path = component["name"], component["path"]
-    exclude = f"{store.REPORTS.as_posix()}/{site}/"
+    exclude = own_files(site)
     before = source_state(root, exclude)
     problems, npm_path = prerequisites(root, site_path, npm)
     scripts = {}
@@ -205,85 +210,12 @@ def execute(root: Path, component: dict, npm, hooks) -> dict:
     return run
 
 
-# ------------------------------------------------------------------ report text
-
-def stamp_of(now) -> str:
-    return now.strftime("%Y%m%d-%H%M%S")
-
-
-def render_report(*, component, run, mode, now, report_name, state, changes, prev, applied_info, rebased) -> str:
-    site = component["name"]
-    utc = now.astimezone(timezone.utc)
-    b = run["before"]
-    L = [f"# Optimize report: {site} - {now.strftime('%Y-%m-%d %H:%M:%S %z')}", "",
-         f"<!-- website-manager-optimize:report v1 site={site} -->",
-         f"Immutable snapshot of one run. The authoritative status of all findings is the work list [../optimize.md](../optimize.md); this file is never edited afterwards.", "",
-         "## Run", "",
-         "| Item | Value |", "|---|---|",
-         f"| Site | `{site}` (`{component['path']}`) |",
-         f"| Time | {now.isoformat(timespec='seconds')} (local, offset included); UTC {utc.strftime('%Y-%m-%dT%H:%M:%SZ')} |",
-         f"| Mode | `{mode}` |",
-         f"| Result | `{run['status']}` |",
-         f"| Source state | project files audited as they were; source-files digest `{b['digest'][:16]}` |",
-         f"| Read-only guard | " + ("passed: no project source file changed (ignored/private files and report area excluded)" if not run["changed"] else "**VIOLATED**: " + ", ".join(f"`{c}`" for c in run["changed"][:20])) + " |",
-         f"| Previous run | {prev or 'none (first run)'} |", ""]
-    if rebased:
-        L += ["The work list was changed by someone else while this run was working; its content was kept and this run was merged onto it (no decision overwritten).", ""]
-    L += ["## Checks", "", "| Check | Command | Exit code | Result |", "|---|---|---|---|"]
-    if run["build"]:
-        bd = run["build"]
-        L.append(f"| build | `{display(bd['argv'])}` | {bd['exit'] if bd['exit'] is not None else '-'} | {'ok' if bd['exit'] == 0 else 'FAILED' + (' (' + bd['error'] + ')' if bd['error'] else '')} |")
-    else:
-        L.append("| build | not run | - | skipped: prerequisites missing |")
-    for family, script in CHECKS:
-        fam = run["families"][family]
-        rec = run["checks"].get(family)
-        cmd = f"`npm run {script}`" if rec else f"`npm run {script}` (not run)"
-        res = (f"complete, {fam['pages']} pages, {len(fam['raw'])} finding(s)" if fam["complete"] else f"INCOMPLETE - {fam['reason']}")
-        L.append(f"| {family} | {cmd} | {fam['exit'] if fam['exit'] is not None else '-'} | {res} |")
-    L += ["", "Exit codes are the process exit codes, read directly; the text of the output was not used to decide pass or fail. Results are never reported as clean when a check was incomplete.", ""]
-    if run["prereq"]:
-        L += ["### Skipped because of missing prerequisites", ""] + [f"- {p}" for p in run["prereq"]] + [""]
-    L += ["### Output (tail, secrets redacted)", ""]
-    if run["build"]:
-        L += ["build:", "```", tail(run["build"]["stdout"] + ("\n" + run["build"]["stderr"] if run["build"]["exit"] else "")) or "(no output)", "```"]
-    for family, rec in run["checks"].items():
-        L += [f"{family}:", "```", tail(rec["stdout"] + ("\n" + rec["stderr"] if rec["exit"] else "")) or "(no output)", "```"]
-    L += ["", "## Changes since the previous run", ""]
-    labels = [("new", "New findings"), ("reappeared", "Reappeared (were done before; decide again)"), ("resolved", "Done in this run (recheck evidence below)"),
-              ("approval_void", "Approval void (starting point or proposal changed; decide again)"), ("proposal_changed", "Proposal changed"),
-              ("evidence_changed", "Evidence changed"), ("recheck_failed", "Applied but still reported"), ("recheck_incomplete", "Applied but recheck incomplete"),
-              ("not_observed", "Deferred/rejected and not reported any more (decision kept)"), ("kept", "Kept open without new evidence (check incomplete)"),
-              ("unchanged", "Unchanged")]
-    any_change = False
-    for key, label in labels:
-        if changes.get(key):
-            any_change = True
-            L.append(f"- {label}: " + ", ".join(sorted(changes[key])))
-    if not any_change:
-        L.append("- No findings in this run and none changed.")
-    L.append("")
-    if applied_info:
-        L += ["## Applied changes (only the approved proposals named below)", ""]
-        L += [f"- Findings: {', '.join(applied_info['ids'])}", f"- Changed files: {', '.join('`' + f + '`' for f in applied_info['files'])}", "", "```diff", applied_info["diff"].rstrip() or "(no diff)", "```", ""]
-    touched = set(sum((changes.get(k, []) for k in ("new", "reappeared", "resolved", "approval_void", "proposal_changed", "evidence_changed", "recheck_failed", "recheck_incomplete", "unchanged", "not_observed")), []))
-    L += ["## Findings in this run", ""]
-    shown = [f for f in sorted(state["findings"], key=lambda x: x["id"]) if f["id"] in touched]
-    if not shown:
-        L += ["None.", ""]
-    for f in shown:
-        L += [wl.render_finding(f).replace("[optimize/", "[").replace("](optimize/", "]("), ""]
-    L += ["## Limits of this run", "", NOT_COVERED, "",
-          "Manual check points that no script marks as passed:", ""] + [f"- {m}" for m in MANUAL] + [""]
-    return "\n".join(L)
-
-
 # ------------------------------------------------------------------ commit
 
-def load_state(root, site, now):
+def load_state(root, site):
     text, sha = store.read_worklist(root, site)
     if text is None:
-        return wl.new_state(site, now), None
+        return wl.new_state(site), None
     return wl.parse(text, site), sha
 
 
@@ -307,78 +239,75 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
     now = now or datetime.now().astimezone()
     site = component["name"]
     store.site_root(root, site)
-    state0, sha0 = load_state(root, site, now)         # a damaged list stops the run before anything is built
+    state0, sha0 = load_state(root, site)              # a damaged list stops the run before anything is built
     for fid in applied:
         f = next((x for x in state0["findings"] if x["id"] == fid), None)
         if mode == "apply":
             break                                          # do_apply already checked under the lock; re-validated at commit
-        if not f or f["status"] != "approved" or f["resolution"]:
+        if not f or f["status"] != "approved":
             raise Failure('APPLIED_NOT_APPROVED', value=fid)
     run = execute(root, component, npm, hooks)
-    written = []                                       # the report, once it exists
     try:
-        return _commit(root, component, run, written, sha0, now=now, proposals=proposals, editorial=editorial, applied=applied,
+        return _commit(root, component, run, sha0, now=now, proposals=proposals, editorial=editorial, applied=applied,
                        mode=mode, applied_info=applied_info, hooks=hooks)
     except Exception as error:         # say what this run left behind (read by main)
-        if written:
-            error.kept = ("report_without_list", {"path": str(written[0])})
-        elif run["build"]:
+        if run["build"]:
             error.kept = ("unsure" if run["changed"] else "site_files_kept", {})
         raise
 
 
-def _commit(root, component, run, written, sha0, *, now, proposals, editorial, applied, mode, applied_info, hooks) -> dict:
-    """Write the immutable report and reconcile the work list with one audit run."""
+def step_output(run: dict) -> dict:
+    """The end of the output of every step that failed, for the answer of this run only; secrets redacted."""
+    records = ([("build", run["build"])] if run["build"] else []) + list(run["checks"].items())
+    return {name: tail(rec["stdout"] + "\n" + rec["stderr"]) for name, rec in records
+            if rec["exit"] != 0 or not run["families"].get(name, {"complete": True})["complete"]}
+
+
+def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, mode, applied_info, hooks) -> dict:
+    """Reconcile the work list with one audit run and report the run; nothing else is stored."""
     site = component["name"]
     if hooks and hooks.get("before_commit"):
         hooks["before_commit"]()
     with store.Lock(root, site):
-        state, sha = load_state(root, site, now)
+        state, sha = load_state(root, site)
         rebased = sha != sha0
-        prev = state["last_run"]["report"] if state["last_run"] else None
-        result = {}
-        # a decision made meanwhile wins: only findings still approved and open count as applied
-        still = tuple(i for i in applied if any(x["id"] == i and x["status"] == "approved" and not x["resolution"] for x in state["findings"]))
-
-        def compose(report_name):
-            work = wl.snapshot_copy(state)
-            applied_files = applied_info["files"] if applied_info else []
-            changes = wl.reconcile(work, run, now=now, report=report_name, proposals=proposals, editorial=editorial,
-                                   applied=still, root=root, site_path=component["path"], verify_fn=make_verify(root),
-                                   applied_files=applied_files)
-            work["last_run"]["status"] = run["status"]
-            result["state"], result["changes"] = work, changes
-            return render_report(component=component, run=run, mode=mode, now=now, report_name=report_name, state=work,
-                                 changes=changes, prev=prev, applied_info=applied_info, rebased=rebased)
-
-        report_path, report_name = store.write_snapshot(root, site, stamp_of(now), compose, (hooks or {}).get("before_link"))
-        written.append(report_path)
-        new_state = result["state"]
-        text = wl.render(new_state)
+        # a decision made meanwhile wins: only findings still approved count as applied
+        still = tuple(i for i in applied if any(x["id"] == i and x["status"] == "approved" for x in state["findings"]))
+        changes, done = wl.reconcile(state, run, now=now, proposals=proposals, editorial=editorial, applied=still, root=root,
+                                     site_path=component["path"], verify_fn=make_verify(root))
         if hooks and hooks.get("before_replace"):
             hooks["before_replace"]()
-        store.replace_worklist(root, site, text, sha)
-    wl_path = store.worklist_path(root, site)
-    counts = {s: sum(1 for f in new_state["findings"] if wl.section_of(f) == s) for s in ("open", "parked", "history")}
-    result_of_run = {"site": site, "status": run["status"], "exit_code": 0 if run["status"] in ("clean", "clean-with-warnings") else 1,
-            "report": str(report_path.relative_to(root)), "worklist": str(wl_path.relative_to(root)),
-            "checks": {f: {"complete": v["complete"], "exit": v["exit"], "reason": v["reason"]} for f, v in run["families"].items()},
-            "build_exit": run["build"]["exit"] if run["build"] else None,
-            "changes": {k: v for k, v in result["changes"].items() if v}, "counts": counts, "rebased": rebased,
-            "readonly_violations": run["changed"]}
-    failure = run_failure(component, run, root, str(report_path.relative_to(root)))
+        store.replace_worklist(root, site, wl.render(state), sha)
+    ordered = sorted(state["findings"], key=lambda f: f["id"])
+    sections = {s: [f for f in ordered if wl.section_of(f) == s] for s in ("open", "deferred", "rejected")}
+    result = {"site": site, "status": run["status"], "exit_code": 0 if run["status"] in ("clean", "clean-with-warnings") else 1,
+              "worklist": project_layout.optimize_relative(site),
+              "checks": {f: {"complete": v["complete"], "exit": v["exit"], "reason": v["reason"]} for f, v in run["families"].items()},
+              "build_exit": run["build"]["exit"] if run["build"] else None,
+              "changes": {k: v for k, v in changes.items() if v},
+              "new": [wl.view(f) for f in sections["open"] if f["id"] in changes["new"]],
+              "open": [wl.view(f) for f in sections["open"] if f["id"] not in changes["new"]],
+              "deferred": [wl.view(f) for f in sections["deferred"]],
+              "done": [{"id": f["id"], "title": f["title"], "location": f["location"]} for f in done],
+              "counts": {s: len(v) for s, v in sections.items()},
+              "rebased": rebased, "readonly_violations": run["changed"],
+              "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
+              "manual_checks": list(MANUAL), "limits": NOT_COVERED}
+    if applied_info:
+        result["applied"] = applied_info
+    failure = run_failure(component, run, root)
     if failure:                      # incomplete or readonly-violated: the finished message is added where it is printed (R7)
         if run["changed"]:
-            failure.kept = ("approved_files_changed" if mode == "apply" else "files_changed_report", {})
+            failure.kept = ("approved_files_changed" if mode == "apply" else "files_changed_list", {})
         else:
-            failure.kept = ("approved_written" if mode == "apply" else "report_written", {})
-        result_of_run["code"], result_of_run["failure"] = failure.code, failure
-    return result_of_run
+            failure.kept = ("approved_written" if mode == "apply" else "list_written", {})
+        result["code"], result["failure"] = failure.code, failure
+    return result
 
 
-def run_failure(component: dict, run: dict, root: Path, report: str):
+def run_failure(component: dict, run: dict, root: Path):
     """The failure of a run that could not vouch for the site; None for a run with a result (findings are data)."""
-    site = component["name"]
+    site, folder = component["name"], str(root / component["path"])
     if run["status"] == "readonly-violated":
         return Failure('AUDIT_CHANGED_FILES', path=", ".join(run["changed"]), stopped=True)
     if run["status"] != "incomplete":
@@ -387,16 +316,15 @@ def run_failure(component: dict, run: dict, root: Path, report: str):
         first = run["prereq"][0].failure
         return Failure(first.code, **first.facts)
     if not run["build"] or run["build"]["exit"] != 0 or not (root / component["path"] / "dist").is_dir():
-        return Failure('AUDIT_BUILD_FAILED', site=site, report=report)
+        return Failure('AUDIT_BUILD_FAILED', site=site, path=folder)
     family = next(name for name, result in run["families"].items() if not result["complete"])
-    return Failure('AUDIT_CHECK_INCOMPLETE', value=website_messages.term(family), site=site, report=report)
+    return Failure('AUDIT_CHECK_INCOMPLETE', value=website_messages.term(family), site=site, path=folder, script=dict(CHECKS)[family])
 
 
 # ------------------------------------------------------------------ decide / apply / show
 
-def do_decide(root: Path, component: dict, ids, status, *, reason=None, change=False, now=None, hooks=None) -> dict:
+def do_decide(root: Path, component: dict, ids, status, *, reason=None, change=False, hooks=None) -> dict:
     root = root.resolve()
-    now = now or datetime.now().astimezone()
     site = component["name"]
     store.site_root(root, site)
     with store.Lock(root, site):
@@ -404,18 +332,16 @@ def do_decide(root: Path, component: dict, ids, status, *, reason=None, change=F
         if text is None:
             raise Failure('NO_WORKLIST', site=site)
         state = wl.parse(text, site)
-        rev = state["rev"]
-        messages = wl.decide(state, ids, status, now=now, reason=reason, change=change)
+        messages = wl.decide(state, ids, status, reason=reason, change=change)
         if hooks and hooks.get("before_replace"):
             hooks["before_replace"]()
-        if state["rev"] != rev:
+        if wl.render(state) != text:
             store.replace_worklist(root, site, wl.render(state), sha)
     return {"site": site, "messages": messages}
 
 
-def do_propose(root: Path, component: dict, proposals: dict, *, now=None) -> dict:
+def do_propose(root: Path, component: dict, proposals: dict) -> dict:
     root = root.resolve()
-    now = now or datetime.now().astimezone()
     site = component["name"]
     store.site_root(root, site)
     with store.Lock(root, site):
@@ -423,7 +349,7 @@ def do_propose(root: Path, component: dict, proposals: dict, *, now=None) -> dic
         if text is None:
             raise Failure('NO_WORKLIST', site=site)
         state = wl.parse(text, site)
-        changes = wl.propose(state, proposals, now=now)
+        changes = wl.propose(state, proposals)
         if changes["proposal_changed"]:
             store.replace_worklist(root, site, wl.render(state), sha)
     return {"site": site, "changes": {k: v for k, v in changes.items() if v}}
@@ -466,15 +392,13 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
     # Approval check and source change happen under one lock, on the freshly read work list: a decision made
     # meanwhile (wont-do, deferred, new proposal) is seen before anything is written, and no decision is overwritten.
     with store.Lock(root, site):
-        state, _ = load_state(root, site, now)
+        state, _ = load_state(root, site)
         by_id = {f["id"]: f for f in state["findings"]}
         plan = []
         for fid in ids:
             f = by_id.get(fid)
             if f is None:
                 raise Failure('FINDING_UNKNOWN', value=fid)
-            if f["resolution"]:
-                raise Failure('FINDING_DONE', value=fid)
             if f["status"] != "approved":
                 raise Failure('APPLY_NOT_APPROVED', value=fid, status=website_messages.term(f["status"]))
             if f["approved_basis"] != wl.basis_hash(f):
@@ -509,7 +433,7 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
             for (s1, e1, _, id1, rel), (s2, e2, _, id2, _) in zip(items, items[1:]):
                 if s2 < e1:
                     raise Failure('APPLY_OVERLAP', first=id1, second=id2, path=rel)
-        exclude = f"{store.REPORTS.as_posix()}/{site}/"
+        exclude = own_files(site)
         s0 = source_state(root, exclude)
         contents = dict(originals)
         for path, items in spans.items():
@@ -557,25 +481,19 @@ def do_apply(root: Path, component: dict, ids, *, npm=None, now=None, hooks=None
         return do_audit(root, component, npm=npm, now=now, applied=tuple(ids), mode="apply",
                         applied_info={"ids": list(ids), "files": files, "diff": diff}, hooks=hooks)
     except Exception as error:                         # the source change is already on disk
-        kept = getattr(error, "kept", None)
-        if kept and kept[0] == "report_without_list":
-            error.kept = ("approved_and_report", kept[1])
-        else:
-            error.kept = ("approved_written", {})
+        error.kept = ("approved_written", {})
         raise
 
 
 def summarize(root: Path, component: dict) -> dict:
     site = component["name"]
-    now = datetime.now().astimezone()
-    text, sha = store.read_worklist(root.resolve(), site)
+    text, _ = store.read_worklist(root.resolve(), site)
     if text is None:
         return {"site": site, "worklist": None, "detail": "no work list yet"}
     state = wl.parse(text, site)
-    rows = lambda sec: [{"id": f["id"], "title": f["title"], "location": f["location"], "class": f["class"], "status": f["status"], "attention": f["attention"]}
-                        for f in sorted(state["findings"], key=lambda x: x["id"]) if wl.section_of(f) == sec]
-    return {"site": site, "worklist": f".project/reports/{site}/optimize.md", "rev": state["rev"], "last_run": state["last_run"],
-            "open": rows("open"), "parked": rows("parked"), "history": rows("history")}
+    rows = lambda sec: [wl.view(f) for f in sorted(state["findings"], key=lambda x: x["id"]) if wl.section_of(f) == sec]
+    return {"site": site, "worklist": project_layout.optimize_relative(site), "last_run": state["last_run"],
+            "open": rows("open"), "deferred": rows("deferred"), "rejected": rows("rejected")}
 
 
 # ------------------------------------------------------------------ CLI

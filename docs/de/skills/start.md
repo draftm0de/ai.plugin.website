@@ -48,6 +48,6 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 ## Liest und schreibt
 
-- **Liest:** das Manifest `.project/specs/website.json`, die gewählte Site und den Ablaufstand unter `.project/website/<site-id>/`. Die Statusabfrage selbst schreibt nichts.
-- **Schreibt:** den Ablaufstand unter `.project/website/<site-id>/`; bei der Umsetzung `src/pages/index.astro` (wie [`edit`](edit.md)). Alles andere schreibt der jeweils aufgerufene Skill.
+- **Liest:** das Manifest `.project/specs/website.json`, die gewählte Site und den Ablaufstand unter `.project/sites/<site-id>/`. Die Statusabfrage selbst schreibt nichts.
+- **Schreibt:** den Ablaufstand unter `.project/sites/<site-id>/`; bei der Umsetzung `src/pages/index.astro` (wie [`edit`](edit.md)). Alles andere schreibt der jeweils aufgerufene Skill.
 - **Beim ersten Mal:** die Sprache, in der er mit dir spricht, in `.project/operator.json`. Das ist nicht die Sprache der Website.

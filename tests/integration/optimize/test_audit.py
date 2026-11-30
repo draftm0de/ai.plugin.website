@@ -17,61 +17,79 @@ GOOD_B = "Metrics for service B: exposes runtime state so monitoring systems can
 
 
 class FirstAndRepeatedAudit(h.AuditCase):
-    def test_first_audit_creates_report_and_worklist_without_touching_the_site(self):
+    def test_first_audit_creates_only_the_work_list_without_touching_the_site(self):
         before = self.tracked_hashes()
         r = self.audit()
         self.assertEqual((r["status"], r["exit_code"]), ("clean-with-warnings", 0))
-        self.assertEqual(self.reports(), ["20261117-144400.md"])
+        self.assertEqual(r["worklist"], ".project/sites/fx.test/optimize.json")
+        self.assertEqual([p.name for p in self.state_dir().iterdir()], ["optimize.json"])
         self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-001", "SEO-002"])
+        self.assertEqual([f["id"] for f in r["new"]], ["SEO-001", "SEO-002"])
         self.assertEqual(self.tracked_hashes(), before)
         status = h.sh(self.root, "git", "status", "--porcelain")
-        self.assertEqual([l for l in status.splitlines() if ".project/reports" not in l], [])
+        self.assertEqual([l for l in status.splitlines() if ".project/" not in l], [])
         self.assertNotIn("package-lock", status)
         self.assertEqual(self.npm_calls(), ["run build", "run seo:check", "run a11y:check"])
         for f in self.state()["findings"]:
-            self.assertEqual(f["status"], "proposed")
-            self.assertEqual(f["class"], "warning")
+            self.assertEqual((f["status"], f["class"], f["recorded"]), ("proposed", "warning", "2026-11-17T14:44:00+01:00"))
 
-    def test_report_documents_time_mode_source_exit_codes_limits(self):
+    def test_the_run_result_documents_exit_codes_manual_points_and_limits(self):
         r = self.audit()
-        text = (self.root / r["report"]).read_text()
-        for needle in ["+0100", "UTC 2026-11-17T13:44:00Z", "`audit`", "source-files digest `", "| seo | `npm run seo:check` | 0 |", "| a11y |",
-                       "Read-only guard | passed", "Manual check points", "No Lighthouse", "SEO-001"]:
-            self.assertIn(needle, text)
+        self.assertEqual((r["build_exit"], r["checks"]["seo"]["exit"], r["checks"]["a11y"]["exit"]), (0, 0, 0))
+        self.assertIn("colour contrast", r["manual_checks"])
+        self.assertIn("No Lighthouse", r["limits"])
+        self.assertEqual(r["output"], {})
+        self.assertEqual(self.state()["last_run"]["at"], "2026-11-17T14:44:00+01:00")
 
-    def test_identical_second_audit_gives_new_report_same_ids_no_duplicates(self):
+    def test_repeated_audits_keep_ids_and_capture_date_and_do_not_grow_the_file(self):
         self.audit()
         self.decide(["SEO-001"], "approved")
         self.audit(minutes=1)
-        self.assertEqual(self.reports(), ["20261117-144400.md", "20261117-144500.md"])
-        s = self.state()
-        self.assertEqual([f["id"] for f in s["findings"]], ["SEO-001", "SEO-002"])
-        self.assertEqual(len(self.finding("SEO-001")["reports"]), 2)
-        self.assertEqual(s["last_run"]["changes"]["unchanged"], ["SEO-001", "SEO-002"])
-        self.assertEqual(self.finding("SEO-001")["first_found"]["report"], "optimize/20261117-144400.md")
-        self.assertEqual(self.finding("SEO-001")["last_checked"]["report"], "optimize/20261117-144500.md")
+        size = len(self.stored())
+        for i in range(2, 6):
+            r = self.audit(minutes=i)
+        self.assertEqual([p.name for p in self.state_dir().iterdir()], ["optimize.json"])
+        self.assertEqual(len(self.stored()), size)
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-001", "SEO-002"])
+        self.assertEqual(r["changes"]["unchanged"], ["SEO-001", "SEO-002"])
+        self.assertEqual(r["new"], [])
+        self.assertEqual([f["id"] for f in r["open"]], ["SEO-001", "SEO-002"])
+        self.assertEqual(self.finding("SEO-001")["recorded"], "2026-11-17T14:44:00+01:00")
 
     def test_decisions_survive_further_runs(self):
         self.audit()
-        self.decide(["SEO-001"], "approved", reason="ok")
+        self.decide(["SEO-001"], "approved")
         self.decide(["SEO-002"], "wont-do", reason="intentional")
         for i in (1, 2):
-            self.audit(minutes=i, proposals={"SEO-002": {"summary": "new idea", "proposed": "x"}})
+            r = self.audit(minutes=i, proposals={"SEO-002": {"summary": "new idea", "proposed": "x"}})
         a, b = self.finding("SEO-001"), self.finding("SEO-002")
         self.assertEqual((a["status"], b["status"]), ("approved", "wont-do"))
-        self.assertEqual(b["proposal"]["summary"], "Rewrite the description as one concrete sentence of 120-160 characters from facts already on the page; do not add keywords.")
-        self.assertEqual(a["decision_log"][-1]["reason"], "ok")
-        sections = wl.render(self.state())
-        self.assertIn("## Deferred and rejected", sections)
+        self.assertEqual(b["reason"], "intentional")
+        for dropped in ("proposal", "evidence", "priority"):
+            self.assertNotIn(dropped, b)
+        self.assertEqual((r["changes"]["rejected"], r["counts"]["rejected"], r["new"]), (["SEO-002"], 1, []))
+        self.assertNotIn("SEO-002", [x["id"] for x in r["open"] + r["deferred"]])
 
     def test_deferred_is_kept_and_wont_do_is_not_reproposed(self):
         self.audit()
         self.decide(["SEO-001"], "deferred")
         self.decide(["SEO-002"], "wont-do")
-        self.audit(minutes=1)
+        r = self.audit(minutes=1)
         s = {f["id"]: f for f in self.state()["findings"]}
         self.assertEqual((s["SEO-001"]["status"], s["SEO-002"]["status"]), ("deferred", "wont-do"))
-        self.assertEqual({wl.section_of(f) for f in s.values()}, {"parked"})
+        self.assertEqual([wl.section_of(s[i]) for i in sorted(s)], ["deferred", "rejected"])
+        self.assertEqual(([x["id"] for x in r["deferred"]], r["new"], r["open"]), (["SEO-001"], [], []))
+
+    def test_a_rejected_finding_is_reopened_before_it_can_be_approved(self):
+        self.audit(proposals={"seo.description-too-short|/a.html|": self.proposal_for(h.GOOD_A)})
+        self.decide(["SEO-001"], "wont-do")
+        with self.assertRaises(Failure) as ctx:
+            self.decide(["SEO-001"], "approved", change=True)
+        self.assertEqual(ctx.exception.code, "DECISION_REOPEN_FIRST")
+        self.decide(["SEO-001"], "proposed", change=True)
+        self.assertEqual(self.finding("SEO-001")["proposal"]["edits"], [])
+        self.audit(minutes=1, proposals={"SEO-001": self.proposal_for(h.GOOD_A)})
+        self.assertEqual(self.finding("SEO-001")["proposal"]["proposed"], h.GOOD_A)
 
 
 class DecisionRules(h.AuditCase):
@@ -88,7 +106,7 @@ class DecisionRules(h.AuditCase):
         self.assertEqual(self.finding("SEO-001")["status"], "approved")
         self.decide(["SEO-001"], "deferred", change=True, reason="later")
         self.assertEqual(self.finding("SEO-001")["status"], "deferred")
-        self.assertEqual([e["status"] for e in self.finding("SEO-001")["decision_log"]], ["proposed", "approved", "deferred"])
+        self.assertEqual(self.finding("SEO-001")["reason"], "later")
 
     def test_unknown_id_and_unknown_status(self):
         with self.assertRaises(Failure):
@@ -122,7 +140,7 @@ class ApplyAndRecheck(h.AuditCase):
         before = self.tracked_hashes()
 
         def rival():
-            self.decide(["SEO-001"], "wont-do", minutes=1, change=True)
+            self.decide(["SEO-001"], "wont-do", change=True)
 
         with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=2, hooks={"before_apply": rival})
@@ -131,13 +149,12 @@ class ApplyAndRecheck(h.AuditCase):
         self.assertEqual(self.finding("SEO-001")["status"], "wont-do")        # the rival decision survived
         self.assertEqual(self.npm_calls().count("run build"), 1)              # only the first audit built
 
-    def test_decision_during_the_recheck_is_not_overwritten(self):
+    def test_a_decision_during_the_recheck_does_not_keep_a_done_finding(self):
         self.decide(["SEO-001"], "approved")
-        rival = lambda: self.decide(["SEO-001"], "wont-do", minutes=1, change=True)
+        rival = lambda: self.decide(["SEO-001"], "wont-do", change=True)
         r = self.apply(["SEO-001"], minutes=2, hooks={"before_commit": rival})
-        f = self.finding("SEO-001")
-        self.assertEqual(f["status"], "wont-do")
-        self.assertIsNone(f["applied"])
+        self.assertEqual(r["changes"]["resolved"], ["SEO-001"])                 # the change is in the site: nothing is left to decide
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-002"])
 
     def test_apply_is_limited_to_the_approved_proposal_and_recheck_closes_it(self):
         self.decide(["SEO-001"], "approved")
@@ -149,20 +166,9 @@ class ApplyAndRecheck(h.AuditCase):
         self.assertEqual([p["description"] for p in data], [h.LONG, h.GOOD_A, h.SHORT_B])    # SEO-002 page untouched
         self.assertEqual((r["status"], r["exit_code"]), ("clean-with-warnings", 0))
         self.assertEqual(r["changes"]["resolved"], ["SEO-001"])
-        f = self.finding("SEO-001")
-        self.assertEqual(wl.section_of(f), "history")
-        self.assertEqual(f["status"], "approved")                                              # decision kept
-        self.assertEqual(f["resolution"]["via"], "apply")
-        self.assertIn("exit 0", f["resolution"]["evidence"])
-        self.assertEqual(f["resolution"]["changed_files"], ["sites/fx.test/src/content.json"])
-        self.assertEqual(wl.section_of(self.finding("SEO-002")), "open")
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("## Applied changes", report)
-        self.assertIn("Short one.", report)
-        text = (self.root / ".project/reports/fx.test/optimize.md").read_text()
-        open_part = text.split("## Done")[0]
-        self.assertNotIn("### SEO-001", open_part)
-        self.assertIn("### SEO-001", text.split("## Done")[1])
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-002"])             # done is removed entirely
+        self.assertEqual([x["id"] for x in r["done"]], ["SEO-001"])
+        self.assertIn("Short one.", r["applied"]["diff"])
 
     def test_apply_does_not_run_on_other_ids_or_without_a_mechanical_edit(self):
         self.decide(["SEO-001", "SEO-002"], "approved")
@@ -215,79 +221,73 @@ class ApplyAndRecheck(h.AuditCase):
         r = self.apply(["SEO-001"], minutes=1)
         self.assertEqual((r["status"], r["exit_code"], r["build_exit"]), ("incomplete", 1, 3))
         f = self.finding("SEO-001")
-        self.assertIsNone(f["resolution"])
         self.assertEqual(f["status"], "approved")
         self.assertIn("recheck of seo incomplete", f["attention"])
         self.assertEqual(r["changes"]["recheck_incomplete"], ["SEO-001"])
+        self.assertEqual(r["applied"]["files"], ["sites/fx.test/src/content.json"])
+        self.assertIn(h.GOOD_A, r["applied"]["diff"])
         # the old dist/ (built before the edit) would not report the finding any more, but must not count
         (self.site / "src" / "BREAK").unlink()
         r2 = self.audit(minutes=2)
         self.assertEqual(r2["changes"]["resolved"], ["SEO-001"])
-        self.assertEqual(self.finding("SEO-001")["resolution"]["via"], "apply")      # applied earlier, evidenced now
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-002"])
 
     def test_recheck_that_still_reports_the_problem_stays_open(self):
         self.audit(minutes=1, proposals={"SEO-001": self.proposal_for("Still short.")})    # proposed: replaced silently
-        self.decide(["SEO-001"], "approved", minutes=2)
+        self.decide(["SEO-001"], "approved")
         r = self.apply(["SEO-001"], minutes=3)
         self.assertEqual(r["changes"]["recheck_failed"], ["SEO-001"])
         f = self.finding("SEO-001")
-        self.assertIsNone(f["resolution"])
         self.assertEqual(f["status"], "approved")
         self.assertIn("still reports it", f["attention"])
         self.assertEqual(wl.section_of(f), "open")
 
-    def test_manual_applied_flag_requires_approved_open_finding(self):
+    def test_manual_applied_flag_requires_approved_finding(self):
         with self.assertRaises(Failure):
             self.audit(minutes=1, applied=("SEO-001",))
         self.decide(["SEO-001"], "approved")
         self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}])
         r = self.audit(minutes=2, applied=("SEO-001",))
         self.assertEqual(r["changes"]["resolved"], ["SEO-001"])
-        self.assertEqual(self.finding("SEO-001")["resolution"]["via"], "apply")
+        self.assertEqual([x["id"] for x in r["done"]], ["SEO-001"])
 
 
-class ExternalFixAndReappearance(h.AuditCase):
-    def test_fix_outside_optimize_is_taken_over_only_with_complete_evidence(self):
+class DoneIsRemoved(h.AuditCase):
+    GOOD = [{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}]
+
+    def test_a_finding_is_removed_only_with_complete_evidence(self):
         self.audit()
-        self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}], commit=True)
+        self.set_content(self.GOOD, commit=True)
         (self.site / "src" / "BREAK").write_text("")
         r = self.audit(minutes=1)
         self.assertEqual(r["status"], "incomplete")
-        self.assertEqual(wl.section_of(self.finding("SEO-001")), "open")          # absence in an incomplete run is no evidence
-        self.assertEqual(r["changes"].get("kept"), ["SEO-001", "SEO-002"])
+        self.assertEqual(r["changes"].get("kept"), ["SEO-001", "SEO-002"])      # absence in an incomplete run is no evidence
+        self.assertEqual(len(self.state()["findings"]), 2)
         (self.site / "src" / "BREAK").unlink()
         r = self.audit(minutes=2)
         self.assertEqual(r["changes"]["resolved"], ["SEO-001"])
-        f = self.finding("SEO-001")
-        self.assertEqual(f["resolution"]["via"], "external")
-        self.assertEqual(f["status"], "proposed")
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-002"])
+        self.assertNotIn(b"SEO-001", self.stored().split(b'"findings"')[1])
 
-    def test_reappearance_is_shown_and_returned_for_a_new_decision(self):
+    def test_a_problem_that_returns_is_a_new_finding_with_a_new_id(self):
         self.audit()
         self.decide(["SEO-001"], "approved")
-        good = [{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}]
-        self.set_content(good, commit=True)
+        self.set_content(self.GOOD, commit=True)
         self.audit(minutes=1)
-        self.assertEqual(wl.section_of(self.finding("SEO-001")), "history")
         self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": "Short again."}, {"url": "/b.html", "description": h.SHORT_B}], commit=True)
         r = self.audit(minutes=2)
-        self.assertEqual(r["changes"]["reappeared"], ["SEO-001"])
-        f = self.finding("SEO-001")
-        self.assertEqual(f["id"], "SEO-001")
-        self.assertEqual((f["status"], f["reappeared"], len(f["resolved_before"])), ("proposed", 1, 1))
-        self.assertEqual(wl.section_of(f), "open")
-        self.assertIn("reappeared", f["attention"])
+        self.assertEqual(r["changes"]["new"], ["SEO-003"])
+        self.assertEqual(self.finding("SEO-003")["status"], "proposed")
         self.assertEqual(len(self.state()["findings"]), 2)
-        self.assertTrue(any(e["status"] == "approved" for e in f["decision_log"]))     # earlier decision preserved in the log
 
-    def test_parked_finding_that_disappears_keeps_its_decision(self):
+    def test_deferred_and_rejected_findings_that_disappear_are_removed_too(self):
         self.audit()
         self.decide(["SEO-001"], "wont-do", reason="no")
-        self.set_content([{"url": "/", "description": h.LONG}, {"url": "/a.html", "description": h.GOOD_A}, {"url": "/b.html", "description": h.SHORT_B}], commit=True)
+        self.decide(["SEO-002"], "deferred")
+        self.set_content([{"url": "/", "description": h.LONG}], commit=True)
         r = self.audit(minutes=1)
-        self.assertEqual(r["changes"]["not_observed"], ["SEO-001"])
-        f = self.finding("SEO-001")
-        self.assertEqual((f["status"], f["not_observed"], wl.section_of(f)), ("wont-do", True, "parked"))
+        self.assertEqual(r["changes"]["resolved"], ["SEO-001", "SEO-002"])
+        self.assertEqual(self.state()["findings"], [])
 
 
 class ErrorsAndIncompleteRuns(h.AuditCase):
@@ -308,11 +308,9 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         r = self.audit(minutes=1)
         self.assertEqual((r["status"], r["exit_code"], r["build_exit"]), ("incomplete", 1, 3))
         self.assertEqual(self.npm_calls()[3:], ["run build"])                      # checks never ran on the stale dist/
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("| build | `npm run build` | 3 | FAILED |", report)
-        self.assertIn("stale dist/", report)
-        self.assertIn("build exploded", report)
-        self.assertNotIn("`clean`", report)
+        self.assertIn("stale dist/", r["checks"]["seo"]["reason"])
+        self.assertIn("build exploded", r["output"]["build"])
+        self.assertNotIn(b"build exploded", self.stored())                         # shown in the answer, never stored
         self.assertEqual({wl.section_of(f) for f in self.state()["findings"]}, {"open"})   # nothing closed
 
     def test_missing_dependencies_are_reported_not_installed(self):
@@ -320,9 +318,8 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         r = self.audit()
         self.assertEqual((r["status"], r["exit_code"]), ("incomplete", 1))
         self.assertEqual(self.npm_calls(), [])
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("never installs", report)
-        self.assertIn("npm ci", report)
+        self.assertIn("never installs", " ".join(r["prerequisites"]))
+        self.assertIn("npm ci", " ".join(r["prerequisites"]))
 
     def test_missing_lockfile_and_unignored_outputs_are_incomplete(self):
         (self.site / "package-lock.json").unlink()
@@ -331,7 +328,7 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         (self.site / ".gitignore").write_text("")
         r = self.audit(minutes=1)
         self.assertEqual(r["status"], "incomplete")
-        self.assertIn("not git-ignored", (self.root / r["report"]).read_text())
+        self.assertIn("not git-ignored", " ".join(r["prerequisites"]))
         self.assertEqual(self.npm_calls(), [])
 
     def test_missing_check_script_is_incomplete_not_clean(self):
@@ -354,7 +351,7 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         with mock.patch("shutil.which", return_value=None):
             r = a.do_audit(self.root, h.COMPONENT, now=self.now())
         self.assertEqual(r["status"], "incomplete")
-        self.assertIn("npm not found", (self.root / r["report"]).read_text())
+        self.assertIn("npm not found", r["prerequisites"][0])
 
     def test_readonly_violation_is_detected_listed_and_not_reverted(self):
         (self.site / "src" / "MUTATE").write_text("")
@@ -363,16 +360,15 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         self.assertEqual((r["status"], r["exit_code"]), ("readonly-violated", 1))
         self.assertIn("sites/fx.test/src/touched.txt", r["readonly_violations"])
         self.assertTrue((self.site / "src" / "touched.txt").read_text())            # not silently reverted
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("VIOLATED", report)
         self.assertTrue(all(wl.section_of(f) == "open" for f in self.state()["findings"]))
 
     def test_secrets_in_output_are_redacted(self):
         (self.site / "src" / "LEAK").write_text("")
+        (self.site / "src" / "BREAK").write_text("")
+        (self.site / "fx" / "build.sh").write_text("echo TOKEN=abc123secret; exit 3\n")
         r = self.audit()
-        text = (self.root / r["report"]).read_text()
-        self.assertNotIn("abc123secret", text)
-        self.assertIn("TOKEN=<redacted>", text)
+        self.assertNotIn("abc123secret", json.dumps(r, default=str))
+        self.assertIn("TOKEN=<redacted>", r["output"]["build"])
 
     def test_audit_never_runs_install_or_ci(self):
         self.audit()
@@ -395,7 +391,17 @@ class Editorial(h.AuditCase):
         self.set_content([{"url": "/", "description": h.LONG + " for operators"}, {"url": "/a.html", "description": h.SHORT_A}, {"url": "/b.html", "description": h.SHORT_B}])
         r = self.audit(minutes=2)
         self.assertIn("ED-001", r["changes"]["resolved"])
-        self.assertIn("not any effect on rankings", self.finding("ED-001")["resolution"]["evidence"])
+        self.assertNotIn("ED-001", [f["id"] for f in self.state()["findings"]])
+
+    def test_a_rejected_suggestion_is_recognised_when_it_is_worded_differently(self):
+        first = self.item()
+        first["proposal"]["current"] = h.LONG
+        self.audit(editorial=[first])
+        self.decide(["ED-001"], "wont-do", reason="keep the lead")
+        again = dict(first, criterion="editorial.audience-in-lead", title="Address operators")
+        r = self.audit(minutes=1, editorial=[again])
+        self.assertEqual((r["changes"]["rejected"], r["changes"].get("new")), (["ED-001"], None))
+        self.assertEqual([f["id"] for f in self.state()["findings"] if f["family"] == "editorial"], ["ED-001"])
 
 
     def _approved_editorial_with_source_fix(self):
@@ -405,7 +411,7 @@ class Editorial(h.AuditCase):
 
     def _assert_stays_open_and_approved(self, r, reason_part):
         f = self.finding("ED-001")
-        self.assertEqual((wl.section_of(f), f["status"], f["resolution"]), ("open", "approved", None))
+        self.assertEqual((wl.section_of(f), f["status"]), ("open", "approved"))
         self.assertNotIn("ED-001", r["changes"].get("resolved", []))
         return f
 
@@ -420,7 +426,6 @@ class Editorial(h.AuditCase):
         (self.site / "src" / "BREAK").unlink()
         r = self.audit(minutes=2)
         self.assertIn("ED-001", r["changes"]["resolved"])
-        self.assertEqual(self.finding("ED-001")["resolution"]["via"], "apply")
 
     def test_editorial_stays_open_when_prerequisites_are_missing(self):
         self._approved_editorial_with_source_fix()
@@ -451,7 +456,7 @@ class CliTests(h.AuditCase):
     def test_audit_decide_show_via_cli(self):
         code, out = self.run_cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 0, out)
-        self.assertEqual(json.loads(out)["counts"], {"open": 2, "parked": 0, "history": 1 - 1})
+        self.assertEqual(json.loads(out)["counts"], {"open": 2, "deferred": 0, "rejected": 0})
         code, out = self.run_cli("decide", "SEO-001", "--status", "approved", "--reason", "go")
         self.assertEqual(code, 0, out)
         code, out = self.run_cli("decide", "SEO-001", "--status", "wont-do")
@@ -476,21 +481,20 @@ class Propose(h.AuditCase):
     def test_propose_stores_drafts_without_a_new_audit_and_voids_changed_approvals(self):
         self.audit()
         import audit as a
-        r = a.do_propose(self.root, h.COMPONENT, {"SEO-001": self.proposal_for(h.GOOD_A)}, now=self.now(1))
+        r = a.do_propose(self.root, h.COMPONENT, {"SEO-001": self.proposal_for(h.GOOD_A)})
         self.assertEqual(r["changes"]["proposal_changed"], ["SEO-001"])
-        self.assertEqual(self.reports(), ["20261117-144400.md"])
         self.assertEqual(self.finding("SEO-001")["proposal"]["proposed"], h.GOOD_A)
         self.decide(["SEO-001"], "approved")
-        r = a.do_propose(self.root, h.COMPONENT, {"seo.description-too-short|/a.html|": self.proposal_for("A different text.")}, now=self.now(2))
+        r = a.do_propose(self.root, h.COMPONENT, {"seo.description-too-short|/a.html|": self.proposal_for("A different text.")})
         self.assertEqual(r["changes"]["approval_void"], ["SEO-001"])
         self.assertEqual(self.finding("SEO-001")["status"], "proposed")
         with self.assertRaises(Failure):
-            a.do_propose(self.root, h.COMPONENT, {"SEO-404": {"summary": "x"}}, now=self.now(3))
+            a.do_propose(self.root, h.COMPONENT, {"SEO-404": {"summary": "x"}})
 
     def test_propose_ignores_wont_do(self):
         self.audit()
         self.decide(["SEO-002"], "wont-do")
         import audit as a
-        r = a.do_propose(self.root, h.COMPONENT, {"SEO-002": self.proposal_for(h.GOOD_A, h.SHORT_B)}, now=self.now(1))
+        r = a.do_propose(self.root, h.COMPONENT, {"SEO-002": self.proposal_for(h.GOOD_A, h.SHORT_B)})
         self.assertEqual(r["changes"], {"ignored": ["SEO-002"]})
-        self.assertNotEqual(self.finding("SEO-002")["proposal"]["proposed"], h.GOOD_A)
+        self.assertNotIn("proposal", self.finding("SEO-002"))

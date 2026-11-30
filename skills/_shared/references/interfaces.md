@@ -25,8 +25,8 @@ Vocabulary: **implemented** = present in this repository's runtime; **planned** 
 | `node_modules/`, `package-lock.json` | site folder | no / **yes** | installation by the person or `setup --build/verify`; never by `preview`, `optimize`, `edit` |
 | `dist/`, `.astro/` and tool caches | site folder | no (ignored) | build |
 | npm cache and logs | the person's home | outside | any npm command |
-| optimize reports and work list | `.project/reports/<site>/optimize/<timestamp>.md`, `.project/reports/<site>/optimize.md` | yes | `optimize` only |
-| edit change | exactly `src/pages/index.astro` of a site of type `astro-static`; no other file (R14) | yes | `edit` on an explicit order; never `.project/reports/`, ownership record, manifest, rules, brand or check scripts, `package.json`, lockfile |
+| optimize work list (one file per site, no run reports) | `.project/sites/<site>/optimize.json` | yes | `optimize`; `setup` creates it empty and never overwrites it |
+| edit change | exactly `src/pages/index.astro` of a site of type `astro-static`; no other file (R14) | yes | `edit` on an explicit order; never `.project/sites/<site>/optimize.json`, ownership record, manifest, rules, brand or check scripts, `package.json`, lockfile |
 | optimize `apply` change | the single non-ignored project source file named by an approved, non-stale mechanical finding (search text occurs exactly once) | yes | `optimize apply` only (R13) |
 | edit backup | `<TMPDIR>/website-manager/<project hash>/edit-<site>-<UTC>/` | outside | `edit` |
 | preview ownership record and log | `<TMPDIR>/website-manager/<project hash>/` | outside | `preview` |

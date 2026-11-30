@@ -1,6 +1,6 @@
 # brief (reference)
 
-State: `.project/website/<site-id>/brief.json` (current), `brief-history/rNNN.json` (every saved revision, kept), `flow.json` (record). Written only by `flow.py`.
+State: `.project/sites/<site-id>/brief.json` (current), `brief-history/rNNN.json` (every saved revision, kept), `flow.json` (record). Written only by `flow.py`.
 
 ## Format (schema_version 1, strict; unknown keys are refused)
 ```

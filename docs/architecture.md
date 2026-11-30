@@ -41,13 +41,13 @@ snapshots. Git is not required or queried. `.gitignore` remains project configur
 for generated output. Private files and ignored directories are not snapshot inputs.
 
 The guided flow keeps its own versioned state per site in the selected project:
-`.project/website/<site-id>/` (flow record, brief, design revisions). `skills/_shared/scripts/site_common/flowstate.py`
+`.project/sites/<site-id>/` (flow record, brief, design revisions). `skills/_shared/scripts/site_common/flowstate.py`
 owns it and `skills/_shared/scripts/flow.py` is its only command line; the skills `start`, `brief` and
 `design` are instructions around that helper. Prototypes live outside `sites/`. The manifest is version 2 (`name` = site ID,
 optional `domain`); `site_common/consistency.py` checks it against the domain-dependent configuration by text only.
 The plugin has eight skills; `_shared` has no `SKILL.md`.
 
-Der geführte Ablauf hat einen eigenen versionierten Zustand je Site unter `.project/website/<site-id>/`; Prototypen liegen
+Der geführte Ablauf hat einen eigenen versionierten Zustand je Site unter `.project/sites/<site-id>/`; Prototypen liegen
 außerhalb von `sites/`. Das Manifest ist Version 2 (`name` = Site-ID, optionale `domain`). Das Plugin hat acht Skills.
 
 ## Prerequisites / Voraussetzungen

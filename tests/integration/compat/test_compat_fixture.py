@@ -87,11 +87,9 @@ class CompatFixtureTests(unittest.TestCase):
         # parsing the work list includes the byte comparison that rejects a list that "was edited by hand"
         worklist = self.read("optimize/scripts/audit.py", "show", "--site", SITE)
         self.assertEqual(worklist["last_run"]["status"], "errors")
-        decisions = {f["id"]: f["status"] for section in ("open", "parked") for f in worklist[section]}
+        decisions = {f["id"]: f["status"] for section in ("open", "deferred", "rejected") for f in worklist[section]}
         self.assertEqual(decisions, {"SEO-001": "approved", "SEO-002": "wont-do", "A11Y-001": "proposed", "ED-001": "deferred"})
-        self.assertEqual(worklist["history"], [])
         self.assertEqual([f["attention"] for f in worklist["open"]], [None, None])
-        self.assertTrue((self.root / ".project" / "reports" / SITE / worklist["last_run"]["report"]).is_file())
 
         # manifest, schema copy, ownership record and generated files: the identical request finds nothing to do
         plan = self.read("setup/scripts/site_setup.py", "plan", "create", SITE, "--type", "astro-static",

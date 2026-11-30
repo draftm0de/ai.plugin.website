@@ -64,7 +64,7 @@ class LinkCase(h.AuditCase):
             self.addCleanup(os.chmod, path, 0o755 if path.is_dir() else 0o644)
 
     def state(self):
-        return audit.source_state(self.root, ".project/reports/")
+        return audit.source_state(self.root, audit.own_files("fx.test"))
 
 
 class VersionedLinks(LinkCase):

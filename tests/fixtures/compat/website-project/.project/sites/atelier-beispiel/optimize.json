@@ -1,0 +1,133 @@
+{
+ "checksum": "9a4ca302e3c739fc3ce7ddcad85497b9f8b1c0d4cb7dd1fb8feb0a68c1d07f92",
+ "counters": {
+  "A11Y": 1,
+  "ED": 1,
+  "SEO": 2
+ },
+ "findings": [
+  {
+   "approved_basis": null,
+   "attention": null,
+   "class": "technical-error",
+   "criterion": "a11y.link-text-vague",
+   "detail": "mehr|#kurse",
+   "evidence": {
+    "message": "vague link text \"mehr\" (href=#kurse)",
+    "occurrences": 1
+   },
+   "family": "a11y",
+   "id": "A11Y-001",
+   "key": "a11y.link-text-vague|/|mehr|#kurse",
+   "location": "/",
+   "priority": {
+    "level": "high",
+    "reason": "check error"
+   },
+   "proposal": {
+    "edits": [],
+    "kind": "rule",
+    "summary": "Use descriptive link text."
+   },
+   "recorded": "2026-11-27T11:01:40+01:00",
+   "source_files": [
+    "sites/atelier-beispiel/src/pages/index.astro"
+   ],
+   "status": "proposed",
+   "title": "vague link text"
+  },
+  {
+   "approved_basis": null,
+   "attention": null,
+   "class": "editorial-suggestion",
+   "criterion": "editorial.course-details",
+   "detail": "",
+   "evidence": {
+    "message": "Die Startseite beschreibt keinen Kursablauf.",
+    "occurrences": 1
+   },
+   "family": "editorial",
+   "id": "ED-001",
+   "key": "editorial.course-details|/|",
+   "location": "/",
+   "priority": {
+    "level": "low",
+    "reason": "editorial"
+   },
+   "proposal": {
+    "edits": [],
+    "kind": "rule",
+    "summary": "Kurzen Abschnitt zum Ablauf ergänzen, Angaben vorher erfragen"
+   },
+   "reason": "Erst wenn der Ablauf feststeht.",
+   "recorded": "2026-11-27T11:01:40+01:00",
+   "source_files": [
+    "sites/atelier-beispiel/src/pages/index.astro"
+   ],
+   "status": "deferred",
+   "title": "Kursablauf fehlt"
+  },
+  {
+   "approved_basis": "8d64fe9b176aa846af82e9bec016bfb51c2b0f6ba4afe66469a2d3ec0e3b6856",
+   "attention": null,
+   "class": "warning",
+   "criterion": "seo.description-too-short",
+   "detail": "",
+   "evidence": {
+    "message": "description is short (48, aim for 120 to 160)",
+    "occurrences": 1
+   },
+   "family": "seo",
+   "id": "SEO-001",
+   "key": "seo.description-too-short|/|",
+   "location": "/",
+   "priority": {
+    "level": "medium",
+    "reason": "warning; the page is indexable and the description is the snippet candidate"
+   },
+   "proposal": {
+    "current": "Mit den Händen zur Ruhe kommen",
+    "edits": [],
+    "kind": "draft",
+    "proposed": "Töpferkurse und offene Werkstatt für Erwachsene, die in ruhiger Umgebung mit den Händen arbeiten und Neues ausprobieren möchten.",
+    "summary": "Beschreibung aus vorhandenen Fakten ausformulieren"
+   },
+   "recorded": "2026-11-27T11:01:40+01:00",
+   "source_files": [
+    "sites/atelier-beispiel/src/pages/index.astro"
+   ],
+   "status": "approved",
+   "title": "meta description is short"
+  },
+  {
+   "class": "warning",
+   "criterion": "seo.title-too-short",
+   "detail": "",
+   "family": "seo",
+   "id": "SEO-002",
+   "key": "seo.title-too-short|/|",
+   "location": "/",
+   "reason": "Der kurze Titel ist so gewollt.",
+   "recorded": "2026-11-27T11:01:40+01:00",
+   "status": "wont-do",
+   "title": "title is very short"
+  }
+ ],
+ "format": "website-manager-optimize-worklist",
+ "last_run": {
+  "at": "2026-11-27T11:01:40+01:00",
+  "families": {
+   "a11y": {
+    "complete": true,
+    "exit": 1
+   },
+   "seo": {
+    "complete": true,
+    "exit": 0
+   }
+  },
+  "status": "errors"
+ },
+ "site": "atelier-beispiel",
+ "version": 2
+}

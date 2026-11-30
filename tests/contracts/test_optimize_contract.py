@@ -31,13 +31,11 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(found, {"SKILL.md", "references/optimize.md", "scripts/audit.py", "scripts/findings.py", "scripts/store.py", "scripts/worklist.py"})
 
 
-    def test_work_list_text_and_format_markers_are_project_data(self):
-        """worklist.py renders the generated work list and compares it with the stored text. Its wording is part of the project data format (R21)."""
-        text = (SKILL / "scripts/worklist.py").read_text(encoding="utf-8")
-        for marker in ('FORMAT = "website-manager-optimize-worklist"', "<!-- website-manager-optimize:state sha256=", "<!-- website-manager-optimize:worklist v1",
-                       "authoritative status source for `/website-manager:optimize`"):
-            self.assertIn(marker, text)
-        self.assertIn("<!-- website-manager-optimize:report v1 site=", (SKILL / "scripts/audit.py").read_text(encoding="utf-8"))
+    def test_the_work_list_format_is_project_data_and_no_run_report_exists(self):
+        """The one file and its format marker are a project data interface (R21, R36)."""
+        layout = (ROOT / "skills/_shared/scripts/site_common/project_layout.py").read_text(encoding="utf-8")
+        for marker in ('FORMAT = "website-manager-optimize-worklist"', "VERSION = 2", 'OPTIMIZE = "optimize.json"'):
+            self.assertIn(marker, layout)
 
 
 class RuntimeHygieneTests(unittest.TestCase):
@@ -68,11 +66,11 @@ class RuntimeHygieneTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 for word in bad:
                     self.assertNotIn(word, text, (path.relative_to(ROOT), word))
-        # the skill call name appears exactly once in the runtime: inside the generated work-list text (data format, see above)
+        # the skill call name never appears in the runtime
         for path in SKILL.rglob("*"):
             if path.is_file():
                 n = path.read_text(encoding="utf-8").count("/website-manager:")
-                self.assertEqual(n, 1 if path.name == "worklist.py" else 0, path.relative_to(ROOT))
+                self.assertEqual(n, 0, path.relative_to(ROOT))
 
     def test_no_state_or_bytecode_in_the_installed_skill(self):
         self.assertEqual(list(SKILL.rglob("__pycache__")), [])
@@ -160,7 +158,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_skill_keeps_the_statuses_the_classes_and_the_manual_points(self):
         for needle in ("`proposed`, `approved`, `deferred`, `wont-do`", "Audit and decision never authorise `apply`", "readonly-violated", "incomplete",
-                       "**never** reported as clean", "reappeared", "are never reported as passed", "exactly once", "no symbolic link",
+                       "**never** reported as clean", "No run report and no history are stored", "not selected is never rejected", "are never reported as passed", "exactly once", "no symbolic link",
                        "no unversioned file", "Do not commit"):
             self.assertIn(needle, TEXT, needle)
 

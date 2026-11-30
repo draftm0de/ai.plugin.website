@@ -13,7 +13,7 @@ allowed-tools:
 
 > **Status (local development).** Works on the brief of an already set-up site only. Makes no design, writes no site file.
 
-> **Script location (binding).** The shared helper is `../_shared/scripts/flow.py` next to the **actually loaded** `SKILL.md` (one level up, folder `_shared/scripts`). Run it with the **website project** as working directory or `--root`. State lives only in that project (`.project/website/<site-id>/`); the plugin folder is read-only.
+> **Script location (binding).** The shared helper is `../_shared/scripts/flow.py` next to the **actually loaded** `SKILL.md` (one level up, folder `_shared/scripts`). Run it with the **website project** as working directory or `--root`. State lives only in that project (`.project/sites/<site-id>/`); the plugin folder is read-only.
 >
 > - **Claude:** the host replaces `${CLAUDE_SKILL_DIR}` with the folder of this `SKILL.md`; use it in double quotes.
 > - **Codex:** use the path of the loaded `SKILL.md` that the host gave you and form the absolute path `<folder of that SKILL.md>/../_shared/scripts/flow.py`. Do **not** run `${CLAUDE_SKILL_DIR}` as a shell variable.
@@ -51,7 +51,7 @@ A stop of the helper (`state: stop`, or a message on stderr) carries the finishe
 ## Steps
 
 1. Run `status`. It stops by itself when the website cannot be briefed yet: write its message unchanged and stop.
-2. Collect what is already known (the first request, an earlier brief revision in `.project/website/<site>/brief.json`). Never ask again for it.
+2. Collect what is already known (the first request, an earlier brief revision in `.project/sites/<site>/brief.json`). Never ask again for it.
 3. Ask short, bundled questions with a concrete proposal for each open topic; at most four questions at a time. Mark each field `confirmed` (the person said or accepted it), `proposed` (your suggestion, not yet accepted) or `open`.
 4. Propose two or three colour palettes with a one-sentence reason each (`palette_proposals`); the chosen palette goes into `fields.palette`.
 5. Write the brief to a scratch file (not into the site) and `brief-save` it after every round. Show the person a short summary that separates confirmed, proposed and open items.

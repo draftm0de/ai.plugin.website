@@ -507,31 +507,31 @@ CATALOGUE = {
         "{path} no longer is the result of this edit", "{path} nicht mehr das Ergebnis dieser Bearbeitung ist",
         "Please compare the file with the backup and order the change again",
         "Bitte vergleiche die Datei mit der Sicherung und beauftrage die Änderung neu"),
+    # ---- project layout
+    'PROJECT_EARLIER_FOLDER': _entry(
+        "{path} is the earlier place for the working files of your websites and is no longer read",
+        "{path} der frühere Ablageort für die Arbeitsdateien deiner Websites ist und nicht mehr gelesen wird",
+        "Please move its content to {new} yourself and remove the earlier folder",
+        "Bitte verschiebe seinen Inhalt selbst nach {new} und entferne den früheren Ordner"),
     # ---- optimize
     'REPORT_LINK': _entry(
-        "{path} is a symbolic link, and report paths must stay inside the project",
-        "{path} ein symbolischer Link ist und Berichtspfade im Projekt bleiben müssen",
+        "{path} is a symbolic link, and the working files must stay inside the project",
+        "{path} ein symbolischer Link ist und die Arbeitsdateien im Projekt bleiben müssen",
         "Please replace that link by a real folder yourself", "Bitte ersetze diesen Link selbst durch einen echten Ordner"),
     'SITE_NAME_UNUSABLE': _entry(
-        "the website name '{value}' cannot be used as a folder name for reports",
-        "der Website-Name '{value}' nicht als Ordnername für Berichte taugt", *_REPAIR_LIST),
+        "the website name '{value}' cannot be used as a folder name",
+        "der Website-Name '{value}' nicht als Ordnername taugt", *_REPAIR_LIST),
     'REPORT_NOT_FOLDER': _entry(
         "{path} exists but is not a folder", "{path} existiert, aber kein Ordner ist",
         "Please move that entry away yourself", "Bitte verschiebe diesen Eintrag selbst"),
     'REPORT_OUTSIDE': _entry(
-        "the report folder {path} would lie outside the project", "der Berichtsordner {path} außerhalb des Projekts läge",
+        "the folder {path} would lie outside the project", "der Ordner {path} außerhalb des Projekts läge",
         "Please remove the link that leads out of the project", "Bitte entferne den Link, der aus dem Projekt führt"),
-    'REPORT_NO_NAME': _entry(
-        "no free name is left for a new report in {path}", "in {path} kein Name mehr für einen neuen Bericht frei ist",
-        "Please wait a moment", "Bitte warte einen Moment"),
     'WORKLIST_UNREADABLE': _entry(
         "the work list {path} cannot be read", "die Arbeitsliste {path} nicht gelesen werden kann",
         "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
     'WORKLIST_DAMAGED': _entry(
         "the work list {path} is incomplete: it was damaged or edited", "die Arbeitsliste {path} unvollständig ist: sie wurde beschädigt oder bearbeitet",
-        "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
-    'WORKLIST_TRUNCATED': _entry(
-        "the work list {path} was edited or cut off", "die Arbeitsliste {path} bearbeitet oder abgeschnitten wurde",
         "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
     'WORKLIST_EDITED': _entry(
         "the work list {path} was edited by hand; no decision was overwritten",
@@ -570,17 +570,17 @@ CATALOGUE = {
     'FINDING_UNKNOWN': _entry(
         "there is no finding '{value}'", "es keinen Befund '{value}' gibt",
         "Please name a finding from the work list", "Bitte nenne einen Befund aus der Arbeitsliste"),
-    'FINDING_DONE': _entry(
-        "{value} is already done and part of the history", "{value} schon erledigt und Teil der Historie ist",
-        "Please choose an open finding; a finished one can be decided again only if it reappears",
-        "Bitte wähle einen offenen Befund; ein erledigter kann erst wieder entschieden werden, wenn er erneut auftritt"),
     'DECISION_NEEDS_CHANGE': _entry(
         "{value} is already {status}, and changing an earlier decision needs an explicit instruction",
         "{value} schon {status} ist und das Ändern einer früheren Entscheidung einen ausdrücklichen Auftrag braucht",
         "Please say explicitly that the decision should change (--change)",
         "Bitte sage ausdrücklich, dass die Entscheidung geändert werden soll (--change)"),
+    'DECISION_REOPEN_FIRST': _entry(
+        "{value} was rejected and its proposal was not kept", "{value} abgelehnt wurde und sein Vorschlag nicht aufbewahrt ist",
+        "Please reopen it first and approve the new proposal after you have seen it",
+        "Bitte öffne den Befund zuerst wieder und gib den neuen Vorschlag frei, nachdem du ihn gesehen hast"),
     'APPLIED_NOT_APPROVED': _entry(
-        "{value} is not an approved, open finding", "{value} kein freigegebener, offener Befund ist",
+        "{value} is not an approved finding", "{value} kein freigegebener Befund ist",
         "Please approve the proposal first", "Bitte gib zuerst den Vorschlag frei"),
     'APPLY_NOT_APPROVED': _entry(
         "{value} is {status}, not approved", "{value} nicht freigegeben, sondern {status} ist",
@@ -678,15 +678,18 @@ CATALOGUE = {
         "fix": {"en": "Please run this in the folder {path}, in a terminal, and review the new file",
                 "de": "Bitte führe dies im Ordner {path} in einem Terminal aus und prüfe die neue Datei"},
         "commands": ["npm install"]},
-    'AUDIT_BUILD_FAILED': _entry(
-        "the build of the website {site} failed or produced no output", "der Build der Website {site} fehlgeschlagen ist oder nichts erzeugt hat",
-        "Please look for the error of the build in {report} and repair it",
-        "Bitte sieh dir den Fehler des Builds in {report} an und behebe ihn"),
-    'AUDIT_CHECK_INCOMPLETE': _entry(
-        "the {value} of the website {site} could not be carried out or read",
-        "die {value} der Website {site} nicht ausgeführt oder gelesen werden konnte",
-        "Please look for the reason in {report} and repair it",
-        "Bitte sieh dir den Grund in {report} an und behebe ihn"),
+    'AUDIT_BUILD_FAILED': {
+        "cause": {"en": "the build of the website {site} failed or produced no output",
+                  "de": "der Build der Website {site} fehlgeschlagen ist oder nichts erzeugt hat"},
+        "fix": {"en": "Please run this in the folder {path}, in a terminal, and repair the error it shows",
+                "de": "Bitte führe dies im Ordner {path} in einem Terminal aus und behebe den angezeigten Fehler"},
+        "commands": ["npm run build"]},
+    'AUDIT_CHECK_INCOMPLETE': {
+        "cause": {"en": "the {value} of the website {site} could not be carried out or read",
+                  "de": "die {value} der Website {site} nicht ausgeführt oder gelesen werden konnte"},
+        "fix": {"en": "Please run this in the folder {path}, in a terminal, and repair the reason it shows",
+                "de": "Bitte führe dies im Ordner {path} in einem Terminal aus und behebe den angezeigten Grund"},
+        "commands": ["npm run {script}"]},
     'AUDIT_CHANGED_FILES': _entry(
         "the checks changed project files although they may only read: {path}",
         "die Prüfungen Projektdateien geändert haben, obwohl sie nur lesen dürfen: {path}",
@@ -870,10 +873,8 @@ CHANGED = {
     'not_restored': {"en": "These could not be restored: {paths}.", "de": "Folgendes konnte nicht wiederhergestellt werden: {paths}."},
     'registration_kept': {"en": "The written files and the entry in the website list stay.",
                           "de": "Die geschriebenen Dateien und der Eintrag in der Website-Liste bleiben erhalten."},
-    'report_written': {"en": "A report was written; no website file was changed.",
-                       "de": "Ein Bericht wurde geschrieben; keine Website-Datei wurde geändert."},
-    'report_without_list': {"en": "The report {path} was written; the work list was not updated.",
-                            "de": "Der Bericht {path} wurde geschrieben; die Arbeitsliste wurde nicht aktualisiert."},
+    'list_written': {"en": "The list of findings was updated; no website file was changed.",
+                     "de": "Die Liste der Befunde wurde aktualisiert; keine Website-Datei wurde geändert."},
     'approved_written': {"en": "The approved changes were written to the website.",
                          "de": "Die freigegebenen Änderungen wurden in die Website geschrieben."},
     'newer_kept': {"en": "Nothing was written over it; the newer content and the backup in {path} are kept.",
@@ -892,12 +893,10 @@ CHANGED = {
                   "de": "Ein Beenden-Signal wurde gesendet; der Server läuft vielleicht noch."},
     'lockfile_written': {"en": "npm wrote package-lock.json; installed packages and build output may have been created.",
                          "de": "npm hat package-lock.json geschrieben; installierte Pakete und Build-Ausgaben können entstanden sein."},
-    'files_changed_report': {"en": "A report was written; the changed files stay as they are.",
-                             "de": "Ein Bericht wurde geschrieben; die geänderten Dateien bleiben, wie sie sind."},
+    'files_changed_list': {"en": "The list of findings was updated; the changed files stay as they are.",
+                           "de": "Die Liste der Befunde wurde aktualisiert; die geänderten Dateien bleiben, wie sie sind."},
     'approved_files_changed': {"en": "The approved changes were written to the website; the other changed files stay as they are.",
                                "de": "Die freigegebenen Änderungen wurden in die Website geschrieben; die anderen geänderten Dateien bleiben, wie sie sind."},
-    'approved_and_report': {"en": "The approved changes were written to the website and the report {path} was written; the work list was not updated.",
-                            "de": "Die freigegebenen Änderungen wurden in die Website geschrieben und der Bericht {path} angelegt; die Arbeitsliste wurde nicht aktualisiert."},
     'earlier_unknown': {"en": "This call changed nothing; whether the edit changed the page before is not known.",
                         "de": "Dieser Aufruf hat nichts geändert; ob die Bearbeitung die Seite vorher geändert hat, ist nicht bekannt."},
     'written': {"en": "These were already written: {paths}.", "de": "Folgendes wurde bereits geschrieben: {paths}."},

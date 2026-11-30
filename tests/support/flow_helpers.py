@@ -68,7 +68,7 @@ def page_b(extra="", lang="de", primary="#2f6f5e"):
 
 
 def write_variants(root, revision, a=None, b=None, names=("A", "B")):
-    folder = root / ".project/website" / SITE / "design" / f"r{revision:03d}"
+    folder = root / ".project/sites" / SITE / "design" / f"r{revision:03d}"
     folder.mkdir(parents=True, exist_ok=True)
     pages = {"A": a if a is not None else page_a(), "B": b if b is not None else page_b()}
     for name in names:

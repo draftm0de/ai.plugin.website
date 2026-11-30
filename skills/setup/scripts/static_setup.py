@@ -20,7 +20,7 @@ from pathlib import Path
 
 import website_messages
 from messages_base import Failure
-from site_common import project_files
+from site_common import project_files, project_layout
 import manifest
 import ownership
 import scratch
@@ -378,10 +378,12 @@ def _plan(opts, plan):
     defaults = config["defaults"]
     site, domain, site_type, cfg, aliases = _validate_inputs(opts, config)
     root = check_root(opts.root)
+    project_layout.require_current_layout(root)
     plan.root, plan.type_cfg = root, cfg
     sites_dir = check_rel_dir(opts.sites_dir or defaults["sites_dir"], "--path")
     check_no_symlink(root, sites_dir.split("/") + [site], "site path")
     check_no_symlink(root, [".project", "specs"], ".project/specs")
+    check_no_symlink(root, [*project_layout.BASE.parts, site], "website state folder")
     for leaf in (".gitignore", defaults["tmp_dir"]):
         if (root / leaf).is_symlink():
             raise Failure('PATH_IS_LINK', path=str(root / leaf))
@@ -504,6 +506,11 @@ def _plan(opts, plan):
         plan.change(".gitignore", "modify" if gitignore.exists() else "create", f"adds {tmp_dir}/")
     if schema_write:
         writes.append(schema_write)
+    optimize_rel = project_layout.optimize_relative(site)
+    if not (root / optimize_rel).exists() and not (root / optimize_rel).is_symlink():      # never overwritten, never recorded as managed
+        writes.append(Write(root / optimize_rel, project_layout.render_optimize(project_layout.new_optimize(site)).encode("utf-8"),
+                            "file", "empty optimize file"))
+        plan.change(optimize_rel, "create", "empty optimize file")
     new_record = copy.deepcopy(record)
     if schema_write:
         new_record["project_files"][schema_file.relative_to(root).as_posix()] = {"sha256": ownership.sha256(new_bytes),
@@ -530,6 +537,7 @@ def _plan_set_domain(opts, plan):
         raise Ask('ASK_DOMAIN')
     domain = validate.check_domain(opts.domain)
     root = check_root(opts.root)
+    project_layout.require_current_layout(root)
     plan.root = root
     manifest_file, schema_file = manifest.files(root)
     plan.manifest_file = manifest_file
@@ -969,6 +977,7 @@ def verify(opts, runner=None) -> dict:
         config = validate.load_config(opts.context.templates("setup"))
         domain = validate.check_site_id(opts.site)    # the site ID (the manifest name)
         root = check_root(opts.root)
+        project_layout.require_current_layout(root)
         manifest_file, schema_file = manifest.files(root)
         if not manifest_file.is_file():
             raise Failure('NOT_REGISTERED', site=domain, path=str(manifest_file))

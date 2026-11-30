@@ -37,5 +37,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the manifest, the selected site and the saved brief.
-- **Writes:** `.project/website/<site-id>/brief.json`, every saved version under `brief-history/` and the flow state `flow.json`. No file of the website.
+- **Writes:** `.project/sites/<site-id>/brief.json`, every saved version under `brief-history/` and the flow state `flow.json`. No file of the website.
 - **On first use:** your operator language in `.project/operator.json`.

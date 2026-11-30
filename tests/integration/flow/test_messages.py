@@ -86,8 +86,8 @@ class BlockedStatusTests(unittest.TestCase):
 
     def test_a_damaged_project_state_also_for_brief(self):
         root = f.project()
-        record = root / ".project/website" / f.SITE / "flow.json"
-        record.parent.mkdir(parents=True)
+        record = root / ".project/sites" / f.SITE / "flow.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text("{broken")
         for skill in ("start", "brief"):
             step, code, first = self.blocked(root, "--site", f.SITE, skill=skill)
@@ -149,7 +149,7 @@ class MessageTests(unittest.TestCase):
             code = flow.main(["brief-save", "--root", str(root), "--site", f.SITE, "--file", str(document)], out, io.StringIO())
         report = json.loads(out.getvalue())
         self.assertEqual((code, report["state"]), (1, "stop"), report)
-        history = root / ".project" / "website" / f.SITE / "brief-history" / "r001.json"
+        history = root / ".project" / "sites" / f.SITE / "brief-history" / "r001.json"
         self.assertTrue(history.is_file())
         self.assertIn(f"These were already written: {history}.", report["message"])
 

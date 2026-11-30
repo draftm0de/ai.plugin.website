@@ -32,7 +32,7 @@ class EntryAndStatusTests(unittest.TestCase):
         self.assertEqual((first["setup"]["state"], first["next_step"], first["brief"]["state"]), ("complete", "brief", "missing"))
         self.assertEqual(status(root), first)
         self.assertEqual(h.snapshot(root), before)
-        self.assertFalse((root / ".project/website").exists())
+        self.assertEqual([p.name for p in (root / ".project/sites" / SITE).iterdir()], ["optimize.json"])      # as setup left it
 
     def test_domainless_project_is_complete_and_continues(self):
         root = f.project(domain=None)
@@ -82,7 +82,7 @@ class BriefTests(unittest.TestCase):
         self.assertEqual(status(self.root)["brief"]["revision"], 2)
         self.assertEqual(flowstate.brief_confirm(self.root, SITE, "Ja")["state"], "confirmed")
         self.assertEqual(status(self.root)["next_step"], "design")
-        self.assertTrue((self.root / ".project/website" / SITE / "brief-history/r001.json").is_file())
+        self.assertTrue((self.root / ".project/sites" / SITE / "brief-history/r001.json").is_file())
 
     def test_confirmation_needs_an_explicit_statement(self):
         flowstate.brief_save(self.root, SITE, f.brief())
@@ -108,7 +108,7 @@ class BriefTests(unittest.TestCase):
     def test_operator_language_and_website_language_are_separate(self):
         flowstate.brief_save(self.root, SITE, f.brief(site_language=f.field("en")))
         self.assertFalse((self.root / ".project/operator.json").exists())
-        self.assertEqual(json.loads((self.root / ".project/website" / SITE / "brief.json").read_text())["fields"]["site_language"]["value"], "en")
+        self.assertEqual(json.loads((self.root / ".project/sites" / SITE / "brief.json").read_text())["fields"]["site_language"]["value"], "en")
 
 
 class DesignTests(unittest.TestCase):
@@ -128,7 +128,7 @@ class DesignTests(unittest.TestCase):
         result = flowstate.design_register(root, SITE, 1)
         self.assertEqual((result["state"], result["variants"]), ("registered", ["A", "B"]))
         self.assertEqual(h.sub(h.snapshot(root), "sites"), site_before)         # existing start page and site untouched
-        folder = root / ".project/website" / SITE / "design/r001"
+        folder = root / ".project/sites" / SITE / "design/r001"
         self.assertTrue((folder / "index.html").is_file())
         self.assertIn('src="A.html"', (folder / "index.html").read_text())
         self.assertEqual(status(root)["next_step"], "design-choose")
@@ -138,7 +138,7 @@ class DesignTests(unittest.TestCase):
         root = f.with_variants()
         for p in (root / "sites" / SITE).rglob("*"):
             self.assertNotIn("design", p.relative_to(root / "sites" / SITE).parts[:1])
-        self.assertNotIn("sites", (root / ".project/website" / SITE / "design/r001").relative_to(root).parts)
+        self.assertEqual((root / ".project/sites" / SITE / "design/r001").relative_to(root).parts[0], ".project")
 
     def test_one_variant_or_a_colour_change_is_not_two_directions(self):
         root = f.confirmed_project()
@@ -177,7 +177,7 @@ class DesignTests(unittest.TestCase):
 
     def test_feedback_loop_creates_new_revisions_and_keeps_old_ones(self):
         root = f.with_variants()
-        before = (root / ".project/website" / SITE / "design/r001/B.html").read_bytes()
+        before = (root / ".project/sites" / SITE / "design/r001/B.html").read_bytes()
         with self.assertRaises(Failure):
             flowstate.design_new(CONTEXT, root, SITE)                                  # a new revision needs feedback first
         flowstate.design_feedback(root, SITE, "B gefällt mir, aber die Navigation links ist zu dunkel.")
@@ -188,7 +188,7 @@ class DesignTests(unittest.TestCase):
         flowstate.design_register(root, SITE, 2)
         derived = status(root)
         self.assertEqual((derived["design"]["latest"], derived["design"]["revisions"], derived["next_step"]), (2, 2, "design-choose"))
-        self.assertEqual((root / ".project/website" / SITE / "design/r001/B.html").read_bytes(), before)
+        self.assertEqual((root / ".project/sites" / SITE / "design/r001/B.html").read_bytes(), before)
 
     def test_repeated_registration_and_resume_do_not_duplicate(self):
         root = f.with_variants()
@@ -201,7 +201,7 @@ class DesignTests(unittest.TestCase):
 
     def test_registered_variant_changed_afterwards_is_damage_not_a_silent_edit(self):
         root = f.with_variants()
-        path = root / ".project/website" / SITE / "design/r001/A.html"
+        path = root / ".project/sites" / SITE / "design/r001/A.html"
         path.write_text(path.read_text() + "<!-- edited -->")
         derived = status(root)
         self.assertEqual(derived["design"]["state"], "damaged")
@@ -299,7 +299,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         page = f.index_path(root)
         flowstate.implement_start(CONTEXT, root, SITE)
         flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
-        designs = {str(p): p.read_bytes() for p in (root / ".project/website" / SITE / "design").rglob("*") if p.is_file()}
+        designs = {str(p): p.read_bytes() for p in (root / ".project/sites" / SITE / "design").rglob("*") if p.is_file()}
         written = page.read_bytes()
         flowstate.brief_save(root, SITE, f.brief(tone=f.field("sachlich und knapp")))
         derived = status(root)
@@ -308,7 +308,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         self.assertEqual(derived["design"]["state"], "stale")
         self.assertEqual(set(derived["stale"]), {"design", "approval", "implementation"})
         self.assertEqual(derived["next_step"], "brief")
-        self.assertEqual({str(p): p.read_bytes() for p in (root / ".project/website" / SITE / "design").rglob("*") if p.is_file()}, designs)
+        self.assertEqual({str(p): p.read_bytes() for p in (root / ".project/sites" / SITE / "design").rglob("*") if p.is_file()}, designs)
         self.assertEqual(page.read_bytes(), written)
         with self.assertRaises(Failure):
             flowstate.design_new(CONTEXT, root, SITE)                                    # needs the changed brief to be confirmed again
@@ -319,7 +319,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
 
     def test_exact_file_existence_proves_nothing(self):
         root = f.with_variants()
-        folder = root / ".project/website" / SITE / "design"
+        folder = root / ".project/sites" / SITE / "design"
         (folder / "r002").mkdir()
         (folder / "r002" / "A.html").write_text(f.page_a())
         (folder / "r002" / "B.html").write_text(f.page_b())
@@ -334,8 +334,8 @@ class DamageTests(unittest.TestCase):
                                ("not an object", b"[1]"), ("missing keys", json.dumps({"schema_version": 1, "site": SITE}).encode())):
             with self.subTest(label):
                 root = f.project()
-                path = root / ".project/website" / SITE / "flow.json"
-                path.parent.mkdir(parents=True)
+                path = root / ".project/sites" / SITE / "flow.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
                 derived = status(root)
                 self.assertEqual((derived["state"], derived["next_step"]), ("unreadable", "report-damaged-state"))
@@ -346,7 +346,7 @@ class DamageTests(unittest.TestCase):
 
     def test_brief_and_record_disagreeing_is_reported(self):
         root = f.confirmed_project()
-        path = root / ".project/website" / SITE / "brief.json"
+        path = root / ".project/sites" / SITE / "brief.json"
         path.unlink()
         self.assertEqual(status(root)["brief"]["state"], "damaged")
         self.assertEqual(status(root)["next_step"], "report-damaged-state")
@@ -354,8 +354,10 @@ class DamageTests(unittest.TestCase):
     def test_symlinks_in_the_state_area_are_never_followed(self):
         root = f.project()
         outside = Path(f.tempfile.mkdtemp())
-        (root / ".project/website").mkdir(parents=True)
-        (root / ".project/website" / SITE).symlink_to(outside)
+        folder = root / ".project/sites" / SITE
+        (folder / "optimize.json").unlink()
+        folder.rmdir()
+        folder.symlink_to(outside)
         with self.assertRaises(Failure):
             flowstate.brief_save(root, SITE, f.brief())
         self.assertEqual(list(outside.iterdir()), [])
@@ -379,7 +381,7 @@ class SkillPreconditionTests(unittest.TestCase):
         self.assertIn(str(page), report["message"])
         self.assertNotIn(":setup", report["message"])
         self.assertEqual(f.cli(root, "status", "--site", SITE, "--skill", "start")[0], 0)          # the entry only reports
-        self.assertFalse((root / ".project" / "website").exists())
+        self.assertEqual([p.name for p in (root / ".project" / "sites" / SITE).iterdir()], ["optimize.json"])
 
     def test_design_stops_without_a_confirmed_brief_and_brief_does_not(self):
         root = f.project()

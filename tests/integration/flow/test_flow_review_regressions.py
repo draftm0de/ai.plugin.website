@@ -19,7 +19,7 @@ def status(root):
 
 
 def record_path(root):
-    return root / ".project/website" / SITE / "flow.json"
+    return root / ".project/sites" / SITE / "flow.json"
 
 
 def mutate(root, fn):
@@ -114,7 +114,7 @@ class NestedStateValidationTests(unittest.TestCase):
     def test_a_brief_with_non_integer_revision_or_schema_version_is_damaged(self):
         root = f.project()
         flowstate.brief_save(root, SITE, f.brief())
-        path = root / ".project/website" / SITE / "brief.json"
+        path = root / ".project/sites" / SITE / "brief.json"
         for label, change in (("revision float", {"revision": 1.0}), ("revision bool", {"revision": True}), ("schema_version float", {"schema_version": 1.0}),
                               ("schema_version bool", {"schema_version": True}), ("revision null", {"revision": None})):
             with self.subTest(label):
@@ -149,7 +149,7 @@ class BriefAndHistoryTests(unittest.TestCase):
     def setUp(self):
         self.root = f.project()
         flowstate.brief_save(self.root, SITE, f.brief())
-        self.folder = self.root / ".project/website" / SITE
+        self.folder = self.root / ".project/sites" / SITE
 
     def test_damaged_existing_brief_is_diagnosed_and_not_overwritten(self):
         brief_file = self.folder / "brief.json"
@@ -223,11 +223,10 @@ class NewVersusIncompleteProjectTests(unittest.TestCase):
 
     def test_leftover_artifacts_without_a_manifest_are_not_a_new_project(self):
         leftovers = {
-            "flow state": lambda r: (r / ".project/website" / SITE).mkdir(parents=True),
+            "flow state": lambda r: (r / ".project/sites" / SITE).mkdir(parents=True),
             "site folder": lambda r: (r / "sites" / SITE / "src").mkdir(parents=True),
             "ownership record": lambda r: ((r / ".project/specs").mkdir(parents=True), (r / ".project/specs/website.managed.json").write_text("{}")),
             "schema copy only": lambda r: ((r / ".project/specs").mkdir(parents=True), (r / ".project/specs/website.schema.json").write_text("{}")),
-            "reports": lambda r: (r / ".project/reports/x").mkdir(parents=True),
         }
         for label, create in leftovers.items():
             with self.subTest(label):
@@ -365,7 +364,7 @@ class ImplementationResumptionTests(unittest.TestCase):
 
 class RegisteredArtifactIntegrityTests(unittest.TestCase):
     def folder(self, root):
-        return root / ".project/website" / SITE / "design/r001"
+        return root / ".project/sites" / SITE / "design/r001"
 
     def test_changed_or_missing_comparison_page_or_manifest_blocks_everything(self):
         for label, name in (("comparison page", "index.html"), ("revision manifest", "manifest.json")):

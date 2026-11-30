@@ -48,6 +48,6 @@ Invented example, not a recorded run:
 
 ## Reads and writes
 
-- **Reads:** the manifest `.project/specs/website.json`, the selected site and the flow state under `.project/website/<site-id>/`. The status query itself writes nothing.
-- **Writes:** the flow state under `.project/website/<site-id>/`; when implementing, `src/pages/index.astro` (as [`edit`](edit.md) does). Everything else is written by the skill it calls.
+- **Reads:** the manifest `.project/specs/website.json`, the selected site and the flow state under `.project/sites/<site-id>/`. The status query itself writes nothing.
+- **Writes:** the flow state under `.project/sites/<site-id>/`; when implementing, `src/pages/index.astro` (as [`edit`](edit.md) does). Everything else is written by the skill it calls.
 - **On first use:** the language it talks to you in, in `.project/operator.json`. That is not the language of the website.

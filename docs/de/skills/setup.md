@@ -68,7 +68,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** die Vorlagen und das Schema des Plugins, das Manifest, das Besitzprotokoll und den Site-Ordner.
-- **Schreibt bei `create`:** den Site-Ordner; den Eintrag im Manifest `.project/specs/website.json`; die Schemakopie `.project/specs/website.schema.json` (nur wenn sie fehlt oder unverändert von `setup` stammt); das Besitzprotokoll `.project/specs/website.managed.json` mit Prüfwerten der erzeugten Dateien; den Arbeitsordner `.tmp/` und die zugehörige Zeile in `.gitignore`. `adopt` schreibt dasselbe, aber keine Datei im Site-Ordner.
+- **Schreibt bei `create`:** den Site-Ordner; den Eintrag im Manifest `.project/specs/website.json`; die Schemakopie `.project/specs/website.schema.json` (nur wenn sie fehlt oder unverändert von `setup` stammt); das Besitzprotokoll `.project/specs/website.managed.json` mit Prüfwerten der erzeugten Dateien; den Arbeitsordner `.tmp/` und die zugehörige Zeile in `.gitignore`; den Ordner `.project/sites/<site-id>/` mit der leeren Arbeitsliste `optimize.json`. Gibt es noch den früheren Ordner `.project/website/`, stoppt das Plugin: verschiebe seinen Inhalt selbst nach `.project/sites/`. `adopt` schreibt dasselbe, aber keine Datei im Site-Ordner.
 - **Schreibt bei `verify` und `--build`:** `node_modules/`, `dist/`, `.astro/` und gegebenenfalls `package-lock.json`.
 - **Nie:** Commit, Push, Serverzugriff, Docker, globale Installationen, Änderungen außerhalb des Projekts.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

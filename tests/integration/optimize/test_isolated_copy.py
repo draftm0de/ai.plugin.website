@@ -93,7 +93,7 @@ class IsolatedCopy(h.AuditCase):
         code, out = self.call("show", "--root", str(self.root))
         self.assertNotEqual(code, 0)
         self.assertIn("site_common", out)
-        self.assertEqual(tree_snapshot(self.root).get(".project/reports"), None)
+        self.assertEqual(tree_snapshot(self.root).get(".project/sites"), None)
 
     def test_python_without_dash_B_would_write_bytecode_into_the_copy_which_is_why_the_call_form_requires_it(self):
         self.call("show", "--root", str(self.root), flags=("-I",))

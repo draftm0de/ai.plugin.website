@@ -140,9 +140,9 @@ class AuditCase(unittest.TestCase):
         import audit
         return audit.do_audit(self.root, COMPONENT, npm=str(self.npm), now=self.now(minutes), **kw)
 
-    def decide(self, ids, status, minutes=0, **kw):
+    def decide(self, ids, status, **kw):
         import audit
-        return audit.do_decide(self.root, COMPONENT, ids, status, now=self.now(minutes), **kw)
+        return audit.do_decide(self.root, COMPONENT, ids, status, **kw)
 
     def apply(self, ids, minutes=0, **kw):
         import audit
@@ -167,11 +167,17 @@ class AuditCase(unittest.TestCase):
 
     def tracked_hashes(self):
         import audit
-        return audit.source_state(self.root, ".project/reports/")["hashes"]
+        return audit.source_state(self.root, audit.own_files("fx.test"))["hashes"]
 
-    def reports(self):
-        d = self.root / ".project" / "reports" / "fx.test" / "optimize"
-        return sorted(p.name for p in d.glob("*.md")) if d.is_dir() else []
+    def state_dir(self):
+        return self.root / ".project" / "sites" / "fx.test"
+
+    def optimize_file(self):
+        return self.state_dir() / "optimize.json"
+
+    def stored(self):
+        """The bytes of the optimize file, None while there is none."""
+        return self.optimize_file().read_bytes() if self.optimize_file().is_file() else None
 
     def proposal_for(self, text_new, old=SHORT_A):
         return {"summary": "Rewrite the description", "kind": "draft", "current": old, "proposed": text_new,

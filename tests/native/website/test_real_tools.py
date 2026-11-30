@@ -128,7 +128,7 @@ class RealToolchainTests(unittest.TestCase):
         self.assertEqual(page.read_text(), original)
         self.assertEqual(data["checks"]["seo"]["exit"], 0)
         changed = [l[3:] for l in self.git("status", "--porcelain").splitlines()]
-        self.assertEqual([c for c in changed if not c.startswith(".project/reports/")], [f"sites/{DOMAIN}/src/pages/index.astro"])
+        self.assertEqual([c for c in changed if not c.startswith(".project/sites/")], [f"sites/{DOMAIN}/src/pages/index.astro"])
         self.git("add", "-A")
         self.commit("fixture: optimize apply")
 

@@ -2,7 +2,7 @@
 
 Status: confirmed
 
-Stand: 2026-11-20. Dieses Dokument beschreibt das bestätigte Soll des Plugins, keine Zusammenfassung des Codes. Der Nachweisstand steht nicht hier; offene, nicht belegte Punkte sind im Abschnitt „Nicht belegt (NOT RUN)“ benannt. Neue fachliche Details gelten erst nach ausdrücklicher Bestätigung als Soll.
+Stand: 2026-11-30. Dieses Dokument beschreibt das bestätigte Soll des Plugins, keine Zusammenfassung des Codes. Der Nachweisstand steht nicht hier; offene, nicht belegte Punkte sind im Abschnitt „Nicht belegt (NOT RUN)“ benannt. Neue fachliche Details gelten erst nach ausdrücklicher Bestätigung als Soll.
 
 ## Zweck
 
@@ -13,7 +13,7 @@ Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „We
 - `brief`: inhaltliche Richtung
 - `design`: Startseiten-Prototypen und Freigabe
 - `preview`: lokal ansehen
-- `optimize`: SEO- und Barrierefreiheits-Audit mit Berichten und Arbeitsliste
+- `optimize`: SEO- und Barrierefreiheits-Audit mit einer Arbeitsliste
 - `edit`: Startseite gestalten oder einen Text ändern
 - `publish`: ehrlicher Platzhalter
 
@@ -211,7 +211,7 @@ Test: tests/integration/setup/test_manifest_v2.py
 ## R21: Projektdatenformate
 
 Status: confirmed
-Acceptance: Das Manifest `.project/specs/website.json`, die Schemadatei (Plugin: `skills/_shared/resources/website.schema.json`, Projekt: `.project/specs/website.schema.json`, Verweis `"$schema": "./website.schema.json"`), das Besitzprotokoll `.project/specs/website.managed.json` sowie Berichte und Arbeitsliste unter `.project/reports/<site>/` samt Formatmarkern (`website-manager-optimize:*`) sind die einzigen Projektdatenformate; abgelehnt werden der Typ `astro` und die Felder `serve`, `registry`, `retention`, `dockerfile` mit konkretem Grund vor jedem Schreibzugriff, ohne Inferenz oder Migration; Manifest und Besitzprotokoll werden von `optimize` nie geschrieben, `edit` schreibt weder Manifest, Schemakopie, Besitzprotokoll noch Berichte.
+Acceptance: Das Manifest `.project/specs/website.json`, die Schemadatei (Plugin: `skills/_shared/resources/website.schema.json`, Projekt: `.project/specs/website.schema.json`, Verweis `"$schema": "./website.schema.json"`), das Besitzprotokoll `.project/specs/website.managed.json` sowie der Zustand je Site unter `.project/sites/<site>/` (R36) mit der Arbeitsliste `optimize.json` (Format `website-manager-optimize-worklist`, Version 2) sind die einzigen Projektdatenformate; abgelehnt werden der Typ `astro` und die Felder `serve`, `registry`, `retention`, `dockerfile` mit konkretem Grund vor jedem Schreibzugriff, ohne Inferenz oder Migration; Manifest und Besitzprotokoll werden von `optimize` nie geschrieben, `edit` schreibt weder Manifest, Schemakopie, Besitzprotokoll noch Arbeitsliste.
 Source: skills/_shared/scripts/site_common/manifest.py
 Source: skills/setup/scripts/ownership.py
 Test: tests/contracts/test_setup_contract.py
@@ -268,7 +268,7 @@ Test: tests/integration/flow/test_flow_review_regressions.py
 ## R8: setup – anlegen, planen, Besitzprotokoll
 
 Status: confirmed
-Acceptance: `setup create <site-id> --type astro-static` schreibt in einen fehlenden oder leeren `sites/<site-id>/` das vollständige statische Template (keine Docker-/Caddy-/Workflow-Dateien), registriert die Komponente, legt die Schema-Kopie nur bei Fehlen an, ergänzt `.tmp/` samt `.gitignore`-Eintrag und schreibt das Besitzprotokoll; `plan create|adopt` schreibt, installiert und baut nichts und liefert dasselbe Urteil wie der echte Lauf; identische Wiederholung ergibt `unchanged` ohne Schreibzugriff; Abweichungen, geänderte oder fehlende erzeugte Dateien und fremde Schema-Kopien ergeben `conflict` ohne Schreibzugriff; ein Schreibfehler stellt alle Dateien und die Registrierung wieder her (`failed-rolled-back`, sonst `failed-partial` mit Rest); Zustände und Exit-Codes: `created|adopted|verified|unchanged|planned` = 0, `needs-input` = 2, alles andere = 1.
+Acceptance: `setup create <site-id> --type astro-static` schreibt in einen fehlenden oder leeren `sites/<site-id>/` das vollständige statische Template (keine Docker-/Caddy-/Workflow-Dateien), registriert die Komponente, legt die Schema-Kopie nur bei Fehlen an, ergänzt `.tmp/` samt `.gitignore`-Eintrag, legt die leere Arbeitsliste `.project/sites/<site-id>/optimize.json` an (R36) und schreibt das Besitzprotokoll; `plan create|adopt` schreibt, installiert und baut nichts und liefert dasselbe Urteil wie der echte Lauf; identische Wiederholung ergibt `unchanged` ohne Schreibzugriff; Abweichungen, geänderte oder fehlende erzeugte Dateien und fremde Schema-Kopien ergeben `conflict` ohne Schreibzugriff; ein Schreibfehler stellt alle Dateien und die Registrierung wieder her (`failed-rolled-back`, sonst `failed-partial` mit Rest); Zustände und Exit-Codes: `created|adopted|verified|unchanged|planned` = 0, `needs-input` = 2, alles andere = 1.
 Source: skills/setup/scripts/site_setup.py
 Source: skills/setup/scripts/static_setup.py
 Source: skills/setup/scripts/ownership.py
@@ -319,10 +319,10 @@ Test: tests/contracts/test_preview_contract.py
 
 ## Skill optimize
 
-## R12: optimize – Audit, Berichte, Arbeitsliste
+## R12: optimize – Audit und Arbeitsliste
 
 Status: confirmed
-Acceptance: `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus, liest die echten Exit-Codes und vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`; der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt; geschrieben werden nur ein unveränderlicher Bericht unter `.project/reports/<site>/optimize/<Zeitstempel>.md` und die generierte Arbeitsliste `.project/reports/<site>/optimize.md`; Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt, redaktionelle Empfehlungen werden nie durch fehlende Prüfung geschlossen, manuelle Prüfpunkte stehen stets im Bericht und gelten nie als bestanden; Befunde behalten stabile IDs (Site + Kriterium + Ort), Entscheidungen bleiben über Läufe erhalten, wiedergekehrte Befunde erscheinen als `reappeared`; eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen; Symlinks im Berichtsbereich und unsichere Sitenamen werden abgelehnt; Tokenmuster in Werkzeugausgaben werden im Bericht geschwärzt.
+Acceptance: `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus, liest die echten Exit-Codes und vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`; der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt. Geschrieben wird ausschließlich die eine Arbeitsliste `.project/sites/<site>/optimize.json`; es gibt keine Laufberichte und keine Historie, und die Datei wächst nur mit der Zahl der nicht erledigten Befunde, nicht mit der Zahl der Läufe. Sie enthält nur Nicht-Erledigtes mit Status und Erfassungsdatum. Ein Befund, den eine vollständige Prüfung nach erfolgreichem Build nicht mehr meldet, wird unabhängig von seinem Status ganz entfernt; kehrt das Problem zurück, ist es ein neuer Befund mit neuer ID (IDs werden nie wiederverwendet). Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt; redaktionelle Empfehlungen werden nie durch fehlende Prüfung entfernt; manuelle Prüfpunkte stehen in jedem Laufergebnis und gelten nie als bestanden. Befunde behalten stabile IDs (Site + Kriterium + Ort; redaktionelle Empfehlungen zusätzlich über ihren Ausgangstext am selben Ort), Entscheidungen bleiben über Läufe erhalten. Ausgaben fehlgeschlagener Schritte und angewendete Änderungen stehen nur im Ergebnis des Laufs. Eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen; Symlinks im Ordner der Arbeitsliste und unsichere Sitenamen werden abgelehnt; Tokenmuster in Werkzeugausgaben werden geschwärzt.
 Source: skills/optimize/scripts/audit.py
 Source: skills/optimize/scripts/findings.py
 Source: skills/optimize/scripts/worklist.py
@@ -343,7 +343,7 @@ Test: tests/native/website/test_real_tools.py
 ## R13: optimize – Entscheidungen und Umsetzung
 
 Status: confirmed
-Acceptance: Befundstatus sind genau `proposed`, `approved`, `deferred`, `wont-do`; `decide` ändert nur die Entscheidung (keinen Site-Inhalt, keinen Build), eine bereits entschiedene Sache nur mit `--change`; `apply` setzt nur freigegebene, nicht veraltete Vorschläge mit mechanischem `edit` um (Suchtext genau einmal, nur in einer nicht ignorierten Projektdatei der Site; Pfade außerhalb der Site, `..`, absolute Pfade und Symlinks werden abgelehnt), lehnt alles andere ab, installiert nie und führt die vollständige Neuprüfung selbst aus; ein geänderter Vorschlag oder Ausgangstext macht die Freigabe ungültig; ein Befund wandert nur in die Historie, wenn ein vollständiger Lauf nach erfolgreichem Build ihn nicht mehr meldet, bei Fehlschlag oder unvollständiger Prüfung bleibt er offen und freigegeben mit Grund; fremde Änderungen im Projekt bleiben erhalten; Vorschläge erfinden keine Fakten, Quellen, Bewertungen oder strukturierten Daten für nicht sichtbare Inhalte und versprechen kein Ranking.
+Acceptance: Befundstatus sind genau `proposed`, `approved`, `deferred`, `wont-do`; `decide` ändert nur die Entscheidung (keinen Site-Inhalt, keinen Build), eine bereits entschiedene Sache nur mit `--change`; ein abgelehnter (`wont-do`) Befund wird nur noch so weit geführt, dass er wiedererkannt wird (ID, Titel, Ort, Status, Erfassungsdatum, Grund, Ausgangstext), erhält keinen neuen Vorschlag, wird nicht erneut vorgelegt und muss vor einer Freigabe wieder geöffnet werden; `apply` setzt nur freigegebene, nicht veraltete Vorschläge mit mechanischem `edit` um (Suchtext genau einmal, nur in einer nicht ignorierten Projektdatei der Site; Pfade außerhalb der Site, `..`, absolute Pfade und Symlinks werden abgelehnt), lehnt alles andere ab, installiert nie und führt die vollständige Neuprüfung selbst aus; ein geänderter Vorschlag oder Ausgangstext macht die Freigabe ungültig; ein Befund wird nur entfernt, wenn ein vollständiger Lauf nach erfolgreichem Build ihn nicht mehr meldet, bei Fehlschlag oder unvollständiger Prüfung bleibt er mit seinem Status und einem Grund; fremde Änderungen im Projekt bleiben erhalten; Vorschläge erfinden keine Fakten, Quellen, Bewertungen oder strukturierten Daten für nicht sichtbare Inhalte und versprechen kein Ranking.
 Source: skills/optimize/scripts/audit.py
 Source: skills/optimize/scripts/worklist.py
 Source: skills/optimize/references/optimize.md
@@ -383,7 +383,7 @@ Test: tests/contracts/test_edit_contract.py
 ## R15: edit – Schutz und Abschlussaussage
 
 Status: confirmed
-Acceptance: `begin` sichert einen Snapshot der nicht ignorierten, nicht privaten Projektdateien und das Original der Zieldatei bytegetreu in einem eigenen Sicherungsordner außerhalb von Projekt und installiertem Plugin (`<TMPDIR>/website-manager/<Projekthash>/`, Modus 0700, ein `TMPDIR` darin oder Symlinks im Bereich werden abgelehnt); `write` und `replace` schreiben atomar nur bei erwartetem Hash und weisen jeden anderen Pfad, Traversal und Symlinks ab; eine zwischenzeitlich geänderte, entfernte oder durch Symlink ersetzte Datei ergibt `conflict` ohne Überschreiben und ohne Lesen hinter dem Symlink; `check` führt `npm run build` und `npm run check` mit echten Exit-Codes aus, ist nur für den geprüften Inhalt gültig (spätere Änderung → `stale`), höchstens zwei Reparaturrunden, ein nicht startbares npm ergibt `not-run`; `finish` meldet `complete` nur nach bestandenem Build und Check für den aktuellen Inhalt und tatsächlich durchgeführter Sichtprüfung, sonst „technically checked, visual check open“ (auch wenn kein Browserwerkzeug verfügbar ist); die Sicherung wird nur im bestätigten Erfolgsfall und nur nach vollständiger Prüfung des gesamten eigenen Sicherungsbaums entfernt; Zustandsdatei, Besitzmarke und Originalsicherung werden nicht über Symlinks gelesen; bestehende uncommittete oder unversionierte Änderungen anderer bleiben unberührt (kein Stash, Reset oder Clean); `edit` installiert nie Abhängigkeiten, committet nie und schreibt nie unter `.project/reports/`, in Regeln, Marken-, Prüfskript-, `package.json`-, Lockfile-, Manifest-, Schema- oder Besitzprotokolldateien.
+Acceptance: `begin` sichert einen Snapshot der nicht ignorierten, nicht privaten Projektdateien und das Original der Zieldatei bytegetreu in einem eigenen Sicherungsordner außerhalb von Projekt und installiertem Plugin (`<TMPDIR>/website-manager/<Projekthash>/`, Modus 0700, ein `TMPDIR` darin oder Symlinks im Bereich werden abgelehnt); `write` und `replace` schreiben atomar nur bei erwartetem Hash und weisen jeden anderen Pfad, Traversal und Symlinks ab; eine zwischenzeitlich geänderte, entfernte oder durch Symlink ersetzte Datei ergibt `conflict` ohne Überschreiben und ohne Lesen hinter dem Symlink; `check` führt `npm run build` und `npm run check` mit echten Exit-Codes aus, ist nur für den geprüften Inhalt gültig (spätere Änderung → `stale`), höchstens zwei Reparaturrunden, ein nicht startbares npm ergibt `not-run`; `finish` meldet `complete` nur nach bestandenem Build und Check für den aktuellen Inhalt und tatsächlich durchgeführter Sichtprüfung, sonst „technically checked, visual check open“ (auch wenn kein Browserwerkzeug verfügbar ist); die Sicherung wird nur im bestätigten Erfolgsfall und nur nach vollständiger Prüfung des gesamten eigenen Sicherungsbaums entfernt; Zustandsdatei, Besitzmarke und Originalsicherung werden nicht über Symlinks gelesen; bestehende uncommittete oder unversionierte Änderungen anderer bleiben unberührt (kein Stash, Reset oder Clean); `edit` installiert nie Abhängigkeiten, committet nie und schreibt nie die Arbeitsliste `.project/sites/<site>/optimize.json`, in Regeln, Marken-, Prüfskript-, `package.json`-, Lockfile-, Manifest-, Schema- oder Besitzprotokolldateien.
 Source: skills/edit/scripts/edit.py
 Source: skills/edit/SKILL.md
 Source: skills/edit/references/edit.md
@@ -426,7 +426,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R31: brief
 
 Status: confirmed
-Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/website/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage.
+Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/sites/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage.
 Source: skills/brief/SKILL.md
 Source: skills/brief/references/brief.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -435,7 +435,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` erzeugt aus dem bestätigten Briefing mindestens zwei klar unterschiedliche Startseiten-Prototypen (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.project/website/<site-id>/design/rNNN/` außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
+Acceptance: `design` erzeugt aus dem bestätigten Briefing mindestens zwei klar unterschiedliche Startseiten-Prototypen (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.project/sites/<site-id>/design/rNNN/` außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -451,6 +451,25 @@ Source: skills/_shared/flows/gate.md
 Test: tests/integration/shared/test_gate.py
 Test: tests/contracts/test_gate_contract.py
 Test: tests/integration/compat/test_compat_fixture.py
+
+## R36: Zustandsordner je Site
+
+Status: confirmed
+Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Entwürfe, Ablaufstand, Arbeitsliste), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site legt der erste Lauf an, was er braucht. Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `optimize` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
+Source: skills/_shared/scripts/site_common/project_layout.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Source: skills/setup/scripts/static_setup.py
+Test: tests/integration/shared/test_project_layout.py
+Test: tests/integration/optimize/test_store.py
+
+## R37: optimize – Ergebnisanzeige und geführte Auswahl
+
+Status: confirmed
+Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Gibt es offene Entscheidungen, führt der Skill durch zwei Fragen: was umgesetzt werden soll und was nie umgesetzt werden soll, als Mehrfachauswahl, wo der Host das anbietet, sonst durch Nennen der IDs. Nicht Ausgewähltes bleibt offen und gilt nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
+Source: skills/optimize/SKILL.md
+Source: skills/optimize/scripts/audit.py
+Test: tests/integration/optimize/test_audit.py
+Test: tests/contracts/test_optimize_contract.py
 
 ## Bekannte Einschränkung: edit und setup
 

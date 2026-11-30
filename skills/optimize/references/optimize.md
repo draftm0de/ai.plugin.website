@@ -1,10 +1,10 @@
 # optimize: behaviour reference (Website plugin)
 
-Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
+Normative behaviour of the `optimize` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
 
 ## 1. Purpose
 
-Make SEO and accessibility of one site checkable, keep a durable record of every audit and one running work list of findings, propose improvements, and implement only what the person approved. Typical requests: "audit the SEO of the site", "why does the check warn about descriptions?", "what would you improve?", "fix the meta descriptions of the new pages", "check before we publish".
+Make SEO and accessibility of one site checkable, keep one work list of what is not done, propose improvements, and implement only what the person approved. Typical requests: "audit the SEO of the site", "why does the check warn about descriptions?", "what would you improve?", "fix the meta descriptions of the new pages", "check before we publish".
 
 ## 2. Modes and the approval flow
 
@@ -12,13 +12,13 @@ Entry point: `scripts/audit.py <audit|propose|decide|apply|show>`. Takes `--lang
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|
-| **audit** (default) | "check", "audit", "what is wrong", a bare "optimize" | read files, build into the git-ignored `dist/`, run the checks, write the snapshot report and update the work list (the report area only), store proposals | any change to `src/`, `public/`, content, metadata, design, rules, configuration, lockfiles; any commit; any install; any automatic repair |
+| **audit** (default) | "check", "audit", "what is wrong", a bare "optimize" | read files, build into the git-ignored `dist/`, run the checks, update the work list (that one file only), store proposals | any change to `src/`, `public/`, content, metadata, design, rules, configuration, lockfiles; any commit; any install; any automatic repair |
 | **decide** | "SEO-001 approve / defer / reject" | change the decision of named finding IDs in the work list | any site change; changing an earlier decision needs an explicit instruction (`--change`) |
 | **apply** | "implement SEO-001", "implement the approved points" | only findings that are `approved` with an unchanged proposal and starting point, only the file of the documented edit, then the automatic recheck | anything outside the approved scope; unapproved or stale proposals; an install; a commit |
 | **show** | "what is open?" | read and summarise the work list | every write |
 | **propose** | writing drafts | store proposals for existing findings (no new audit run) | every site change |
 
-An order that only says "optimize" is audit + proposals + work-list reconciliation. **Audit and decide never authorise apply.** Approval is bound to the **documented proposal and its starting point**; it is not a blanket permission and is not asked for again while both are unchanged. If either changed, the next run shows the deviation, resets the finding to `proposed` with an attention note and the person decides again. A finding gets a decision status only through `decide`; "done" is a recorded result of a passed recheck, not a status.
+An order that only says "optimize" is audit + proposals + work-list reconciliation. **Audit and decide never authorise apply.** Approval is bound to the **documented proposal and its starting point**; it is not a blanket permission and is not asked for again while both are unchanged. If either changed, the next run shows the deviation, resets the finding to `proposed` with an attention note and the person decides again. A finding gets a decision status only through `decide`; a done finding is removed, there is no status for it.
 
 Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 
@@ -26,7 +26,7 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 
 - `audit.py audit|propose|decide|apply|show [IDs] [--site] [--cwd] [--last] [--root] [--status] [--reason] [--change] [--proposals FILE] [--editorial FILE] [--applied IDs] [--npm PATH]`. The working directory (or `--root`) is the website project; the project is never searched for elsewhere.
 - Site: the shared resolver (named > working directory > only site > last used with confirmation > ask). The skill additionally runs `_shared/scripts/which_site.py` first with `--require-rules`: it stops with the finished message when `rules/seo.md` or `rules/accessibility.md` is missing. **The driver `audit.py` itself does not check them**, so the resolver call stays first.
-- The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything else: an invalid manifest or a removed type or field is a stop with the cause before a build, report, work list or lock exists.
+- The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything else: an invalid manifest or a removed type or field is a stop with the cause before a build, work list or lock exists.
 - Prerequisites of an audit and of `apply`: `npm` and Node 22.23.4 or newer (unless `--npm` names a tool); in the site folder `package.json` with a `build` script, `node_modules/` and `package-lock.json`; `dist/`, `node_modules/` and `.astro/` are git-ignored. A gap is reported (`incomplete`, a stop for `apply`) with the step for the person (for example `npm ci` in the site folder). **Nothing is ever installed**, not in the project and not in a copy; this holds for `apply` too.
 - Brand rules (`.project/brand/`) and the site's rules (`<site>/rules/seo.md`, `accessibility.md`) are read before writing any proposed text.
 
@@ -36,10 +36,10 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 |---|---|---|
 | `npm run build` | `dist/`, `.astro/`, tool caches (git-ignored) in the site; `package-lock.json` is versioned and is not touched | audit, apply |
 | `npm run seo:check`, `npm run a11y:check` | none | audit, apply |
-| report and work list | the report area only: `.project/reports/<site>/optimize/<timestamp>.md` (created exclusively, never overwritten) and `.project/reports/<site>/optimize.md` (replaced atomically under the lock file `.optimize.lock` in `.project/reports/<site>/`) | audit, propose, decide, apply |
+| work list | `.project/sites/<site>/optimize.json` only (replaced atomically under the lock file `.optimize.lock` beside it); no run report | audit, propose, decide, apply |
 | source edit | the one non-ignored project source file of the approved, non-stale mechanical edit (see section 7) | apply only |
 
-**Audit, decide, propose and show leave all project source files unchanged**, including `package-lock.json` and `.gitignore`. The driver compares the paths and SHA-256 hashes of non-ignored, non-private files before and after (the report area of the site excluded); a difference ends in `readonly-violated` with the list of changed files. Symlinks are recorded as link objects, never followed. Replacing a directory by a link is visible as removed source paths plus the new link; the target is never opened. Existing changes are audited as they were and kept. The skill never reverts a changed file (another cause is possible).
+**Audit, decide, propose and show leave all project source files unchanged**, including `package-lock.json` and `.gitignore`. The driver compares the paths and SHA-256 hashes of non-ignored, non-private files before and after (the work list and its lock excluded); a difference ends in `readonly-violated` with the list of changed files. Symlinks are recorded as link objects, never followed. Replacing a directory by a link is visible as removed source paths plus the new link; the target is never opened. Existing changes are audited as they were and kept. The skill never reverts a changed file (another cause is possible).
 
 ## 5. Results
 
@@ -53,7 +53,7 @@ Driver exit `0` only for `clean` and `clean-with-warnings`. "Passed", "built" or
 
 ## 6. Findings, classes, evidence, limits
 
-Every finding carries `id` (`SEO-001`, `A11Y-001`, `ED-001`; counters per site, never reused), `key` = criterion + location + detail (the identity: **site + criterion + location**, never message text or line number), class, criterion with rule reference, location, evidence (the latest check message, occurrence count), why, proposal (kind `draft`, `rule` or `opinion`; current text, proposed text, optional mechanical `edits`), priority with reason, method, limits, first found, last checked, report references, status, decision log, `approved_basis`, `attention`, resolution, earlier resolutions, `reappeared`, `applied`.
+A finding carries `id` (`SEO-001`, `A11Y-001`, `ED-001`; counters per site, never reused), `key` = criterion + location + detail (the identity: **site + criterion + location**, never message text or line number), class, criterion, location, title, status and `recorded` (when it was first recorded). While it is not rejected it also carries its source files, evidence (the latest check message, occurrence count), proposal (kind `draft`, `rule` or `opinion`; current text, proposed text, `edits`), priority, `approved_basis` and `attention`; the reason of a decision when one was given. A rejected (`wont-do`) finding drops all of the latter and keeps only the current text of its proposal, for recognition. The why and the rule reference of a criterion are not stored; `show` and the run result add them.
 
 Classes are never mixed:
 
@@ -63,42 +63,44 @@ Classes are never mixed:
 
 The adapter (`findings.py`) adds no criteria: it reads the output of the site's own check scripts, verifies shape and agreement with the real exit code, and maps each message to a stable criterion. An unknown shape is `unparsed` (the check is incomplete), an unknown message stays visible as `<family>.unclassified`. The site's check scripts are never edited, wrapped or filtered. A changed script format needs an adapter update.
 
-**Manual check points** are listed in every report and are **never** marked as passed by a script: colour contrast, keyboard path and visible focus, zoom/reflow at 200 %, screen-reader reading of headings and links, truthfulness of every claim on the page, hero-image alt decisions, legal pages (only the owner can do these), redirects/HTTPS/headers/404 status at the live server, Search Console / Bing Webmaster registration and DNS.
+**Manual check points** are part of every run result and are **never** marked as passed by a script: colour contrast, keyboard path and visible focus, zoom/reflow at 200 %, screen-reader reading of headings and links, truthfulness of every claim on the page, hero-image alt decisions, legal pages (only the owner can do these), redirects/HTTPS/headers/404 status at the live server, Search Console / Bing Webmaster registration and DNS.
 
-**No invention.** Proposals use only facts already on the page and the rule files: no invented claims, sources, reviews, ratings, awards, dates, authors, statistics or quotes; no structured data (`Organization`, `Review`, `FAQPage`, `Product`, ...) for content the page does not visibly contain; no padding to reach a length; no promise or estimate of ranking, traffic, snippets or AI citations. A proposal without a source from a rule file or official documentation is labelled `opinion`. The checks are static checks of the built HTML/CSS; the report says so and that no ranking is measured.
+**No invention.** Proposals use only facts already on the page and the rule files: no invented claims, sources, reviews, ratings, awards, dates, authors, statistics or quotes; no structured data (`Organization`, `Review`, `FAQPage`, `Product`, ...) for content the page does not visibly contain; no padding to reach a length; no promise or estimate of ranking, traffic, snippets or AI citations. A proposal without a source from a rule file or official documentation is labelled `opinion`. The checks are static checks of the built HTML/CSS; the run result says so and that no ranking is measured.
 
 ## 7. Decisions and apply
 
-- `decide ID... --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]`: stores the decision and its log entry only. A finding that already has a decision other than `proposed` is changed only with `--change`; a done finding cannot be decided (until it reappears). A call with several IDs is atomic: one unknown ID changes nothing.
-- `apply ID...`: all IDs must be open, `approved`, with an unchanged `approved_basis` and a proposal that carries a mechanical `edit` (`file`, `find`, `replace`). Otherwise a stop, nothing changed. The edit file must be a **non-ignored source file of the selected site** (repo-relative, inside the site folder, no `..`, not absolute, no symbolic link in the path); the search text must occur **exactly once** in the original content and must not be empty; the replacement must differ; every replacement span is located in that original content (never in text produced by another edit of the same request), spans that overlap or contradict each other are refused with a stop before the first write (no partial application), and an ID named twice is applied once; the file must be UTF-8 text and its line endings stay byte-exact. The prerequisites of section 3 are checked before the first write. Several files are written one by one and restored if a later file fails; the driver stops if any other file changed during the apply. The recheck is run by `apply` itself: the same audit (build, `seo:check`, `a11y:check`, guard). No install, no commit, no push.
-- A proposal without a mechanical edit is implemented by hand within the documented scope (one file at a time, nothing else), then rechecked with `audit --applied ID...`; `--applied` accepts only approved, open findings.
-- **A finding moves to the history only when a complete run (build ok, check exit and output valid, guard passed) after a successful build no longer reports it**; the decision and the evidence stay with it (`via: apply` if optimize applied it, otherwise `external`). On a failed build, an incomplete check or a violated guard, the finding stays open and approved with the reason and the next step in its attention note; `deferred` and `wont-do` findings that are no longer reported stay where they are, marked "not reported". Improving within the same approved scope needs no new approval.
-- A done finding that is reported again keeps its ID, gets `reappeared + 1`, goes back to `proposed` with the earlier resolution and the decision log kept, and waits for a new decision.
+- `decide ID... --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]`: stores the decision (and the reason) only. A finding that already has a decision other than `proposed` is changed only with `--change`. `wont-do` drops proposal and evidence; such a finding is reopened as `proposed` (with `--change`) and cannot be approved directly. A call with several IDs is atomic: one unknown ID changes nothing.
+- `apply ID...`: all IDs must be listed, `approved`, with an unchanged `approved_basis` and a proposal that carries a mechanical `edit` (`file`, `find`, `replace`). Otherwise a stop, nothing changed. The edit file must be a **non-ignored source file of the selected site** (repo-relative, inside the site folder, no `..`, not absolute, no symbolic link in the path); the search text must occur **exactly once** in the original content and must not be empty; the replacement must differ; every replacement span is located in that original content (never in text produced by another edit of the same request), spans that overlap or contradict each other are refused with a stop before the first write (no partial application), and an ID named twice is applied once; the file must be UTF-8 text and its line endings stay byte-exact. The prerequisites of section 3 are checked before the first write. Several files are written one by one and restored if a later file fails; the driver stops if any other file changed during the apply. The recheck is run by `apply` itself: the same audit (build, `seo:check`, `a11y:check`, guard). No install, no commit, no push.
+- A proposal without a mechanical edit is implemented by hand within the documented scope (one file at a time, nothing else), then rechecked with `audit --applied ID...`; `--applied` accepts only approved findings.
+- **A finding is removed only when a complete run (build ok, check exit and output valid, guard passed) after a successful build no longer reports it**, whatever its status. Nothing about it is kept. On a failed build, an incomplete check or a violated guard, it stays with its status; an applied one carries the reason and the next step in its attention note. Improving within the same approved scope needs no new approval. An editorial recommendation is removed only by its `verify` property; a rejected one stays.
+- A problem that returns after removal is a new finding with a new ID and waits for a decision.
 - Approval, proposal and evidence changes: an approved finding whose proposal or evidence changed is voided (`proposed`, attention note) unless it was just applied by optimize.
 
-## 8. Reports and the work list
+## 8. The work list and the run result
 
-Location: `.project/reports/<site>/optimize/<YYYYMMDD-HHMMSS>.md` (local time; the file states offset and UTC) and `.project/reports/<site>/optimize.md`. `<site>` is the canonical manifest name and must match `[a-z0-9]+([.-][a-z0-9]+)*`. A timestamp collision gets `-2`, `-3`, ... and never overwrites (also when the name appears during the run, or is a dangling symbolic link). Every path component below the project root must be a real directory, not a symbolic link; the report area is versioned (no ignore rule). Foreign files in the report area are left alone.
+Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimize`. `<site>` is the canonical manifest name and must match `[a-z0-9]+([.-][a-z0-9]+)*`. Every path component below the project root must be a real directory, not a symbolic link. `setup` creates the file empty; for a site set up earlier the first run creates it. Other files are left alone; `.project/reports/` of earlier versions is not read. While `.project/website/` exists, every command stops.
 
-**Snapshot report** (immutable): run table (site, time with zone, mode, result, source-files digest, read-only guard result, previous run), check table (command, **process exit code**, result), skipped or failed checks with reasons, output tails (secrets redacted), changes since the previous run, the full text of every finding touched in the run, the applied diff (apply only), the limits and the manual check points. The marker `<!-- website-manager-optimize:report v1 site=<site> -->` is part of the project data format.
+**Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
 
-**Work list** (`optimize.md`, the only status source): sections *Open work* (`proposed`, `approved`), *Deferred and rejected*, *Done (history)*, generated from a JSON block at the end (`<!-- website-manager-optimize:state sha256=... -->`, format `website-manager-optimize-worklist` version 1). The SHA-256 must match, the block must validate for the selected site, and the generated text must equal what the block renders to. These markers and the generated text are part of the **project data format** (R21): a work list that deviates from them looks "edited by hand" and is refused. Decisions change only with `audit.py decide`.
+**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `manual_checks`, `limits`. `show` returns `open`, `deferred` and `rejected`.
+
+**Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then what should be implemented and what never; unselected findings stay open.
 
 **Errors and abort.**
 
 | Case | Behaviour |
 |---|---|
 | site not resolved | stop or question, nothing run |
-| damaged, hand-edited, unreadable (not UTF-8), foreign-site or future-version work list | stop before anything is built; the file is not changed |
+| damaged, hand-edited, unreadable (not UTF-8), foreign-site or other-version work list | stop before anything is built; the file is not changed |
 | work list locked or changed by someone else | `Conflict` stop naming the file; a decision made during an audit is merged, never overwritten; a leftover `.optimize.lock` (killed run) is reported with its path and removed by hand after checking |
-| report path is a symbolic link, site name unsafe | stop, nothing written |
-| `build` fails or prerequisites are missing | `incomplete`, exit code and output tail (secrets redacted) reported, checks skipped, nothing closed |
-| file-system error while writing | stop; whether anything was written is reported as not known; check `.project/reports/` |
-| interruption | `dist/` may be partial (the next run rebuilds); leftover `.snapshot-*.tmp`/`.optimize-*.tmp` files in the report area are harmless |
+| work list path is a symbolic link, site name unsafe | stop, nothing written |
+| `build` fails or prerequisites are missing | `incomplete`, exit code and output tail (secrets redacted) in the result, checks skipped, nothing removed |
+| file-system error while writing | stop; whether anything was written is reported as not known; check the site folder under `.project/sites/` |
+| interruption | `dist/` may be partial (the next run rebuilds); a leftover `.optimize-*.tmp` file beside the work list is harmless |
 
 ## 9. Permission boundaries
 
-Audit, propose, decide and show need no confirmation (a decision is itself the person's instruction). Apply: only approved proposals within their documented scope. Needs a separate yes: touching more than the named file, changing `rules/`, design/CSS foundation, serving configuration, `package.json`, the lockfile, deleting content, any commit. Never in scope: Search Console / Bing Webmaster registration, DNS and server redirects, legal pages, publishing, form sending, claims about rankings. Secrets and full environment variables never go into a report or the chat.
+Audit, propose, decide and show need no confirmation (a decision is itself the person's instruction). Apply: only approved proposals within their documented scope. Needs a separate yes: touching more than the named file, changing `rules/`, design/CSS foundation, serving configuration, `package.json`, the lockfile, deleting content, any commit. Never in scope: Search Console / Bing Webmaster registration, DNS and server redirects, legal pages, publishing, form sending, claims about rankings. Secrets and full environment variables never go into a file or the chat.
 
 ## 10. Not available
 

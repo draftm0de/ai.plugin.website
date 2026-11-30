@@ -13,8 +13,8 @@ from tests.support.message_output import without_detail
 
 
 def tree_state(case):
-    """Content hash of every tracked file plus the raw git status without the report area."""
-    status = [l for l in h.sh(case.root, "git", "status", "--porcelain", "--untracked-files=all").splitlines() if ".project/reports" not in l]
+    """Content hash of every tracked file plus the raw git status without the project state."""
+    status = [l for l in h.sh(case.root, "git", "status", "--porcelain", "--untracked-files=all").splitlines() if ".project/" not in l]
     return case.tracked_hashes(), status
 
 
@@ -60,7 +60,7 @@ class ApprovalBinding(h.AuditCase):
         self.decide(["SEO-001"], "approved")
         self.apply(["SEO-001"], minutes=1)
         self.assertEqual(self.npm_calls(), ["run build", "run seo:check", "run a11y:check"] * 2)
-        self.assertEqual(self.finding("SEO-001")["resolution"]["via"], "apply")
+        self.assertNotIn("SEO-001", [f["id"] for f in self.state()["findings"]])
 
     def test_an_approval_of_one_finding_does_not_release_another(self):
         self.decide(["SEO-001"], "approved")
@@ -73,7 +73,7 @@ class ApprovalBinding(h.AuditCase):
         self.apply(["SEO-001"], minutes=1)
         with self.assertRaises(Failure) as ctx:
             self.apply(["SEO-001"], minutes=2)
-        self.assertEqual(ctx.exception.code, "FINDING_DONE")
+        self.assertEqual(ctx.exception.code, "FINDING_UNKNOWN")
 
     def test_unknown_id_is_refused(self):
         with self.assertRaises(Failure):
@@ -151,7 +151,7 @@ class EditTarget(h.AuditCase):
                     "edit": {"file": file, "find": "Short one.", "replace": "A rewritten description that is clearly different from the former one."}}
         self.decide(["SEO-001"], "proposed", change=True)
         import audit
-        audit.do_propose(self.root, h.COMPONENT, {"SEO-001": proposal}, now=self.now(3))
+        audit.do_propose(self.root, h.COMPONENT, {"SEO-001": proposal})
         self.decide(["SEO-001"], "approved")
 
     def test_a_symlinked_file_is_refused_and_the_target_behind_it_stays_unchanged(self):
@@ -219,11 +219,10 @@ class EditTarget(h.AuditCase):
         self.assertEqual(tree_state(self), before, "the first file must be restored byte for byte")
         self.assertEqual([p.name for p in self.site.rglob(".optimize-apply-*")], [], "no temp file may remain in the versioned site")
         self.assertEqual(self.finding("SEO-001")["status"], "approved")
-        self.assertIsNone(self.finding("SEO-001")["resolution"])
 
     def test_bd11_a_file_system_error_ends_as_a_stop_message_not_a_traceback(self):
         self.audit()
-        folder = self.root / ".project" / "reports" / "fx.test" / "optimize"
+        folder = self.state_dir()
         os.chmod(folder, 0o500)
         self.addCleanup(os.chmod, folder, 0o700)
         if os.access(folder, os.W_OK):
@@ -232,7 +231,7 @@ class EditTarget(h.AuditCase):
         self.assertEqual(code, 1)
         self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
-        self.assertFalse((folder.parent / ".optimize.lock").exists())
+        self.assertFalse((folder / ".optimize.lock").exists())
 
 
 class IndependentChangesSurvive(h.AuditCase):
@@ -249,8 +248,7 @@ class IndependentChangesSurvive(h.AuditCase):
         text = (self.site / "src" / "content.json").read_text()
         self.assertIn(h.GOOD_A, text)
         self.assertTrue(text.endswith("]\n\n"), "their trailing edit in the target file is kept")
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("audited as they were", report)
+        self.assertEqual(r["readonly_violations"], [])
 
 
 
@@ -306,15 +304,14 @@ class EditsBindToTheOriginal(h.AuditCase):
     def rejected(self, code, ids=("SEO-001", "SEO-002")):
         before = tree_state(self)
         calls = len(self.npm_calls())
-        reports = self.reports()
+        stored = self.stored()
         with self.assertRaises(Failure) as ctx:
             self.apply(list(ids), minutes=3)
         self.assertEqual(ctx.exception.code, code)
         self.assertEqual(tree_state(self), before)
         self.assertEqual(self.words(), b"Alpha Beta\r\nkeep one\r\nDelta\r\n")
         self.assertEqual(len(self.npm_calls()), calls, "no build for a rejected request")
-        self.assertEqual(self.reports(), reports, "no report, no success message")
-        self.assertEqual([f["resolution"] for f in self.state()["findings"]], [None, None])
+        self.assertEqual(self.stored(), stored, "the work list stays as it is")
         self.assertEqual([p.name for p in self.site.rglob(".optimize-apply-*")], [])
 
     def test_overlapping_spans_are_refused_before_any_write(self):

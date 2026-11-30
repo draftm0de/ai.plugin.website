@@ -50,7 +50,7 @@ class ReadOnlyGuard(h.AuditCase):
         self.assertEqual(r["readonly_violations"], [])
         self.assertEqual(r["status"], "clean-with-warnings")
 
-    def test_expected_report_writes_are_no_violation(self):
+    def test_expected_work_list_writes_are_no_violation(self):
         r = self.audit()
         r2 = self.audit(minutes=1)
         self.assertEqual((r["readonly_violations"], r2["readonly_violations"]), ([], []))
@@ -62,7 +62,6 @@ class ReadOnlyGuard(h.AuditCase):
         r = self.audit()
         self.assertEqual(r["status"], "clean-with-warnings", r)
         self.assertEqual({p: (self.site / p).read_bytes() for p in before}, before)
-        self.assertIn("audited as they were", (self.root / r["report"]).read_text())
 
     def test_no_git_repository_still_builds_and_checks(self):
         import shutil
@@ -75,28 +74,20 @@ class ResultStates(h.AuditCase):
     def test_clean_run_has_no_findings_and_still_lists_the_manual_points(self):
         self.set_content([{"url": "/", "description": h.LONG}], commit=True)
         r = self.audit()
-        self.assertEqual((r["status"], r["exit_code"]), ("clean", 0))
-        text = (self.root / r["report"]).read_text()
-        self.assertIn("No findings in this run", text)
-        self.assertIn("Manual check points that no script marks as passed", text)
+        self.assertEqual((r["status"], r["exit_code"], r["new"], r["open"]), ("clean", 0, [], []))
+        self.assertTrue(r["manual_checks"])
 
-    def test_an_incomplete_run_is_never_called_clean_in_report_or_worklist(self):
+    def test_an_incomplete_run_is_never_called_clean_in_result_or_work_list(self):
         (self.site / "src" / "BREAK").write_text("")
         r = self.audit()
         self.assertEqual(r["status"], "incomplete")
-        report = (self.root / r["report"]).read_text()
-        self.assertIn("| Result | `incomplete` |", report)
-        self.assertNotIn("`clean`", report)
-        self.assertNotIn("complete, ", report.replace("INCOMPLETE", ""))
-        worklist = (self.root / r["worklist"]).read_text()
-        self.assertIn("result `incomplete`", worklist)
-        self.assertIn("INCOMPLETE", worklist)
+        self.assertEqual(self.state()["last_run"]["status"], "incomplete")
+        self.assertFalse(any(f["complete"] for f in r["checks"].values()))
 
-    def test_checks_that_did_not_run_are_reported_as_not_run_with_a_dash_for_the_exit_code(self):
+    def test_checks_that_did_not_run_have_no_exit_code(self):
         (self.site / "src" / "BREAK").write_text("")
-        report = (self.root / self.audit()["report"]).read_text()
-        self.assertIn("| seo | `npm run seo:check` (not run) | - |", report)
-        self.assertIn("| a11y | `npm run a11y:check` (not run) | - |", report)
+        r = self.audit()
+        self.assertEqual([(c["exit"], c["complete"]) for c in r["checks"].values()], [(None, False), (None, False)])
 
     def test_unreadable_tool_output_of_one_family_does_not_hide_the_other(self):
         (self.site / "src" / "GARBLE_SEO").write_text("")
@@ -146,10 +137,6 @@ class FindingClasses(h.AuditCase):
         self.audit(editorial=[self.item()])
         classes = {f["id"]: f["class"] for f in self.state()["findings"]}
         self.assertEqual(sorted(classes.values()), ["editorial-suggestion", "technical-error", "warning"])
-        text = (self.root / ".project/reports/fx.test/optimize.md").read_text()
-        self.assertIn("(technical error)", text)
-        self.assertIn("(warning)", text)
-        self.assertIn("(editorial suggestion)", text)
 
     def test_editorial_findings_are_never_closed_by_the_absence_of_a_check_and_carry_a_non_machine_method(self):
         self.audit(editorial=[self.item()])
@@ -157,10 +144,8 @@ class FindingClasses(h.AuditCase):
             self.audit(minutes=i)
         f = self.finding("ED-001")
         self.assertEqual(wl.section_of(f), "open")
-        self.assertIn("not a machine check", f["method"])
-        self.assertIn("not a machine check", f["limits"])
 
-    def test_manual_check_points_are_listed_in_every_report_and_never_marked_passed(self):
+    def test_manual_check_points_are_part_of_every_run_result_and_never_marked_passed(self):
         for mode in ("clean", "errors", "incomplete"):
             if mode == "clean":
                 self.set_content([{"url": "/", "description": h.LONG}], commit=True)
@@ -168,20 +153,16 @@ class FindingClasses(h.AuditCase):
                 self.set_content([{"url": "/", "description": ""}], commit=True)
             else:
                 (self.site / "src" / "BREAK").write_text("")
-            report = (self.root / self.audit(minutes=ord(mode[0])).get("report")).read_text()
-            tail = report.split("## Limits of this run")[1]
+            r = self.audit(minutes=ord(mode[0]))
+            points = " ".join(r["manual_checks"])
             for point in ("colour contrast", "keyboard path", "screen-reader reading", "truthfulness of every claim", "legal pages"):
-                self.assertIn(point, tail, (mode, point))
-            self.assertIn("No Lighthouse", tail)
-            lowered = tail.lower()
-            self.assertNotIn("manual checks passed", lowered)
-            self.assertNotRegex(lowered, r"(contrast|keyboard|screen-reader)[^\n]*\b(passed|ok|bestanden)\b")
+                self.assertIn(point, points, (mode, point))
+            self.assertIn("No Lighthouse", r["limits"])
 
-    def test_proposals_state_their_limits_and_promise_no_ranking(self):
-        self.audit()
-        for f in self.state()["findings"]:
-            self.assertNotRegex(json.dumps(f).lower(), r"rank(s|ing)? (higher|better)|more traffic|guarantee")
-            self.assertTrue(f["limits"])
+    def test_proposals_promise_no_ranking(self):
+        r = self.audit()
+        for finding in r["new"]:
+            self.assertNotRegex(json.dumps(finding).lower(), r"rank(s|ing)? (higher|better)|more traffic|guarantee")
 
 
 class ShowIsReadOnly(h.AuditCase):
@@ -193,8 +174,8 @@ class ShowIsReadOnly(h.AuditCase):
         data = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual([f["id"] for f in data["open"]], ["SEO-002"])
-        self.assertEqual([f["id"] for f in data["parked"]], ["SEO-001"])
-        self.assertEqual(data["history"], [])
+        self.assertEqual([f["id"] for f in data["deferred"]], ["SEO-001"])
+        self.assertEqual(data["rejected"], [])
         self.assertEqual(raw_tree(self.root), before)
 
     def test_show_without_a_worklist_says_so_and_writes_nothing(self):
@@ -203,18 +184,18 @@ class ShowIsReadOnly(h.AuditCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["worklist"], None)
         self.assertEqual(raw_tree(self.root), before)
-        self.assertFalse((self.root / ".project" / "reports").exists())
+        self.assertFalse((self.root / ".project" / "sites").exists())
 
 
 class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
     def path(self):
-        return self.root / ".project" / "reports" / "fx.test" / "optimize.md"
+        return self.optimize_file()
 
     def damage(self, how):
         self.audit()
         text = self.path().read_text()
         if how == "hand-edit":
-            self.path().write_text(text.replace("- proposed", "- approved", 1))
+            self.path().write_text(text.replace('"proposed"', '"approved"', 1))
         elif how == "binary":
             self.path().write_bytes(b"\xff\xfe\x00 not text")
         elif how == "empty":
@@ -230,7 +211,6 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
                 self.setUp()
                 kept = self.damage(how)
                 calls = len(self.npm_calls())
-                reports = self.reports()
                 site_before = self.tracked_hashes()
                 for args in (("audit", "--npm", str(self.npm)), ("show",), ("decide", "SEO-001", "--status", "approved"),
                              ("apply", "SEO-001", "--npm", str(self.npm))):
@@ -239,7 +219,6 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
                     self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), (how, args, out))
                     self.assertNotIn("Traceback", out, (how, args))
                 self.assertEqual(len(self.npm_calls()), calls, f"{how}: a build ran although the work list is damaged")
-                self.assertEqual(self.reports(), reports, how)
                 self.assertEqual(self.tracked_hashes(), site_before, how)
                 if kept is not None:
                     self.assertEqual(self.path().read_bytes(), kept, how)
@@ -248,16 +227,14 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
     def test_the_work_list_of_a_different_site_and_a_future_format_version_are_refused(self):
         self.audit()
         state = self.state()
-        state["version"] = 2
+        state["version"] = 3
         self.path().write_text(wl.render(state))
         code, out = self.cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 1)
         self.assertIn("has a format this version does not read", out)
 
-    def test_the_work_list_format_markers_are_the_unchanged_project_data_format(self):
+    def test_the_work_list_names_its_format(self):
         self.audit()
-        text = self.path().read_text()
-        for marker in ("<!-- website-manager-optimize:worklist v1", "<!-- website-manager-optimize:state sha256=", "<!-- /website-manager-optimize:state -->"):
-            self.assertIn(marker, text)
-        self.assertEqual(self.state()["format"], "website-manager-optimize-worklist")
-        self.assertIn("<!-- website-manager-optimize:report v1 site=fx.test -->", (self.root / ".project/reports/fx.test/optimize" / self.reports()[0]).read_text())
+        document = json.loads(self.path().read_text())
+        self.assertEqual((document["format"], document["version"], document["site"]), ("website-manager-optimize-worklist", 2, "fx.test"))
+        self.assertEqual(sorted(document), ["checksum", "counters", "findings", "format", "last_run", "site", "version"])
