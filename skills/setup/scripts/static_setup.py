@@ -10,8 +10,10 @@ import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -785,6 +787,28 @@ def default_runner(argv, cwd):
     return True, result.returncode, (result.stdout or "") + (result.stderr or "")
 
 
+default_runner.find = shutil.which      # a runner that starts real programs can say whether they are there
+NODE_LEAST = "22.23.4"                  # `engines` of the site template's package.json
+
+
+def require_tools(runner=None, platform=None):
+    """Before a run that installs: Node and npm must be there, else nothing is written. A runner without `find` (a
+    stand-in) needs no real tools. The way to install them depends on the system this runs on."""
+    find = getattr(runner or default_runner, "find", None)
+    if find is None:
+        return
+    missing = [tool for tool in ("node", "npm") if not find(tool)]
+    if not missing:
+        return
+    facts = {"tool": ", ".join(missing), "least": NODE_LEAST}
+    platform = platform or sys.platform
+    if platform == "darwin":
+        raise Failure('SETUP_TOOLS_MAC', **facts)
+    if platform == "win32":
+        raise Failure('SETUP_TOOLS_WINDOWS', **facts)
+    raise Failure('SETUP_TOOLS_OTHER', **facts)
+
+
 def run_steps(site_dir: Path, cfg: dict, runner=None) -> dict:
     """Run install, build, check in order. A step that ran keeps its real exit code; later steps after a failure: ran false."""
     runner = runner or default_runner
@@ -902,6 +926,12 @@ def execute(opts, runner=None) -> dict:
     plan = make_plan(opts)
     if plan.state in ("needs-input", "invalid", "conflict"):
         return _problem_result(plan, plan.state)
+    if opts.build:
+        try:
+            require_tools(runner)
+        except Failure as failure:
+            plan.add("invalid", failure)
+            return _problem_result(plan, "invalid")
     if plan.unchanged:
         result = _result(opts.operation, opts.site, "unchanged", plan)
         if opts.build:
@@ -967,6 +997,7 @@ def verify(opts, runner=None) -> dict:
                 plan.change(f"{component['path']}/{rel}", "keep", "missing (kept as it is, not regenerated)")
             elif sha_file(path) != recorded:
                 plan.change(f"{component['path']}/{rel}", "keep", "modified (kept)")
+        require_tools(runner)
     except Ask as question:
         plan.add("ask", question)
         return _problem_result(plan, "needs-input")

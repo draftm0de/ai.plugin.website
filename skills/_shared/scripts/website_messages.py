@@ -642,6 +642,24 @@ CATALOGUE = {
     'TOOL_MISSING': _entry(
         "the tool {tool} was not found", "das Werkzeug {tool} nicht gefunden wurde",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
+    'SETUP_TOOLS_MAC': {
+        "cause": {"en": "{tool} was not found on this computer, and the website needs Node.js {least} or newer with npm",
+                  "de": "{tool} auf diesem Computer nicht gefunden wurde und die Website Node.js {least} oder neuer mit npm braucht"},
+        "fix": {"en": "Please run this in a terminal", "de": "Bitte führe dies in einem Terminal aus"},
+        "commands": ["brew install node"],
+        "after": {"en": "Without Homebrew, install Node.js from https://nodejs.org instead.",
+                  "de": "Ohne Homebrew installiere Node.js stattdessen von https://nodejs.org."}},
+    'SETUP_TOOLS_WINDOWS': {
+        "cause": {"en": "{tool} was not found on this computer, and the website needs Node.js {least} or newer with npm",
+                  "de": "{tool} auf diesem Computer nicht gefunden wurde und die Website Node.js {least} oder neuer mit npm braucht"},
+        "fix": {"en": "Please run this in a terminal", "de": "Bitte führe dies in einem Terminal aus"},
+        "commands": ["winget install OpenJS.NodeJS.LTS"],
+        "after": {"en": "Then open a new terminal and restart the app; without winget, install Node.js from https://nodejs.org instead.",
+                  "de": "Öffne danach ein neues Terminal und starte die App neu; ohne winget installiere Node.js stattdessen von https://nodejs.org."}},
+    'SETUP_TOOLS_OTHER': _entry(
+        "{tool} was not found on this computer, and the website needs Node.js {least} or newer with npm",
+        "{tool} auf diesem Computer nicht gefunden wurde und die Website Node.js {least} oder neuer mit npm braucht",
+        "Please install Node.js {least} or newer from https://nodejs.org", "Bitte installiere Node.js {least} oder neuer von https://nodejs.org"),
     'NODE_VERSION_UNKNOWN': _entry(
         "the version of Node cannot be read, so it is not known whether it is at least {least}",
         "sich die Version von Node nicht lesen lässt und daher offen ist, ob sie mindestens {least} ist",

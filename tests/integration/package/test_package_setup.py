@@ -1,5 +1,5 @@
 """R34: `setup` runs from a copy of the shipped skills/ folder alone and delivers the dot-named skeleton templates
-(fictional project, fake npm, no network, no git). Which files a package contains is decided by the marketplace of the
+(fictional project, fake node and npm, no network, no git). Which files a package contains is decided by the marketplace of the
 plugin; tests/contracts/test_template_files.py checks the source side."""
 import json
 import os
@@ -32,6 +32,9 @@ class SetupFromCopyTests(unittest.TestCase):
             npm = fakebin / "npm"
             npm.write_text(FAKE_NPM)
             npm.chmod(npm.stat().st_mode | stat.S_IXUSR)
+            node = fakebin / "node"                      # setup checks that Node is there before it installs
+            node.write_text("#!/bin/sh\nexit 0\n")
+            node.chmod(node.stat().st_mode | stat.S_IXUSR)
             env = {"PATH": f"{fakebin}:/usr/bin:/bin", "HOME": str(tmp)}
             script = package / "skills/setup/scripts/site_setup.py"
             done = subprocess.run([sys.executable, "-I", "-B", str(script), "create", "physio-wien", "--type", "astro-static",

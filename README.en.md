@@ -18,7 +18,8 @@ License: MIT ([license](docs/license.md)). Changes: [CHANGELOG](CHANGELOG.md).
 
 - Claude or Codex.
 - Python 3.10 or newer.
-- To build and check a site: Node 22.23.4 or newer and npm. For the preview also `ps` and `lsof`.
+- To build and check a site: Node 22.23.4 or newer and npm, installed on macOS with `brew install node`, on Windows with `winget install OpenJS.NodeJS.LTS`, otherwise from [nodejs.org](https://nodejs.org). `setup` checks this before installing.
+- For the preview also `ps` and `lsof` (not present on Windows).
 - A local folder as your **website project**. Git is not needed.
 
 No skill installs tools. Everything else is in the [prerequisites](docs/prerequisites.md) and the [architecture](docs/architecture.md).

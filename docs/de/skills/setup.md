@@ -31,6 +31,8 @@ Die Site-ID ist ein interner Kurzname (Kleinbuchstaben, Ziffern, `-`, `.`), zum 
 
 `verify` und `--build` führen `npm install` aus: Pakete werden heruntergeladen (npm-Registry, Netzwerk), `node_modules/` entsteht und `package-lock.json` kann neu entstehen oder sich ändern. Nennt dein Auftrag die Installation („installiere“, „mit Abhängigkeiten“ oder `--build`), läuft sie ohne Rückfrage. „Prüf die Site“ nennt sie nicht: Dann sagt der Assistent, was passieren würde, und wartet auf dein Ja. Prüfe die geänderte `package-lock.json`; ein Commit ist für lokale Arbeit nicht nötig.
 
+Vorher prüft `setup`, ob Node und npm vorhanden sind. Fehlt eines, schreibt und installiert es nichts und nennt dir den Befehl für dein System ([Voraussetzungen](../../architecture.md)).
+
 ### Ergebnisse
 
 | Zustand | Bedeutung |

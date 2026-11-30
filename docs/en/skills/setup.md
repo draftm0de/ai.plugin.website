@@ -31,6 +31,8 @@ The site ID is a short internal name (lowercase letters, digits, `-`, `.`), for 
 
 `verify` and `--build` run `npm install`: packages are downloaded (npm registry, network), `node_modules/` appears and `package-lock.json` may be created or changed. If your order names the installation (“install”, “with its dependencies” or `--build`), it runs without a question. “Check the site” does not name it: then the assistant says what would happen and waits for your yes. Review the changed `package-lock.json`; local work needs no commit.
 
+Before that, `setup` checks that Node and npm are present. If one is missing, it writes and installs nothing and names the command for your system ([prerequisites](../../architecture.md)).
+
 ### Results
 
 | State | Meaning |
