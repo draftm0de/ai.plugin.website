@@ -3,9 +3,11 @@
 Input:  {"pages": [{"url": "/", "view": <collect.js>, "zoomed": <collect.js at 640 px width or less>,
                     "tab": {"complete": true, "steps": [<focus.js after each Tab>]}}]}
 A check of a page counts as done only when its data is there: `view` gives contrast, `zoomed` gives zoom, `tab` with
-`complete` (the walk left the page or came round) gives keyboard. The screen reader check (the names it announces, from
+`complete` (the walk left the page or came round) gives keyboard. Contrast needs at least one measurable text (or a page
+without text). The toolbar the local preview adds is not part of the website and is ignored. The screen reader check (the names it announces, from
 `view`) is judged only when the person asked for it; otherwise nothing of it is added or ended.
 """
+import math
 import re
 
 from messages_base import Failure
@@ -15,7 +17,26 @@ ON_REQUEST = ("screenreader",)                   # only when the person asks
 ZOOM_WIDTH = 640          # 200 % of a 1280 px window
 RGB_RE = re.compile(r"^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$")
 SRGB_RE = re.compile(r"^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*/\s*([\d.]+%?))?\s*\)$")
+OK_RE = re.compile(r"^(oklab|oklch)\(\s*([\d.]+)\s+(-?[\d.]+(?:e-?\d+)?)\s+(-?[\d.]+(?:e-?\d+)?)(?:\s*/\s*([\d.]+%?))?\s*\)$")
+OVERLAY_RE = re.compile(r"(^|> )astro-dev-toolbar($|[.# ])")      # added by the preview's development server, not built
+SELECTOR_LISTS = ("unnamed", "hiddenFocusable", "positiveTabindex", "focusable", "overflowing", "clipped")
 WHITE = (255.0, 255.0, 255.0)
+
+
+def _alpha(text):
+    text = text or "1"
+    return float(text[:-1]) / 100 if text.endswith("%") else float(text)
+
+
+def _from_oklab(lightness, a, b):
+    """OKLab to sRGB 0..255 (out of gamut is clipped), as browsers report colours mixed in oklab."""
+    l, m, s = ((lightness + x * a + y * b) ** 3 for x, y in
+               ((0.3963377774, 0.2158037573), (-0.1055613458, -0.0638541728), (-0.0894841775, -1.2914855480)))
+    linear = (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+              -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+              -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+    clipped = (min(max(c, 0.0), 1.0) for c in linear)
+    return tuple(255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055) for c in clipped)
 
 
 def parse_color(text):
@@ -23,9 +44,13 @@ def parse_color(text):
     for pattern, scale in ((RGB_RE, 1), (SRGB_RE, 255)):
         hit = pattern.match(text or "")
         if hit:
-            alpha = hit.group(4) or "1"
-            alpha = float(alpha[:-1]) / 100 if alpha.endswith("%") else float(alpha)
-            return tuple(float(hit.group(i)) * scale for i in (1, 2, 3)), alpha
+            return tuple(float(hit.group(i)) * scale for i in (1, 2, 3)), _alpha(hit.group(4))
+    hit = OK_RE.match(text or "")
+    if hit:
+        lightness, a, b = (float(hit.group(i)) for i in (2, 3, 4))
+        if hit.group(1) == "oklch":            # chroma and hue
+            a, b = a * math.cos(math.radians(b)), a * math.sin(math.radians(b))
+        return _from_oklab(lightness, a, b), _alpha(hit.group(5))
     return None
 
 
@@ -77,6 +102,23 @@ def _contrast(url, view, unmeasured):
             for selector, (ratio, needed, sample) in worst.items()]
 
 
+def _own(selector):
+    return not (isinstance(selector, str) and OVERLAY_RE.search(selector))
+
+
+def _without_overlay(view):
+    """A copy of a collected view without the preview's toolbar; data of another shape stays and is refused later."""
+    if not view:
+        return view
+    cleaned = dict(view)
+    if isinstance(view.get("texts"), list):
+        cleaned["texts"] = [t for t in view["texts"] if _own(t["selector"])]
+    for key in SELECTOR_LISTS:
+        if isinstance(view.get(key), list):
+            cleaned[key] = [s for s in view[key] if _own(s)]
+    return cleaned
+
+
 def _screenreader(url, view):
     return ([_raw(url, "screenreader", "name-missing", s, "control without a name for assistive technology") for s in view["unnamed"]]
             + [_raw(url, "screenreader", "hidden-focusable", s, "reachable by keyboard but hidden from screen readers") for s in view["hiddenFocusable"]])
@@ -107,12 +149,18 @@ def evaluate(document, path, screenreader=False) -> dict:
     raw, covered, unmeasured = [], set(), []
     try:
         for page in document["pages"]:
-            url, view, zoomed, tab = page["url"], page.get("view"), page.get("zoomed"), page.get("tab")
+            url, tab = page["url"], page.get("tab")
+            view, zoomed = _without_overlay(page.get("view")), _without_overlay(page.get("zoomed"))
             if not isinstance(url, str) or not url.startswith("/"):
-                raise ValueError("url")
+                raise Failure('BROWSER_PAGE_UNKNOWN', value=str(url))
+            if tab:
+                tab = dict(tab, steps=[s for s in tab["steps"] if _own(s.get("selector"))])
             if view:
-                raw += _contrast(url, view, unmeasured)
-                covered.add(("contrast", url))
+                missed = []
+                raw += _contrast(url, view, missed)
+                unmeasured += missed
+                if not view["texts"] or len(missed) < len(view["texts"]):
+                    covered.add(("contrast", url))
             if view and screenreader:
                 raw += _screenreader(url, view)
                 covered.add(("screenreader", url))

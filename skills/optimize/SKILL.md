@@ -92,8 +92,8 @@ Contrast, keyboard use and 200 % zoom are accessibility and belong to every audi
 
 1. Only after a build that ran (`build_exit` 0). Start the site with `control.py start` (it alone starts or reuses a server; never a host preview tool, another server or a port change; it installs nothing). When it returns `launch_written: true`, say that `.claude/launch.json` got the entry. Open only the URL it returned.
 2. For each entry of `pages`, at a window 1280 px wide: run `collect.js` (this is `view`). Then press the Tab key from the start of the page, running `focus.js` after each press (`tab.steps`), until it returns no selector or an element it returned before; only then set `tab.complete` to `true`. Then set the window to 640 px width (200 % of 1280), reload, run `collect.js` again (`zoomed`) and set the window back.
-3. Write `{"pages": [{"url", "view", "zoomed", "tab": {"complete", "steps"}}]}` with the returned values unchanged to a file **outside the repository** and run `audit.py browser --results <file>` (add `--screenreader` only when the person asked for the screen reader check). Leave out what you did not do: a missing part is never filled in or assumed.
-4. Report from its result: new and open findings like the others, `done`, and for every check what is in `not_checked` and `unmeasured`. A check counts as done only for the pages in `checked`.
+3. Write `{"pages": [{"url", "view", "zoomed", "tab": {"complete", "steps"}}]}`, where `url` is the entry of `pages` exactly (`/`, `/404`), never a full address, with the returned values unchanged to a file **outside the repository** and run `audit.py browser --results <file>` (add `--screenreader` only when the person asked for the screen reader check). Leave out what you did not do: a missing part is never filled in or assumed.
+4. Report from its result: new and open findings like the others and `done`. Write its `summary` unchanged: it says which checks ran on which pages, what they found, what could not be measured and what was not checked. A check counts as done only for the pages in `checked`; what `summary` names as checked is never listed as left to the person.
 
 Without a browser tool, a script tool or a Tab key, or when the page cannot be started or opened (`port-conflict`, `needs-install`, any failure), try once, do not work around it, and say plainly which of these checks are open. The feel of keyboard and zoom stays with the person.
 
@@ -109,7 +109,9 @@ Whether statements are true only the person can say. List the checkable statemen
 
 ## Guided choice
 
-When there are new or open findings with status `proposed`, lead the person through two questions, in this order:
+When there are new or open findings with status `proposed`, lead the person through two questions, in this order.
+
+**Overview first:** before any question, also one about claims, write the whole answer of the run as text: the findings (ID, place, what is wrong, proposal, priority), the claims, the browser `summary` and the manual points. Never ask first and report afterwards. Each option of a question names its finding in plain words besides the ID, because the person may see only the question.
 
 1. "What should I implement?" 2. "What do you never want implemented?" (only the findings not chosen in the first).
 

@@ -639,6 +639,10 @@ CATALOGUE = {
     'INPUT_UNREADABLE': _entry(
         "the input file {path} cannot be read", "die Eingabedatei {path} nicht gelesen werden kann",
         "Please provide it again", "Bitte stelle sie erneut bereit"),
+    'BROWSER_PAGE_UNKNOWN': _entry(
+        "the browser results name {value}, which is not the path of a built page",
+        "die Browserergebnisse {value} nennen, was kein Pfad einer gebauten Seite ist",
+        "Please give each page as its path only, for example / or /404", "Bitte nenne jede Seite nur mit ihrem Pfad, zum Beispiel / oder /404"),
     'TOOL_MISSING': _entry(
         "the tool {tool} was not found", "das Werkzeug {tool} nicht gefunden wurde",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
@@ -1053,6 +1057,40 @@ SCREENREADER_HINT = {
 
 def screenreader_hint(language, plugin, site) -> str:
     return SCREENREADER_HINT[pick_language(language)].format(plugin=plugin, site=site)
+
+
+# What the browser checks of a run covered (R38): written unchanged, so that nothing done is reported as left open.
+BROWSER_SUMMARY = {
+    "en": {"head": "Checked in the browser:", "none": "Nothing was checked in the browser.", "clean": "no findings", "one": "1 finding",
+           "many": "{n} findings", "unmeasured": "Not measurable: colour contrast of {texts}.", "texts": "{n} text(s) on {page}",
+           "open": "Not checked: {items}.", "on": "{check} on {pages}", "contrast": "Colour contrast", "keyboard": "Keyboard",
+           "zoom": "200 % zoom", "screenreader": "Screen reader names"},
+    "de": {"head": "Im Browser geprüft:", "none": "Im Browser wurde nichts geprüft.", "clean": "keine Befunde", "one": "1 Befund",
+           "many": "{n} Befunde", "unmeasured": "Nicht messbar: Farbkontrast von {texts}.", "texts": "{n} Text(en) auf {page}",
+           "open": "Nicht geprüft: {items}.", "on": "{check} auf {pages}", "contrast": "Farbkontrast", "keyboard": "Tastatur",
+           "zoom": "200 % Zoom", "screenreader": "Namen für Screenreader"},
+}
+
+
+def browser_summary(language, checked, not_checked, found, unmeasured) -> str:
+    t = BROWSER_SUMMARY[pick_language(language)]
+    lines = []
+    for check, pages in checked.items():
+        if pages:
+            n = found.get(check, 0)
+            result = t["clean"] if not n else t["one"] if n == 1 else t["many"].format(n=n)
+            lines.append(f"- {t[check]}: {', '.join(pages)} – {result}")
+    lines = [t["head"], *lines] if lines else [t["none"]]
+    counts = {}
+    for item in unmeasured:
+        page = item.split(" ", 1)[0]
+        counts[page] = counts.get(page, 0) + 1
+    if counts:
+        lines.append(t["unmeasured"].format(texts=", ".join(t["texts"].format(n=n, page=p) for p, n in counts.items())))
+    missing = [t["on"].format(check=t[c], pages=", ".join(pages)) for c, pages in not_checked.items() if pages]
+    if missing:
+        lines.append(t["open"].format(items="; ".join(missing)))
+    return "\n".join(lines)
 
 
 def changed(key, language, **facts) -> str:

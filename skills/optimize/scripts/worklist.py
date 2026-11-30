@@ -297,7 +297,9 @@ def reconcile_browser(state: dict, result: dict, *, now, root=None, site_path=""
     for f in list(state["findings"]):
         if f["family"] != "browser" or f["key"] in seen:
             continue
-        if (f["criterion"].split(".")[1], f["location"]) in result["covered"]:
+        check = f["criterion"].split(".")[1]
+        blind = check == "contrast" and any(u[:len(f["location"]) + 161] == f"{f['location']} {f['detail']}" for u in result["unmeasured"])
+        if (check, f["location"]) in result["covered"] and not blind:       # a text that could not be measured proves nothing
             state["findings"].remove(f)
             done.append(f)
             changes["resolved"].append(f["id"])

@@ -144,6 +144,11 @@ class SkillTextTests(unittest.TestCase):
     def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
         style_contract.reads_style(self, "optimize")
 
+    def test_the_skill_reports_before_it_asks_and_writes_the_browser_summary(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for needle in ("Overview first:", "Never ask first and report afterwards", "Write its `summary` unchanged", "never a full address"):
+            self.assertIn(needle, text)
+
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
                        "it alone starts or reuses a server", "Never confirm one yourself",

@@ -46,7 +46,7 @@ from site_common.errors import EXIT_OK, Ask  # noqa: E402
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
 SECRET_RE = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_]*)\s*[=:]\s*\S+")
-MANUAL = ("contrast of text on images and gradients", "how the keyboard use and zoom feel to a person", "a screen reader reading the page aloud",
+MANUAL = ("contrast of text on images and gradients", "whether keyboard use and zoom also feel right to a person (their automatic checks are done by optimize, not by the person)", "a screen reader reading the page aloud",
           "truthfulness of every claim on the page", "hero-image alt decisions", "legal pages (imprint, privacy): only the owner can do these",
           "redirects, HTTPS/HSTS, headers and the 404 status at the live server (not tested here; the site's requirement note is <site>/rules/serving.md where present)", "Search Console / Bing Webmaster registration, DNS")
 NOT_COVERED = ("No Lighthouse run, no live crawling, no ranking or traffic measurement, no GEO criteria (not implemented). "
@@ -406,12 +406,13 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
     pages = built_pages(root, component["path"])
     unknown = sorted({url for _, url in judged["covered"] if url not in pages})
     if unknown:
-        raise Failure('INPUT_UNREADABLE', path=str(path), more=f"not a page of the last build: {', '.join(unknown)}")
+        raise Failure('BROWSER_PAGE_UNKNOWN', value=", ".join(unknown))
     (changes, done), state = _change_list(root, component, lambda s: wl.reconcile_browser(s, judged, now=now, root=root, site_path=component["path"]))
     mine = sorted((f for f in state["findings"] if f["family"] == "browser"), key=lambda f: f["id"])
     return {"site": component["name"],
             "checked": {c: sorted(u for check, u in judged["covered"] if check == c) for c in checks},
             "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in checks},
+            "found": {c: sum(1 for f in mine if f["status"] != "wont-do" and f["criterion"].split(".")[1] == c) for c in checks},
             "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
             "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
             "open": [wl.view(f) for f in mine if f["id"] not in changes["new"] and wl.section_of(f) == "open"],
@@ -659,6 +660,8 @@ def main(argv=None, out=None, err=None, context=None) -> int:
                           more=str(error)) from error
         if "on_request" in result:         # the screen reader check did not run in this call (R38)
             result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
+        if "not_checked" in result:        # what the browser part of the answer says, word for word (R38)
+            result["summary"] = website_messages.browser_summary(language, result["checked"], result["not_checked"], result["found"], result["unmeasured"])
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)
