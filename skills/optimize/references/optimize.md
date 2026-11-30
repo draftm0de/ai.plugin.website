@@ -8,7 +8,7 @@ Make SEO and accessibility of one site checkable, keep one work list of what is 
 
 ## 2. Modes and the approval flow
 
-Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|claims>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
+Entry point: `scripts/audit.py <audit|propose|decide|apply|show|browser|claims|report>`. Takes `--language <tag>` (the operator language). JSON on stdout. Exit `0` for `clean`, `clean-with-warnings` and the successful `propose|decide|show`; `1` for `errors`, `incomplete`, `readonly-violated` and every stop; `2` when the site must be chosen (`ask` with `options`). `incomplete` and `readonly-violated` carry the finished message (`code`, `message`); a stop writes it to stderr (a failed file operation included); stdout then holds nothing, or only `{"code", "detail"}` with what the message cannot say. Findings are data, not messages.
 
 | Mode | Triggered by | Allowed | Forbidden |
 |---|---|---|---|
@@ -75,7 +75,7 @@ The adapter (`findings.py`) adds no criteria: it reads the output of the site's 
 | zoom | `zoomed` at 640 px or less | sideways scrolling; clipped text |
 | keyboard | `view` and a complete Tab walk, each in light and dark | invisible focus; not reachable; positive `tabindex` |
 
-Without the request the screen reader check is neither judged nor ended, and the result carries `hint` (wording in `website_messages.py`): how to ask for it and how to listen oneself.
+Without the request the screen reader check is neither judged nor ended, and the result (and the report) carries `hint` (wording in `website_messages.py`): how to ask for it and how to listen oneself.
 
 Contrast and keyboard count as done for a page only when it was seen in light and in dark (`view.scheme`, read from the page itself); with one of them, findings are added, none ends, and the result names the missing one (`half`). A finding's message says in which scheme it was seen. Every website is checked in both, also one with a fixed theme.
 
@@ -102,7 +102,7 @@ Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimi
 
 **Format** (the project data format, R21): JSON, `format` `website-manager-optimize-worklist`, `version` 2, `site`, `counters`, `last_run` (time, result, checks), `findings`, `checksum`, and only while there are some `claims` and `confirmed_claims`. The checksum must match, the file must validate for the selected site and equal its own rendering; otherwise it counts as edited by hand and is refused. Decisions change only with `audit.py decide`. Its size grows only with the number of findings that are not done, never with the number of runs.
 
-**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`.
+**Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`. `report` (R37) prints plain text, not JSON: the finished report from the work list and the given outputs (`scripts/run_report.py`, German or English; finding titles and generic proposals are translated there, drafted texts are shown as stored). It writes nothing.
 
 **Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then what should be implemented and what never; unselected findings stay open.
 

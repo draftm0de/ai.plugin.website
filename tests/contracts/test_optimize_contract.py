@@ -29,7 +29,7 @@ class IdentityTests(unittest.TestCase):
     def test_the_skill_ships_no_templates_and_no_contract_or_test_files(self):
         found = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*") if p.is_file()}
         self.assertEqual(found, {"SKILL.md", "references/optimize.md", "resources/collect.js", "resources/focus.js", "scripts/audit.py", "scripts/browser.py", "scripts/findings.py",
-                                 "scripts/store.py", "scripts/worklist.py"})
+                                 "scripts/run_report.py", "scripts/store.py", "scripts/worklist.py"})
 
 
     def test_the_work_list_format_is_project_data_and_no_run_report_exists(self):
@@ -41,7 +41,7 @@ class IdentityTests(unittest.TestCase):
 
 class RuntimeHygieneTests(unittest.TestCase):
     def test_scripts_import_only_standard_library_the_skill_modules_and_the_shared_package(self):
-        local = {"browser", "findings", "store", "worklist", "site_common", "messages_base", "website_messages"}
+        local = {"browser", "findings", "run_report", "store", "worklist", "site_common", "messages_base", "website_messages"}
         for path in (SKILL / "scripts").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
@@ -127,9 +127,9 @@ class SkillTextTests(unittest.TestCase):
 
     def test_audit_call_forms_cover_the_seven_cli_commands_and_no_other_mode(self):
         listed = set(re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/scripts/audit\.py" (<?[\w|]+>?)', TEXT))
-        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "claims"})
+        self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "claims", "report"})
         driver = (SKILL / "scripts/audit.py").read_text()
-        self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "claims"]', driver)
+        self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "claims", "report"]', driver)
         for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--file", "--npm"):
             self.assertIn(f'"{flag}"', driver, flag)
 
@@ -146,13 +146,13 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_reports_before_it_asks_and_writes_the_browser_summary(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        for needle in ("Overview first:", "Never ask first and report afterwards", "Write its `summary` unchanged", "never a full address"):
+        for needle in ("Report first:", "Never ask first and report afterwards", "Write that whole text unchanged into your answer, before any question", "never a full address"):
             self.assertIn(needle, text)
 
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
                        "it alone starts or reuses a server", "Never confirm one yourself",
-                       "add `--screenreader` only when the person asked", "End the answer with that text unchanged",
+                       "add `--screenreader` only when the person asked", "ends with how to ask optimize for it",
                        "colour scheme set to `light`, once set to `dark`", "never report the other one as seen"):
             self.assertIn(needle, TEXT, needle)
         self.assertIn("prefers-color-scheme: dark", (SKILL / "resources/collect.js").read_text(encoding="utf-8"))

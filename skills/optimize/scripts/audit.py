@@ -35,6 +35,7 @@ for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parent
 
 import browser  # noqa: E402
 import findings as fx  # noqa: E402
+import run_report  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
 from site_common import manifest, sites, project_files, project_layout  # noqa: E402
@@ -314,7 +315,7 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "new": [wl.view(f) for f in sections["open"] if f["id"] in changes["new"]],
               "open": [wl.view(f) for f in sections["open"] if f["id"] not in changes["new"]],
               "deferred": [wl.view(f) for f in sections["deferred"]],
-              "done": [{"id": f["id"], "title": f["title"], "location": f["location"]} for f in done],
+              "done": [{k: f[k] for k in ("id", "title", "location", "family", "criterion")} for f in done],
               "counts": {s: len(v) for s, v in sections.items()},
               "rebased": rebased, "readonly_violations": run["changed"],
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
@@ -417,7 +418,7 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
             "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
             "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
             "open": [wl.view(f) for f in mine if f["id"] not in changes["new"] and wl.section_of(f) == "open"],
-            "done": [{"id": f["id"], "title": f["title"], "location": f["location"]} for f in done],
+            "done": [{k: f[k] for k in ("id", "title", "location", "family", "criterion")} for f in done],
             "rejected_count": sum(1 for f in mine if f["status"] == "wont-do"),
             **({} if screenreader else {"on_request": list(browser.ON_REQUEST)})}
 
@@ -435,6 +436,21 @@ def do_claims(root: Path, component: dict, claims=None, confirm=(), *, now=None)
 
     (ignored, messages), state = _change_list(root, component, change)
     return {"site": component["name"], "claims": state.get("claims", []), "not_on_the_site": ignored, "messages": messages}
+
+
+def do_report(root: Path, component: dict, runs, browser_run=None, *, language="en", plugin="", paths=()) -> dict:
+    """The finished report of this call: the work list plus what the audit, apply and browser results say. Writes nothing."""
+    root = root.resolve()
+    given = [*runs, *([browser_run] if browser_run is not None else [])]
+    problem = Failure('INPUT_UNREADABLE', path=", ".join(str(p) for p in paths), more="not the result of this site's audit or browser call")
+    if not all(isinstance(r, dict) and r.get("site") == component["name"] for r in given):
+        raise problem
+    text, _ = store.read_worklist(root, component["name"])
+    state = wl.parse(text, component["name"]) if text is not None else wl.new_state(component["name"])
+    try:
+        return {"site": component["name"], "report_text": run_report.render(language, state, list(runs), browser_run, plugin)}
+    except (KeyError, TypeError, AttributeError) as error:
+        raise problem from error
 
 
 def _edit_target(root: Path, site_path: str, rel: str) -> Path:
@@ -581,7 +597,7 @@ def summarize(root: Path, component: dict) -> dict:
 # ------------------------------------------------------------------ CLI
 
 def configure(p):
-    p.add_argument("command", choices=["audit", "propose", "decide", "apply", "show", "browser", "claims"])
+    p.add_argument("command", choices=["audit", "propose", "decide", "apply", "show", "browser", "claims", "report"])
     p.add_argument("ids", nargs="*", help="finding IDs (decide, apply) or claim IDs to confirm (claims)")
     p.add_argument("--site")
     p.add_argument("--cwd")
@@ -596,6 +612,8 @@ def configure(p):
     p.add_argument("--results", help="browser: JSON file with what the browser showed (see browser.py)")
     p.add_argument("--screenreader", action="store_true", help="browser: the person asked for the screen reader check")
     p.add_argument("--file", help="claims: JSON list [{location, text}] of the claims the site makes")
+    p.add_argument("--run", action="append", help="report: file with the output of an audit or apply of this call (repeatable)")
+    p.add_argument("--browser-run", help="report: file with the output of `browser` of this call")
     p.add_argument("--npm", help="path of the npm executable (default: PATH)")
 
 
@@ -606,7 +624,7 @@ def read_json(path):
         raise Failure('INPUT_UNREADABLE', path=str(path), more=str(error)) from error
 
 
-def run(context, args) -> dict:
+def run(context, args, language="en") -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
     component = sites.resolve(sites.load(context, root), root, args.site, args.cwd, args.last)["component"]
     manifest.require_consistent(root, component)     # contradictions stop before build, report or worklist
@@ -630,6 +648,11 @@ def run(context, args) -> dict:
         if not args.file and not args.ids:
             return {"site": component["name"], "claims": summarize(root, component).get("claims", [])}
         return do_claims(root, component, read_json(args.file) if args.file else None, args.ids)
+    if args.command == "report":
+        if not args.run:
+            raise Failure('ARGS_INVALID')
+        return do_report(root, component, [read_json(p) for p in args.run], read_json(args.browser_run) if args.browser_run else None,
+                         language=language, plugin=context.plugin, paths=[*args.run, *([args.browser_run] if args.browser_run else [])])
     if args.command == "apply":
         if not args.ids:
             raise Failure('ARGS_INVALID')
@@ -649,7 +672,7 @@ def main(argv=None, out=None, err=None, context=None) -> int:
 
     def body(args, language, stream):
         try:
-            result = run(context, args)
+            result = run(context, args, language)
         except Failure as failure:
             _say_kept(failure, language)
             raise
@@ -659,6 +682,9 @@ def main(argv=None, out=None, err=None, context=None) -> int:
             kept = getattr(error, "kept", ("unsure", {}))
             raise Failure('FILE_OPERATION_FAILED', changed=website_messages.changed(kept[0], language, **kept[1]),
                           more=str(error)) from error
+        if "report_text" in result:        # the person reads it as it is, so it is printed as text, not as data
+            stream.write(result["report_text"] + "\n")
+            return EXIT_OK
         if "on_request" in result:         # the screen reader check did not run in this call (R38)
             result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
         if "not_checked" in result:        # what the browser part of the answer says, word for word (R38)

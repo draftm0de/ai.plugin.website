@@ -465,9 +465,11 @@ Test: tests/integration/optimize/test_store.py
 ## R37: optimize – Ergebnisanzeige und geführte Auswahl
 
 Status: confirmed
-Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Vor jeder Frage stehen Befunde, Aussagen und Prüfstand als Text in der Antwort, und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Gibt es offene Entscheidungen, führt der Skill durch zwei Fragen: was umgesetzt werden soll und was nie umgesetzt werden soll, als Mehrfachauswahl, wo der Host das anbietet, sonst durch Nennen der IDs. Nicht Ausgewähltes bleibt offen und gilt nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
+Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Den Bericht erzeugt das Skript als fertigen Text (`audit.py report`): Befunde mit Vorschlag und Stand, Erledigtes, offene Aussagen, Prüfstand des Browsers, was nur die Person prüfen kann und der Screenreader-Hinweis; er ist in Deutsch oder Englisch, und der Befehl schreibt nichts. Der Skill gibt ihn vollständig und unverändert vor jeder Frage aus, und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Gibt es offene Entscheidungen, führt der Skill durch zwei Fragen: was umgesetzt werden soll und was nie umgesetzt werden soll, als Mehrfachauswahl, wo der Host das anbietet, sonst durch Nennen der IDs. Nicht Ausgewähltes bleibt offen und gilt nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
 Source: skills/optimize/SKILL.md
 Source: skills/optimize/scripts/audit.py
+Source: skills/optimize/scripts/run_report.py
+Test: tests/integration/optimize/test_report_text.py
 Test: tests/integration/optimize/test_audit.py
 Test: tests/contracts/test_optimize_contract.py
 

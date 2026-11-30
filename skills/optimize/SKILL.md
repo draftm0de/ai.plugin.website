@@ -57,6 +57,7 @@ python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" decide <ID> [<ID> ...] --statu
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" apply <ID> [<ID> ...] [--site <name>] [--root <dir>] --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" browser --results <file> [--site <name>] [--root <dir>] --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" claims [<CL-ID> ...] [--file <file>] [--site <name>] [--root <dir>] --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/scripts/audit.py" report --run <file> [--run <file> ...] [--browser-run <file>] [--site <name>] [--root <dir>] --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" <start|status> [site] [--page /] [--root <dir>] --language <operator language>
 ```
 
@@ -80,11 +81,7 @@ Every stop of a script (stderr) and every `incomplete` or `readonly-violated` re
 2. **Audit:** `audit.py audit --site <name>`. It builds into the git-ignored `dist/`, then runs `seo:check` and `a11y:check` **independently** (an SEO error does not hide the accessibility result), reads the process exit codes and compares project source paths and hashes before and after. The JSON `status` is `clean`, `clean-with-warnings`, `errors`, `incomplete` (a tool, dependency, lockfile, build or unreadable output is missing: **never** reported as clean) or `readonly-violated` (a project source file changed during the run: listed, not reverted). Exit `0` only for `clean*`. Report the status honestly; for `incomplete` and `readonly-violated` the finished message names the reason and the way (see above); this skill does not install. Report the result as passed only for a check that ran in this call and ended with exit `0`. The result of this call is the only record of the run: `output` holds the end of the output of a failed step and `applied` the applied change; tell them when asked, store them nowhere.
 3. **Proposals:** for each new or open finding that needs concrete text, read the source file named in the result and write a draft that follows the rules and the brand voice. Use only facts already on the page; no invented claims, ratings, dates or structured data; no ranking promise; do not pad text to reach a length. Write a proposals file **outside the repository** (scratchpad) as JSON `{"<finding ID or criterion|location|detail>": {"summary", "kind": "draft", "current", "proposed", "edit": {"file", "find", "replace"}, "source", "limits"}}` and store it with `audit.py propose --proposals <file>` (no new run). `edit` makes the proposal mechanically applicable: `file` repo-relative inside the site, `find` text occurring exactly once. Editorial suggestions (judgement, not a check): run `audit.py show` first and do not suggest anything again that is already listed, above all nothing in `rejected`; give each suggestion that concerns a text its exact `proposal.current`, which is how a rejected one is recognised. They go in a JSON list passed with `audit --editorial <file>` (`criterion`, `location`, `title`, `evidence`, `proposal`, optional `proposal.verify` `{file, present|absent}` to make one property confirmable). Mark them as editorial; never present them as test results.
 4. **Browser and claims:** do "Browser checks" and "Claims" below before you present the run.
-5. **Present** the run in this order, from the fields of the audit result (after `propose`, take the proposals from `audit.py show`):
-   - **New** (`new`) and **still open** (`open`, including approved ones; `deferred` marked as later): ID, location, finding, proposal, priority.
-   - **Rejected:** only the number (`counts.rejected`); list them only when the person asks.
-   - **Done in this run:** the entries of `done`. Then the manual check points (`manual_checks`), never as passed.
-   Do not ask for approval of things that are already `approved`.
+5. **Report:** save the output of `audit` (and of every `apply`) and of `browser` to files **outside the repository** as you run them. Then run `audit.py report --run <audit output> [--run <apply output>] [--browser-run <browser output>]`. It prints the finished report: the findings with proposal and state, what was done, the claims, what the browser checked, what only the person can check and the screen reader hint. **Write that whole text unchanged into your answer, before any question**, and again after implementing something (with the `apply` output). Never replace it with a summary of your own, never leave a part out; anything you add (a recommendation, a limit) comes after it. Do not ask for approval of things that are already `approved`.
 
 ## Browser checks (part of every audit)
 
@@ -93,13 +90,13 @@ Contrast, keyboard use and 200 % zoom are accessibility and belong to every audi
 1. Only after a build that ran (`build_exit` 0). Start the site with `control.py start` (it alone starts or reuses a server; never a host preview tool, another server or a port change; it installs nothing). When it returns `launch_written: true`, say that `.claude/launch.json` got the entry. Open only the URL it returned.
 2. For each entry of `pages`, at a window 1280 px wide, twice: once with the browser's colour scheme set to `light`, once set to `dark` (the host browser tool's colour scheme emulation). Each time, reload, run `collect.js` (this is `view`; its `scheme` says what was really shown), then press the Tab key from the start of the page, running `focus.js` after each press (`tab.steps`), until it returns no selector or an element it returned before; only then set `tab.complete` to `true`. Then set the window to 640 px width (200 % of 1280), reload, run `collect.js` again (`zoomed`) and set the window back. After the last page set the colour scheme back to the one the first `view` reported.
 3. Write `{"pages": [{"url", "views": [{"view", "tab": {"complete", "steps"}}, {"view", "tab"}], "zoomed"}]}`, where `url` is the entry of `pages` exactly (`/`, `/404`), never a full address, with the returned values unchanged to a file **outside the repository** and run `audit.py browser --results <file>` (add `--screenreader` only when the person asked for the screen reader check). Leave out what you did not do: a missing part is never filled in or assumed. A host that cannot switch the colour scheme gives one view per page; never report the other one as seen.
-4. Report from its result: new and open findings like the others and `done`. Write its `summary` unchanged: it says which checks ran on which pages, what they found, what could not be measured and what was not checked. A check counts as done only for the pages in `checked`; what `summary` names as checked is never listed as left to the person.
+4. Its findings and its `summary` (which checks ran on which pages, what they found, what could not be measured and what was not checked) reach the person through the report (step 5). A check counts as done only for the pages in `checked`; what `summary` names as checked is never listed as left to the person.
 
 Without a browser tool, a script tool or a Tab key, or when the page cannot be started or opened (`port-conflict`, `needs-install`, any failure), try once, do not work around it, and say plainly which of these checks are open. The feel of keyboard and zoom stays with the person.
 
 ### Screen reader (only on request)
 
-Never run or judge it on your own, and never report it as passed or as a failed part of the run. A result of a run without it carries `hint`: how to ask optimize for it and how to listen oneself with the computer's screen reader. End the answer with that text unchanged (once, when both the audit and the browser result carry it).
+Never run or judge it on your own, and never report it as passed or as a failed part of the run. The report of a run without it ends with how to ask optimize for it and how to listen oneself with the computer's screen reader.
 
 When the person asks (an order that names the screen reader): do the browser checks above for each page (a `view` is enough for it) and pass `--screenreader`.
 
@@ -111,7 +108,7 @@ Whether statements are true only the person can say. List the checkable statemen
 
 When there are new or open findings with status `proposed`, lead the person through two questions, in this order.
 
-**Overview first:** before any question, also one about claims, write the whole answer of the run as text: the findings (ID, place, what is wrong, proposal, priority), the claims, the browser `summary` and the manual points. Never ask first and report afterwards. Each option of a question names its finding in plain words besides the ID, because the person may see only the question.
+**Report first:** before any question, also one about claims, the whole report of step 5 stands as text in your answer. Never ask first and report afterwards. Each option of a question names its finding in plain words besides the ID, because the person may see only the question.
 
 1. "What should I implement?" 2. "What do you never want implemented?" (only the findings not chosen in the first).
 
