@@ -724,6 +724,61 @@ def _next_step(result) -> str:
     return "design"
 
 
+def blocker(context, root: Path, site, derived: dict):
+    """The coded failure behind a state in which the flow cannot simply go on (`resolve-*`, `report-damaged-state`), else
+    None. `site` is None when the project has website files but no website list. Read-only; `problems` stays diagnosis."""
+    root, step = Path(root), derived["next_step"]
+    if step == "resolve-setup":
+        return _setup_blocker(context, root, site, derived["setup"])
+    if step == "report-damaged-state":
+        return _damage_blocker(root, site, derived)
+    if step in ("resolve-implementation-conflict", "resolve-user-change"):
+        folder = root / derived["setup"]["component"]["path"]
+        return Failure('PAGE_CHANGED', path=str(folder / "src" / "pages" / "index.astro"), stopped=True)
+    return None
+
+
+def _setup_blocker(context, root: Path, site, setup: dict) -> Failure:
+    manifest_file = root / manifest_lib.SPECS / manifest_lib.FILE
+    if not manifest_file.is_file():
+        return Failure('GATE_SITE_LIST_LOST', path=str(manifest_file))
+    try:
+        data = manifest_lib.load(manifest_file)
+        errors = manifest_lib.problems(context, data, root / manifest_lib.SPECS / manifest_lib.SCHEMA)
+    except Failure as error:
+        return error
+    if errors:
+        return manifest_lib.invalid(manifest_file, errors)
+    component = setup.get("component")
+    if component is None:
+        return Failure('SITE_NOT_LISTED', site=site, path=str(manifest_file))
+    folder = root / component["path"]
+    if not folder.is_dir() or folder.is_symlink():
+        return Failure('SITE_FOLDER_MISSING', path=str(folder))
+    missing = [str(folder / rel) for rel in ("package.json", "src/pages/index.astro") if not (folder / rel).is_file()]
+    if missing:
+        return Failure('SITE_FILES_MISSING', path=", ".join(missing))
+    return manifest_lib.contradictions(root, component, consistency.check(root, component)["conflicts"])
+
+
+def _damage_blocker(root: Path, site: str, derived: dict) -> Failure:
+    base = project_dir(root, site)
+    record, problem = load_record(root, site)
+    if problem:
+        return Failure('FLOW_RECORD_UNREADABLE', path=str(base / FLOW))
+    if derived["brief"]["state"] == "damaged":
+        path = base / BRIEF
+        try:
+            document = _brief_current(root, site)[0]
+        except Failure as error:
+            return error
+        if document is None:
+            return Failure('BRIEF_FILE_MISSING', path=str(path))
+        return Failure('BRIEF_REVISION_MISMATCH', path=str(path))
+    changed = next(rev["revision"] for rev in record["design"]["revisions"] if _variant_problems(root, site, rev))
+    return Failure('DESIGN_REVISION_CHANGED', value=changed)
+
+
 # ------------------------------------------------------------------ operations
 
 def brief_save(root: Path, site: str, document: dict) -> dict:

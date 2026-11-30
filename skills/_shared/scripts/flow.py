@@ -14,6 +14,7 @@
     flow.py record-checks    --site S [--technical-evidence F] [--visual open|passed|failed] [--visual-note T]
 
 Every command takes `--skill` (start, brief or design: the skill a message speaks about) and `--language`.
+A `status` that cannot simply go on (`resolve-*`, `report-damaged-state`) also carries `code` and the finished `message`.
 Exit codes: 0 ok, 1 stopped (`state: stop` with `code` and the finished `message`), 2 a question. Output: one JSON object; a
 bad call writes its message to stderr. Format and rules: docs/development/guided-flow.md.
 Nothing here writes into the site folder; the page itself is written only by the `edit` skill.
@@ -85,23 +86,32 @@ def _read_json(name):
         raise Failure('INPUT_UNREADABLE', path=str(path), detail=str(error)) from error
 
 
-def run(context, args) -> dict:
+def with_blocker(context, root: Path, report: dict, language, skill) -> dict:
+    """A status report that cannot simply go on carries the finished message of its cause."""
+    failure = flowstate.blocker(context, root, report["site"], report)
+    if failure:
+        report.update(code=failure.code, message=website_messages.message(failure, language, context.plugin, skill))
+    return report
+
+
+def run(context, args, language="en", skill=SKILLS[0]) -> dict:
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
     if args.command == "status":
         site = site_id(context, root, args.site, allow_missing=args.skill not in ("brief", "design"))
         if site is None:
             candidate = args.site if args.site and flowstate.SITE_ID_RE.match(args.site) else None
             if candidate:
-                return flowstate.derive(context, root, candidate)
+                return with_blocker(context, root, flowstate.derive(context, root, candidate), language, skill)
             leftovers = flowstate.existing_artifacts(root)
             if leftovers:       # not a new project: never routed into a new setup
-                return {"site": None, "state": "problems", "next_step": "resolve-setup", "stale": [],
+                report = {"site": None, "state": "problems", "next_step": "resolve-setup", "stale": [],
                         "setup": {"state": "contradictory", "problems": [
                             "website or flow artifacts exist (" + "; ".join(leftovers) + ") but .project/specs/website.json is missing; "
                             "no new setup is started and nothing was changed."]}}
+                return with_blocker(context, root, report, language, skill)
             return {"site": None, "setup": {"state": "missing", "problems": []}, "next_step": "setup", "state": "ok"}
         flowstate.require_for(context, root, site, args.skill)
-        return flowstate.derive(context, root, site)
+        return with_blocker(context, root, flowstate.derive(context, root, site), language, skill)
     site = site_id(context, root, args.site)
     if args.command == "brief-save":
         document = _read_json(args.file)
@@ -158,7 +168,7 @@ def main(argv=None, out=None, err=None, context=None) -> int:
                 report["detail"] = failure.facts.get("detail") or failure.facts["more"]
             return answer(report, EXIT_STOP)
         try:
-            return answer(run(context, args), EXIT_OK)
+            return answer(run(context, args, language, skill), EXIT_OK)
         except Ask as question:
             text = website_messages.question(question.code, language, question.facts)
             return answer({"state": "ask", "question": text, "options": question.options}, EXIT_ASK)

@@ -68,7 +68,7 @@ Reihenfolge so gewählt, dass jeder Schritt auf dem vorherigen aufbaut. Alles in
 export PLUGIN="$PWD"                      # im Ordner des Plugins ausführen
 export ACC="$(mktemp -d)"; export TMPDIR="$ACC/tmp"; mkdir -p "$TMPDIR"
 mkdir -p "$ACC/package"
-git -C "$PLUGIN" archive HEAD plugin.json .claude-plugin skills | tar -x -C "$ACC/package"
+git -C "$PLUGIN" archive HEAD plugin.json .claude-plugin commands skills | tar -x -C "$ACC/package"
 export PKG="$ACC/package"
 export SETUP="$PKG/skills/setup/scripts/site_setup.py" FLOW="$PKG/skills/_shared/scripts/flow.py" EDIT="$PKG/skills/edit/scripts/edit.py" CONTROL="$PKG/skills/preview/scripts/control.py"
 test -f "$SETUP" && test -f "$FLOW" && test -f "$EDIT" && test -f "$CONTROL" && test -f "$PKG/skills/setup/templates/astro-static/.gitignore.tpl"

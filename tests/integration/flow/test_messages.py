@@ -1,6 +1,7 @@
 """Guided flow refusals: JSON state and exit code (R30 to R33) and the finished message of each (R7)."""
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.support import flow_helpers as f
+from tests.support import setup_helpers as h
 from site_common import flowstate
 import flow
 from tests.support.context import CONTEXT
@@ -36,6 +38,66 @@ class StateAndExitTests(unittest.TestCase):
     def test_status_stays_a_successful_read(self):
         code, out, err = run(f.project(), "status", "--site", f.SITE)
         self.assertEqual((code, err), (0, ""), out)
+
+
+class BlockedStatusTests(unittest.TestCase):
+    """R7: a status that cannot simply go on carries the finished message; the model words nothing from `problems`."""
+
+    def blocked(self, root, *argv, skill="start", language="de"):
+        before = h.snapshot(root)
+        code, out, err = run(root, "status", *argv, "--skill", skill, "--language", language)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(h.snapshot(root), before)
+        report = json.loads(out)
+        first, second = report["message"].split("\n\n")
+        self.assertIn(f"/website-manager:{skill}", second)
+        self.assertIn(f"$website-manager:{skill}", second)
+        return report["next_step"], report["code"], first
+
+    def test_a_lost_website_list(self):
+        for argv in ((), ("--site", f.SITE)):
+            root = f.project()
+            (root / ".project/specs/website.json").unlink()
+            step, code, first = self.blocked(root, *argv)
+            self.assertEqual((step, code), ("resolve-setup", "GATE_SITE_LIST_LOST"), argv)
+            self.assertIn("website.json", first)
+
+    def test_a_configuration_that_contradicts_the_list(self):
+        root = f.project()
+        lib = root / "sites" / f.SITE / "src/lib/site.ts"
+        lib.write_text(lib.read_text().replace("https://demo-a.com", "https://evil.example"))
+        step, code, first = self.blocked(root)
+        self.assertEqual((step, code), ("resolve-setup", "SITE_ADDRESS_DIFFERS"))
+        self.assertIn("https://evil.example", first)
+
+    def test_a_missing_page_and_a_missing_folder(self):
+        root = f.project()
+        (root / "sites" / f.SITE / "src/pages/index.astro").unlink()
+        self.assertEqual(self.blocked(root)[:2], ("resolve-setup", "SITE_FILES_MISSING"))
+        root = f.project()
+        shutil.rmtree(root / "sites" / f.SITE)
+        self.assertEqual(self.blocked(root)[:2], ("resolve-setup", "SITE_FOLDER_MISSING"))
+
+    def test_files_of_a_site_the_list_does_not_name(self):
+        root = f.project()      # the command line stops earlier for an unlisted site; the state exists for code callers
+        (root / "sites/other").mkdir()
+        failure = flowstate.blocker(CONTEXT, root, "other", flowstate.derive(CONTEXT, root, "other"))
+        self.assertEqual((failure.code, failure.facts["site"]), ("SITE_NOT_LISTED", "other"))
+
+    def test_a_damaged_project_state_also_for_brief(self):
+        root = f.project()
+        record = root / ".project/website" / f.SITE / "flow.json"
+        record.parent.mkdir(parents=True)
+        record.write_text("{broken")
+        for skill in ("start", "brief"):
+            step, code, first = self.blocked(root, "--site", f.SITE, skill=skill)
+            self.assertEqual((step, code), ("report-damaged-state", "FLOW_RECORD_UNREADABLE"))
+            self.assertIn("flow.json", first)
+
+    def test_a_status_that_goes_on_carries_no_message(self):
+        code, out, _ = run(f.project(), "status", "--skill", "start")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("message", json.loads(out))
 
 
 class MessageTests(unittest.TestCase):

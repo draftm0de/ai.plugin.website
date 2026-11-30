@@ -721,6 +721,11 @@ CATALOGUE = {
         "your own explicit statement is missing; a preference or silence is not a confirmation",
         "deine eigene ausdrückliche Aussage fehlt; eine Vorliebe oder Schweigen ist keine Bestätigung",
         "Please say explicitly what you confirm", "Bitte sage ausdrücklich, was du bestätigst"),
+    'SITE_NOT_LISTED': _entry(
+        "the website list {path} does not name the website {site}, although files of it exist",
+        "die Website-Liste {path} die Website {site} nicht nennt, obwohl Dateien von ihr vorhanden sind",
+        "Please either restore its entry in that file or move those files away yourself",
+        "Bitte stelle entweder ihren Eintrag in dieser Datei wieder her oder verschiebe diese Dateien selbst"),
     'SITE_FILES_MISSING': _entry(
         "files the website needs for this step are missing: {path}", "Dateien fehlen, die die Website für diesen Schritt braucht: {path}",
         "Please either restore them from your version history or a backup, or create them yourself",
