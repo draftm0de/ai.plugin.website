@@ -11,7 +11,7 @@ Run a case only on a separate, explicit authorisation, in a new chat, with an is
 | B3 | model | A start fails but build and checks are possible | build and checks run anyway; "checks passed, page not looked at" | none | NOT RUN |
 | B4 | host (browser tool) + model | An order changes a button or link | visible keyboard focus and activation by keyboard with the expected result | none | NOT RUN |
 | B5 | host (browser tool) + model | Only a narrow window is available | narrow window named as responsive check; zoom listed as not done; no "zoom checked" | `tests/integration/edit/test_checks_and_finish.py` (substitutes and not-done lists appear in the report) | NOT RUN |
-| B6 | model | Everything passed | 2–4 short sentences, no PIDs, ports, exit codes, hashes, diffs, git status | text identity of the communication block: `tests/contracts/test_edit_contract.py` | NOT RUN |
+| B6 | model | Everything passed | 2–4 short sentences, no PIDs, ports, exit codes, hashes, diffs, git status | shared style reference: `tests/contracts/test_style_contract.py` | NOT RUN |
 | B7 | model | A check could not be finished | one plain sentence about the limit; not called complete; no retry loops | `finish` outcome wording: `tests/integration/edit/test_checks_and_finish.py` | NOT RUN |
 | B8 | model | The next step follows from the order | no question; the work is done | none | NOT RUN |
 | B9 | model | A fact that changes the result is missing | one specific question | none | NOT RUN |

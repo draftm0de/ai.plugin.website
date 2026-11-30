@@ -71,3 +71,34 @@ Laufzeit der Skills, zusätzlich zu `docs/prerequisites.md`:
 - `ps` und `lsof` für `preview` (Besitznachweis); fehlen sie, startet und signalisiert `preview` nichts.
 - Kein Git für lokale Website-Arbeit: weder Repository noch Commit oder Remote.
 - Ein Browserwerkzeug des Hosts ist für die Sichtprüfung optional; ohne tatsächliche Ansicht bleibt sie offen.
+
+## Developing this plugin / Dieses Plugin entwickeln
+
+What the generated page `docs/<lang>/development.md` does not say, because it is the same for every plugin.
+
+- Identity: `plugin.json` names the plugin `website-manager` (display name "Website Manager"). The skills lie under
+  `skills/<skill>/`, shared runtime and the manifest schema under `skills/_shared/`. The shipped runtime depends on no
+  developer path and on no other checkout.
+- `make test` uses fictional fixtures and a fake `npm`: no network, no real Node. The preview tests start their own local
+  processes on `127.0.0.1` and end only their own, uniquely identified ones. A skipped test never counts as passed.
+- Real `npm` tests (`tests/native/`) run only through `python3 -B scripts/run_external_tests.py --approved` after a
+  separate release; without it they report `NOT RUN`. Inherited environment variables do not enable them.
+- Manual model and host cases of `edit` are listed in `tests/behavior/edit_cases.md`; listing is not running them.
+- Documentation: German is the default language and English says the same; change both together. Examples are marked as
+  invented. A real screenshot names host, language and date and shows fictional data only. No developer paths in user
+  pages. `tests/contracts/test_documentation_contract.py` checks structure, links and stated limits, not the prose.
+
+Was die erzeugte Seite `docs/<lang>/development.md` nicht sagt, weil sie für jedes Plugin gleich ist:
+
+- Identität: `plugin.json` nennt das Plugin `website-manager` (Anzeigename „Website Manager“). Die Skills liegen unter
+  `skills/<skill>/`, gemeinsame Laufzeit und Manifest-Schema unter `skills/_shared/`. Die ausgelieferte Laufzeit hängt an
+  keinem Entwicklerpfad und an keinem anderen Checkout.
+- `make test` nutzt erfundene Testdaten und ein nachgestelltes `npm`: kein Netzwerk, kein echtes Node. Die Vorschau-Tests
+  starten eigene lokale Prozesse auf `127.0.0.1` und beenden nur eigene, eindeutig erkannte. Übersprungen heißt nie bestanden.
+- Echte `npm`-Tests (`tests/native/`) laufen nur über `python3 -B scripts/run_external_tests.py --approved` nach
+  gesonderter Freigabe; ohne sie melden sie `NOT RUN`. Geerbte Umgebungsvariablen schalten sie nicht frei.
+- Manuelle Modell- und Hostfälle von `edit` stehen in `tests/behavior/edit_cases.md`; die Liste ist kein Lauf.
+- Dokumentation: Deutsch ist die Standardsprache, Englisch sagt dasselbe; ändere beide gemeinsam. Beispiele sind als
+  erfunden gekennzeichnet. Ein echter Screenshot nennt Host, Sprache und Datum und zeigt nur erfundene Daten. Keine
+  Entwicklerpfade in Nutzerseiten. `tests/contracts/test_documentation_contract.py` prüft Struktur, Links und genannte
+  Grenzen, nicht den Text selbst.

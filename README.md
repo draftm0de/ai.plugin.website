@@ -2,61 +2,94 @@
 
 **Deutsch** | [English](README.en.md)
 
-<img src="docs/assets/zyris-icon.png" alt="ZYRIS" width="32">
+<img src="assets/icon.png" alt="Website Manager" width="48">
 
-[Dokumentation](docs/de/README.md) · [Installation](docs/de/installation.md) · [Nutzung](docs/de/usage.md) · [Screens](docs/de/screens.md) · [FAQ](docs/de/faq.md)
+[Start](README.md) · [Installation](docs/de/installation.md) · [Skills](docs/de/skills.md) · [Begriffe](docs/de/concepts.md) · [Entwicklung](docs/de/development.md) · [Gemeinsame Dateien](docs/de/files.md)
 
-**Website Manager** hilft dir, statische Astro-Websites in einem Websiteprojekt anzulegen, lokal anzusehen, auf SEO und Barrierefreiheit zu prüfen und ihre Startseite zu gestalten. Es besteht aus fünf Skills für Claude und Codex: `setup`, `preview`, `optimize`, `edit` und `publish`. Das Veröffentlichen ist **nicht verfügbar**; `publish` ist ein ehrlicher Platzhalter.
+Mit **Website Manager** legst du statische Astro-Websites an, siehst sie lokal an, prüfst sie auf Auffindbarkeit (SEO) und Barrierefreiheit und gestaltest ihre Startseite. Du sagst im Chat, was du willst; Kenntnisse in Astro brauchst du nicht. Das Plugin ist für Claude und Codex gedacht.
 
-Stand: Migration abgeschlossen. Die Hostabnahme (Claude, Codex), Modellverhalten und jede tatsächliche Sichtprüfung stehen aus und sind **NOT RUN**; echte npm-/Node-/Astro-Läufe sind nur für Node v26.12.1/npm 11.20.0 auf Darwin arm64 an einer fiktiven Site belegt (weitere Versionen und Plattformen offen). Das Plugin ist nicht veröffentlicht; Produktreife oder vollständige Hostunterstützung wird nicht behauptet. Das maßgebliche Produktzielbild ist [SCOPE.md](SCOPE.md).
+**Veröffentlichen ist nicht verfügbar** (`publish` ist ein Platzhalter). Das Plugin ist noch nicht veröffentlicht. Hostabnahme in Claude und Codex, Modellverhalten und tatsächliche Sichtprüfungen stehen aus (NOT RUN). Echte npm-Läufe sind nur für einen früheren Stand an einer erfundenen Site belegt (Node v26.12.1, npm 11.20.0, macOS arm64). Ein Nachweis für Claude gilt nie für Codex und umgekehrt. Es gibt keine echten Screenshots; die Beispiele in dieser Doku sind erfunden.
 
-Lizenz: MIT. Siehe [Lizenzentscheidung](docs/license.md).
+Lizenz: MIT ([Lizenz](docs/license.md)). Änderungen: [CHANGELOG](CHANGELOG.md).
 
-## Für wen ist das gedacht?
+## ⚡ Schnellstart
 
-Für Menschen, die mehrere kleine statische Websites in einem lokalen Websiteprojekt (`sites/<site-id>/`) pflegen und dabei einen Assistenten einsetzen wollen, der Dateien nur im vereinbarten Rahmen ändert und nur das als geprüft meldet, was wirklich gelaufen ist. Du brauchst kein Wissen über Astro; für das Bauen und Prüfen müssen aber Node und npm auf deinem Rechner vorhanden sein ([Voraussetzungen](docs/prerequisites.md)).
+### Was du brauchst
 
-## So sieht es aus
+- Claude oder Codex.
+- Python 3.10 oder neuer.
+- Für Build und Prüfung einer Site: Node 22.23.4 oder neuer und npm. Für die Vorschau zusätzlich `ps` und `lsof`.
+- Einen lokalen Ordner als **Websiteprojekt**. Git ist nicht nötig.
 
-Du schreibst im Chat, was du willst, zum Beispiel: „Lege eine neue statische Website für demo.example an.“ Der Skill legt den Ordner an, trägt die Site im Projekt ein und nennt dir das Ergebnis in zwei bis vier Sätzen. Beispiele findest du unter [Screens und Beispiele](docs/de/screens.md). Es gibt **keine** echten Screenshots aus Claude oder Codex; die dortigen Textbeispiele sind erfunden und zeigen keinen Hostlauf.
+Kein Skill installiert Werkzeuge. Alles Weitere steht in den [Voraussetzungen](docs/prerequisites.md) und in der [Architektur](docs/architecture.md).
 
-## Funktionen und Modi
+### Erste Schritte
 
-| Skill | Was er tut | Grenze |
-|---|---|---|
-| `setup` | Site anlegen (`create`), vorhandenen statischen Ordner übernehmen (`adopt`), Vorschau der Änderungen (`plan`), Installation, Build und Prüfung wiederholen (`verify`) | Kein `update`, kein Neuaufsetzen erzeugter Dateien; nur Typ `astro-static` |
-| `preview` | Dev-Server einer Site lokal starten, wiederverwenden, abfragen, beenden; ausgelieferte Seite getrennt prüfen (`inspect`) | Installiert nie Abhängigkeiten; nur eigene, nachweislich zugehörige Prozesse |
-| `optimize` | SEO- und Barrierefreiheits-Audit, datierte Berichte, Arbeitsliste, Entscheidungen, Umsetzung freigegebener Vorschläge | Kein GEO, kein Ranking-Versprechen; Audit gibt nichts frei |
-| `edit` | Ausschließlich die Startseite `src/pages/index.astro` gestalten oder einen Text ändern | Kein Blog, keine anderen Seiten, keine Formulare |
-| `publish` | Sagt, dass Veröffentlichen nicht verfügbar ist | Kein Skript, keine Veröffentlichung |
+1. Installiere das Plugin über den Marketplace: [Installation](docs/de/installation.md). Danach öffne eine neue Unterhaltung. Wird es nicht angeboten, prüfe den Zugriff auf das Repository, synchronisiere den Marketplace und starte die App neu.
+2. Öffne den Ordner deines Websiteprojekts.
+3. Rufe den geführten Einstieg auf: `/website-manager:start` (Codex: `$website-manager:start`) und sage zum Beispiel „Erstelle eine Website für demo.example“. Beim ersten Mal fragt dich der Assistent nach der Sprache, in der er mit dir sprechen soll.
+4. Er führt dich über Einrichtung, Briefing und Entwürfe zur Startseite. Installiere die Pakete selbst (`npm install` im Site-Ordner) oder bestätige es, wenn er danach fragt.
+5. Zum Ansehen: `/website-manager:preview` (Codex: `$website-manager:preview`).
 
-`optimize` trennt drei Dinge: **Audit** (Befunde finden), **Freigabe** (du entscheidest je Befund) und **Umsetzung** (nur freigegebene Vorschläge). Details: [Nutzung](docs/de/usage.md).
+Willst du zuerst nur sehen, was passieren würde: „Zeig mir, was das Anlegen von demo.example ändern würde.“ An der Website wird dabei nichts geschrieben, installiert oder gebaut.
 
-## Schnellstart
+### Gut zu wissen
 
-1. Installiere das Plugin über den Marketplace deines Hosts ([Installation](docs/de/installation.md)). Der lokal angepasste Katalogeintrag ist weder veröffentlicht noch per Hostlauf geprüft.
-2. Öffne dein Websiteprojekt (ein lokaler Ordner; Git ist nicht erforderlich) in Claude oder Codex.
-3. Bitte um eine Site: „Lege eine neue statische Website für demo.example an.“
-4. Installiere die Abhängigkeiten selbst (`npm install` im Site-Ordner) oder lass sie ausdrücklich von `setup verify` installieren. `preview`, `optimize` und `edit` installieren nie.
-5. Bitte um die Vorschau: „Zeig mir demo.example lokal.“
+- **Dein Auftrag ist die Freigabe** für genau das, was er nennt. Vorher fragt der Assistent, wenn Dateien betroffen wären, die der Auftrag nicht erkennen lässt, wenn Inhalt von dir verloren ginge oder wenn etwas Ungenanntes passieren würde, etwa eine Installation. Kein Skill committet, pusht oder veröffentlicht.
+- **Die Site wird nie geraten.** Es gilt die, die du nennst (Domain, Ordner, Titel, Alias), sonst die im Arbeitsverzeichnis, die einzige oder die zuletzt benutzte (der Assistent sagt es). Sonst fragt er.
+- **Nichts wird „repariert“, indem es überschrieben wird.** Alte oder unbekannte Formate werden abgelehnt; es gibt keine automatische Umwandlung.
+- **Antworten** sind kurz. Technische Details bekommst du auf Nachfrage. „Bestanden“ oder „gebaut“ heißt: In diesem Aufruf gelaufen und erfolgreich.
+- **Deine Daten** liegen im Websiteprojekt (`sites/`, `.project/`, ein Eintrag in `.claude/launch.json`). Serverprotokolle und Sicherungen liegen im Temp-Ordner des Systems, nichts im installierten Plugin. Es wird nur das gewählte Websiteprojekt gelesen.
+- **Grenzen:** `edit` ändert nur die Startseite `src/pages/index.astro`. Nach einer solchen Änderung an einer von `setup` erzeugten Datei meldet `setup create` `conflict`, `setup verify` behält sie (`modified (kept)`). Blog, weitere Seiten, Formulare und Updates bestehender Sites gibt es nicht.
+- **Wenn ein Skill meldet, dass eine Datei des Plugins fehlt:** Aktualisiere das Plugin und öffne eine neue Unterhaltung.
+- Aktualisieren oder Entfernen des Plugins ändert und löscht deine Websiteprojekte nicht.
 
-## Nutzung
+## 🛠 Features
 
-Ein konkreter Auftrag gilt als Freigabe für genau die Arbeit, die er beschreibt. Rückfragen stellt der Assistent nur, wenn etwas Ergebnisrelevantes fehlt. `preview`, `optimize` und `edit` installieren nie automatisch; fehlt etwas, nennt der Assistent den Befehl, den du selbst ausführst. `edit` meldet „vollständig“ nur nach bestandenem Build und Check **und** tatsächlich durchgeführter Sichtprüfung; sonst lautet die Aussage „technically checked, visual check open“. Mehr in der [Nutzungsanleitung](docs/de/usage.md).
+### :start
 
-## Speicherung und Datenschutz
+Geführter Einstieg: sagt, wo deine Website steht, und führt dich zum nächsten Schritt bis zur umgesetzten Startseite.
 
-Websitedaten (Sites, Manifest `.project/specs/website.json`, Besitzprotokoll, Berichte, Arbeitsliste) liegen in deinem Websiteprojekt. Prozesszustand von `preview` und Sicherungen von `edit` liegen außerhalb des Repositories im Temp-Bereich. Im installierten Plugin wird nichts gespeichert. Ausgaben werden musterbasiert von bekannten Geheimnisfeldern bereinigt; das ist keine vollständige Erkennung. Details und bekannte Schutzgrenzen: [Speicherung](docs/de/storage.md).
+📖 [:start – Mehr dazu](docs/de/skills/start.md)
 
-## Projektstatus
+### :setup
 
-- Deterministisch geprüft (fiktive Fixtures, Fake-npm): Runtime-Logik der Skills. Nicht ausgeführt: echte npm-/Node-Läufe, native Claude-/Codex-Läufe, Modellurteile, Sichtprüfung.
-- Bekannte Einschränkung zwischen `edit` und `setup`: Nach einer Änderung an einer von `setup` erzeugten Datei stimmt der gespeicherte Besitzhash nicht mehr. Ein erneutes `create` ergibt dann `conflict`, `verify` behält die Datei (`modified (kept)`); es gibt kein Neuaufsetzen der Hashes.
+Legt eine statische Astro-Site an oder übernimmt einen Ordner, zeigt Änderungen vorab und prüft Build und Check.
 
-## Entwicklung
+📖 [:setup – Mehr dazu](docs/de/skills/setup.md)
 
-Regeln: [AGENTS.md](AGENTS.md), [Architektur](docs/architecture.md), [SCOPE.md](SCOPE.md). Tests laufen mit `make test`; Struktur- und Quellprüfung mit `make verify`. Mehr in der [Entwicklungsanleitung](docs/de/development.md).
+### :brief
 
----
+Klärt mit dir Zweck, Zielgruppe, Angebot, Ton und Farben, bevor etwas gestaltet wird.
 
-Dokumentation erstellt mit Plugin Manager. Die Urheberschaft des beschriebenen Produkts bleibt unverändert.
+📖 [:brief – Mehr dazu](docs/de/skills/brief.md)
+
+### :design
+
+Zeigt mindestens zwei Entwürfe der Startseite, verbessert sie mit deinem Feedback und hält deine Freigabe fest.
+
+📖 [:design – Mehr dazu](docs/de/skills/design.md)
+
+### :preview
+
+Zeigt deine Site lokal: Server starten, abfragen, beenden und die gelieferte Seite prüfen.
+
+📖 [:preview – Mehr dazu](docs/de/skills/preview.md)
+
+### :optimize
+
+Prüft SEO und Barrierefreiheit, führt eine Arbeitsliste und setzt nur um, was du freigibst.
+
+📖 [:optimize – Mehr dazu](docs/de/skills/optimize.md)
+
+### :edit
+
+Gestaltet die Startseite oder ändert einen benannten Text, mit Sicherung, Build und Prüfung.
+
+📖 [:edit – Mehr dazu](docs/de/skills/edit.md)
+
+### :publish
+
+Platzhalter: sagt ehrlich, dass Veröffentlichen nicht verfügbar ist.
+
+📖 [:publish – Mehr dazu](docs/de/skills/publish.md)

@@ -12,13 +12,69 @@ Website Manager bringt die folgenden Skills mit, je einen pro Aufgabe. In Claude
 
 ## 📖 Skills
 
-### website-manager
+### brief
 
-`/website-manager:website-manager` · Codex: `$website-manager:website-manager`
+`/website-manager:brief` · Codex: `$website-manager:brief`
 
-Noch nicht implementiert.
+Erarbeitet mit dir die inhaltliche Richtung einer Website, bevor etwas gestaltet wird: Zweck, Zielgruppe, Angebot, Ton und Farben. So entstehen Entwürfe auf einer bestätigten Grundlage. Der Skill gestaltet nichts und ändert keine Datei der Website.
 
-📖 [/website-manager:website-manager – Mehr dazu](skills/website-manager.md)
+📖 [/website-manager:brief – Mehr dazu](skills/brief.md)
+
+### design
+
+`/website-manager:design` · Codex: `$website-manager:design`
+
+Entwickelt aus dem bestätigten Briefing Prototypen der Startseite und verbessert sie mit deinem Feedback, bis du einen freigibst. Du siehst Richtungen nebeneinander, ohne dass sich deine Website ändert.
+
+📖 [/website-manager:design – Mehr dazu](skills/design.md)
+
+### edit
+
+`/website-manager:edit` · Codex: `$website-manager:edit`
+
+Ändert die Startseite einer eingerichteten Website auf einen konkreten Auftrag: die erste Fassung gestalten oder einen benannten Text oder Abschnitt ändern. Nur `src/pages/index.astro` wird geschrieben. Andere Seiten, Blog, neue Sites und Veröffentlichung sind nicht verfügbar.
+
+📖 [/website-manager:edit – Mehr dazu](skills/edit.md)
+
+### optimize
+
+`/website-manager:optimize` · Codex: `$website-manager:optimize`
+
+Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit einer Website auf Basis von Prüfbefunden. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
+
+📖 [/website-manager:optimize – Mehr dazu](skills/optimize.md)
+
+### preview
+
+`/website-manager:preview` · Codex: `$website-manager:preview`
+
+Zeigt eine Website deines Projekts lokal im Browser. Der Skill startet den Entwicklungsserver, prüft, dass die Seite wirklich antwortet, und gibt dir die Adresse. Er installiert nie Abhängigkeiten.
+
+📖 [/website-manager:preview – Mehr dazu](skills/preview.md)
+
+### publish
+
+`/website-manager:publish` · Codex: `$website-manager:publish`
+
+Sagt dir ehrlich, dass Veröffentlichen **nicht verfügbar** ist. Der Skill veröffentlicht nichts und behauptet nie, eine Veröffentlichung sei möglich, vorbereitet oder erledigt. `publish` ist ein Platzhalter.
+
+📖 [/website-manager:publish – Mehr dazu](skills/publish.md)
+
+### setup
+
+`/website-manager:setup` · Codex: `$website-manager:setup`
+
+Legt den Ordner einer statischen Astro-Website an oder übernimmt einen vorhandenen und prüft die Einrichtung. Du bekommst eine Site unter `sites/<site-id>/`, die im Projekt eingetragen ist. Bestehende Sites aktualisieren kann der Skill nicht.
+
+📖 [/website-manager:setup – Mehr dazu](skills/setup.md)
+
+### start
+
+`/website-manager:start` · Codex: `$website-manager:start`
+
+Der geführte Einstieg: Er sagt dir, wo dein Websiteprojekt steht, und führt dich zum nächsten Schritt. So kommst du von „Ich brauche eine Website“ bis zur umgesetzten Startseite, ohne die einzelnen Skills zu kennen. Veröffentlichen ist nicht verfügbar.
+
+📖 [/website-manager:start – Mehr dazu](skills/start.md)
 
 <hr>
 

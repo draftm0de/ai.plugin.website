@@ -2,61 +2,94 @@
 
 [Deutsch](README.md) | **English**
 
-<img src="docs/assets/zyris-icon.png" alt="ZYRIS" width="32">
+<img src="assets/icon.png" alt="Website Manager" width="48">
 
-[Documentation](docs/en/README.md) · [Installation](docs/en/installation.md) · [Usage](docs/en/usage.md) · [Examples](docs/en/screens.md) · [FAQ](docs/en/faq.md)
+[Home](README.en.md) · [Installation](docs/en/installation.md) · [Skills](docs/en/skills.md) · [Concepts](docs/en/concepts.md) · [Development](docs/en/development.md) · [Shared files](docs/en/files.md)
 
-**Website Manager** helps you create static Astro websites in a website project, view them locally, check them for SEO and accessibility, and shape their start page. It consists of five skills for Claude and Codex: `setup`, `preview`, `optimize`, `edit` and `publish`. Publishing is **not available**; `publish` is an honest placeholder.
+With **Website Manager** you create static Astro websites, view them locally, check them for search visibility (SEO) and accessibility, and shape their start page. You say in chat what you want; you need no Astro knowledge. The plugin is meant for Claude and Codex.
 
-State: migration complete. Host acceptance (Claude, Codex), model behaviour and any actual visual check are open and **NOT RUN**; real npm/Node/Astro runs are evidenced only for Node v26.12.1/npm 11.20.0 on Darwin arm64 on a fictional site (further versions and platforms open). The plugin is not published; no production readiness or full host support is claimed. The authoritative product definition is [SCOPE.md](SCOPE.md).
+**Publishing is not available** (`publish` is a placeholder). The plugin is not published yet. Host acceptance in Claude and Codex, model behaviour and actual visual checks are open (NOT RUN). Real npm runs are evidenced only for an earlier state on an invented site (Node v26.12.1, npm 11.20.0, macOS arm64). Evidence for Claude never counts for Codex or the other way round. There are no real screenshots; the examples in this documentation are invented.
 
-License: MIT. See [licensing decision](docs/license.md).
+License: MIT ([license](docs/license.md)). Changes: [CHANGELOG](CHANGELOG.md).
 
-## Who it is for
+## ⚡ Quick start
 
-For people who keep several small static websites in one local website project (`sites/<site-id>/`) and want an assistant that changes files only within the agreed scope and reports only what actually ran as checked. You need no Astro knowledge, but Node and npm must be present on your machine to build and check ([prerequisites](docs/prerequisites.md)).
+### What you need
 
-## What it looks like
+- Claude or Codex.
+- Python 3.10 or newer.
+- To build and check a site: Node 22.23.4 or newer and npm. For the preview also `ps` and `lsof`.
+- A local folder as your **website project**. Git is not needed.
 
-You say in chat what you want, for example: “Create a new static website for demo.example.” The skill creates the folder, registers the site in the project and tells you the result in two to four sentences. Examples are in [Examples](docs/en/screens.md). There are **no** real screenshots from Claude or Codex; the text examples there are fictional and show no host run.
+No skill installs tools. Everything else is in the [prerequisites](docs/prerequisites.md) and the [architecture](docs/architecture.md).
 
-## Capabilities and modes
+### First steps
 
-| Skill | What it does | Limit |
-|---|---|---|
-| `setup` | Create a site (`create`), adopt an existing static folder (`adopt`), preview the changes (`plan`), repeat install, build and check (`verify`) | No `update`, no re-baselining of generated files; type `astro-static` only |
-| `preview` | Start, reuse, query and stop a site's dev server locally; check the served page separately (`inspect`) | Never installs dependencies; only own, provably owned processes |
-| `optimize` | SEO and accessibility audit, dated reports, work list, decisions, implementation of approved proposals | No GEO, no ranking promise; an audit approves nothing |
-| `edit` | Shape only the start page `src/pages/index.astro` or change one text | No blog, no other pages, no forms |
-| `publish` | Says that publishing is not available | No script, no publishing |
+1. Install the plugin through the marketplace: [Installation](docs/en/installation.md). Then open a new conversation. If it is not offered, check access to the repository, sync the marketplace and restart the app.
+2. Open the folder of your website project.
+3. Call the guided entry: `/website-manager:start` (Codex: `$website-manager:start`) and say for example “Create a website for demo.example”. On first use the assistant asks in which language it should talk to you.
+4. It leads you through setup, brief and drafts to the start page. Install the packages yourself (`npm install` in the site folder) or confirm when it asks.
+5. To view it: `/website-manager:preview` (Codex: `$website-manager:preview`).
 
-`optimize` separates three things: **audit** (find findings), **approval** (you decide per finding) and **implementation** (approved proposals only). Details: [Usage](docs/en/usage.md).
+If you first want to see what would happen: “Show me what creating demo.example would change.” Nothing of the website is written, installed or built.
 
-## Quick start
+### Good to know
 
-1. Install the plugin through your host's marketplace ([Installation](docs/en/installation.md)). The locally adjusted catalog entry is neither published nor verified by a host run.
-2. Open your website project (a local folder; Git is not required) in Claude or Codex.
-3. Ask for a site: “Create a new static website for demo.example.”
-4. Install the dependencies yourself (`npm install` in the site folder) or have `setup verify` install them on explicit request. `preview`, `optimize` and `edit` never install.
-5. Ask for the preview: “Show me demo.example locally.”
+- **Your order is the approval** for exactly what it names. The assistant asks first when files would change that the order does not make evident, when content of yours would be lost or when something you did not name would happen, such as an install. No skill commits, pushes or publishes.
+- **The site is never guessed.** The one you name counts (domain, folder, title, alias), else the one in the working directory, the only one or the one used last (the assistant says so). Otherwise it asks.
+- **Nothing is “repaired” by overwriting it.** Old or unknown formats are refused; there is no automatic conversion.
+- **Answers** are short. Ask for technical details. “Passed” or “built” means: ran in this call and succeeded.
+- **Your data** lives in the website project (`sites/`, `.project/`, one entry in `.claude/launch.json`). Server logs and backups live in the system temp folder, nothing in the installed plugin. Only the website project you chose is read.
+- **Limits:** `edit` changes only the start page `src/pages/index.astro`. After such a change to a file generated by `setup`, `setup create` reports `conflict`, `setup verify` keeps it (`modified (kept)`). There is no blog, no further pages, no forms and no update of existing sites.
+- **If a skill says a file of the plugin is missing:** update the plugin and open a new conversation.
+- Updating or removing the plugin neither changes nor deletes your website projects.
 
-## Usage
+## 🛠 Features
 
-A concrete order counts as approval for exactly the work it describes. The assistant asks only when something that matters for the result is missing. `preview`, `optimize` and `edit` never install automatically; if something is missing, the assistant names the command you run yourself. `edit` reports “complete” only after a passed build and check **and** an actually performed visual check; otherwise the outcome is “technically checked, visual check open”. More in the [usage guide](docs/en/usage.md).
+### :start
 
-## Storage and privacy
+Guided entry: says where your website stands and leads you to the next step up to the implemented start page.
 
-Website data (sites, manifest `.project/specs/website.json`, ownership record, reports, work list) lives in your website project. Process state of `preview` and backups of `edit` live outside the repository in the temp area. Nothing is stored in the installed plugin. Output is cleaned of known secret fields by pattern; this is not complete detection. Details and known protection limits: [Storage](docs/en/storage.md).
+📖 [:start – More](docs/en/skills/start.md)
 
-## Project status
+### :setup
 
-- Checked deterministically (fictional fixtures, fake npm): the skills' runtime logic. Not run: real npm/Node runs, native Claude/Codex runs, model judgements, visual checks.
-- Known limitation between `edit` and `setup`: after a change to a file generated by `setup`, the stored ownership hash no longer matches. A repeated `create` then reports `conflict`, `verify` keeps the file (`modified (kept)`); there is no re-baselining of the hashes.
+Creates a static Astro site or adopts a folder, previews changes and checks build and check.
 
-## Development
+📖 [:setup – More](docs/en/skills/setup.md)
 
-Rules: [AGENTS.md](AGENTS.md), [architecture](docs/architecture.md), [SCOPE.md](SCOPE.md). Tests run with `make test`; structure and source review with `make verify`. More in the [development guide](docs/en/development.md).
+### :brief
 
----
+Clarifies purpose, audience, offer, tone and colours with you before anything is designed.
 
-Documentation prepared with Plugin Manager. Source-product ownership remains unchanged.
+📖 [:brief – More](docs/en/skills/brief.md)
+
+### :design
+
+Shows at least two start page drafts, improves them with your feedback and records your approval.
+
+📖 [:design – More](docs/en/skills/design.md)
+
+### :preview
+
+Shows your site locally: start, query and stop the server and check the served page.
+
+📖 [:preview – More](docs/en/skills/preview.md)
+
+### :optimize
+
+Checks SEO and accessibility, keeps a work list and implements only what you approve.
+
+📖 [:optimize – More](docs/en/skills/optimize.md)
+
+### :edit
+
+Shapes the start page or changes one named text, with backup, build and check.
+
+📖 [:edit – More](docs/en/skills/edit.md)
+
+### :publish
+
+Placeholder: says honestly that publishing is not available.
+
+📖 [:publish – More](docs/en/skills/publish.md)

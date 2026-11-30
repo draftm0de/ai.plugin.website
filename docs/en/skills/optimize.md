@@ -1,0 +1,70 @@
+# :optimize
+
+[Deutsch](../../de/skills/optimize.md) | **English**
+
+[Home](../../../README.en.md) · [Installation](../installation.md) · [Skills](../skills.md) · [Concepts](../concepts.md) · [Development](../development.md) · [Shared files](../files.md)
+
+## Description
+
+Improves search visibility (SEO) and accessibility of one website based on audit findings. You see every finding, and only what you approve changes your site. There is no ranking promise; GEO (optimisation for AI answers) is not available.
+
+## Workflow
+
+Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
+
+1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
+2. **Decide:** you say per finding ID what applies (for example “approve SEO-001”).
+3. **Implement:** approved proposals only, then it checks again itself.
+
+| Decision | Meaning |
+|---|---|
+| `proposed` | open |
+| `approved` | approved |
+| `deferred` | later |
+| `wont-do` | will not be implemented |
+
+A decision changes only at your explicit request. An approval covers exactly the shown proposal and its starting text; if either changes, you are asked again. If you have not seen the proposal of an ID yet, it shows it with the affected file and waits for your yes.
+
+### Results of an audit
+
+| State | Meaning |
+|---|---|
+| `clean`, `clean-with-warnings` | no errors |
+| `errors` | technical errors present |
+| `incomplete` | a tool, dependency, lockfile, build or readable output is missing; never counts as clean. If dependencies are missing, run `npm ci` in the site folder |
+| `readonly-violated` | a project file changed during the audit; it is named, not reverted |
+
+### Findings
+
+- Technical errors, warnings and editorial recommendations stay separate.
+- IDs stay stable, decisions are kept across runs, a returning finding appears as `reappeared`.
+- A finding moves to the history only when a complete run after a successful build no longer reports it.
+- Every report lists what only a person can check (contrast, keyboard, screen reader, truthfulness, legal texts). These points never count as passed.
+- Proposals invent no facts, ratings or structured data.
+- Search engine registration, DNS and redirects are up to you.
+
+### When the work list stops the run
+
+The list is generated. A hand edit (even converted line endings) or damage stops all commands before building, without touching the file. Restore it from your backup.
+
+### Not available
+
+GEO, Lighthouse, link-graph checks, a separate dependency copy, live crawling, measuring rankings or visitors.
+
+## Example
+
+Invented example, not a recorded run:
+
+> **You:** `/website-manager:optimize` demo.example
+>
+> **Assistant:** There are no errors, but warnings. SEO-001: the description of the start page is too short; there is a proposal. Do you approve SEO-001?
+
+## Reads and writes
+
+- **Reads:** the site, its rules, the brand rules under `.project/brand/` and earlier reports.
+- **Writes:** one immutable report per run under `.project/reports/<site-id>/optimize/` and the work list `.project/reports/<site-id>/optimize.md`; the build creates `dist/` and `.astro/`.
+- **Changes your site only when implementing:** the one project file of the approved proposal, or by hand exactly within the described scope.
+- **Never:** install, commit, push, changes to rules, `package.json`, lockfile or manifest.
+- **On first use:** your operator language in `.project/operator.json`.
+
+Secrets in the check output are redacted by pattern; this does not catch everything.

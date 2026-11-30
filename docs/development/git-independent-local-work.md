@@ -1,5 +1,7 @@
 # Lokale Website-Arbeit ohne Git
 
+Datiertes Protokoll; Befehle am 2026-11-30 auf den heutigen Stand gebracht, Ergebnisse vom genannten Datum.
+
 Bestätigte Änderung vom 2026-11-20: SCOPE R28. Dies ist Produktentwicklung nach
 der Migration; der historische Quellcheckout wurde weder gelesen noch verändert.
 Die bereits vorhandenen Änderungen zur Bedienersprache bleiben erhalten.
@@ -52,7 +54,7 @@ Bytecode-Erzeugung. Das wurde korrigiert, die erzeugten Cachedateien entfernt un
 sowohl die betroffenen Tests als auch die komplette Suite anschließend erfolgreich
 wiederholt.
 
-Lesender Abschlussreview: `scripts/verify.py --review` bestätigt die Struktur und
+Lesender Abschlussreview: `make verify REVIEW=1` bestätigt die Struktur und
 führt keinen Zielcode aus. Er meldet weiterhin die bereits vorhandenen fehlenden
 `Source:`-Verweise bei R2, R18 und R25; das sind Nachweislücken, keine neu behauptete
 Produktabnahme. R28 hat Source- und Testverweise. `git diff --check` ist fehlerfrei.

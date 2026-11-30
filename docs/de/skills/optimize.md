@@ -1,0 +1,70 @@
+# :optimize
+
+**Deutsch** | [English](../../en/skills/optimize.md)
+
+[Start](../../../README.md) · [Installation](../installation.md) · [Skills](../skills.md) · [Begriffe](../concepts.md) · [Entwicklung](../development.md) · [Gemeinsame Dateien](../files.md)
+
+## Beschreibung
+
+Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit einer Website auf Basis von Prüfbefunden. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
+
+## Ablauf
+
+Aufruf: `/website-manager:optimize` (Codex: `$website-manager:optimize`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
+
+1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „optimiere“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
+2. **Entscheiden:** Du sagst je Befund-ID, was gilt (zum Beispiel „SEO-001 freigeben“).
+3. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
+
+| Entscheidung | Bedeutung |
+|---|---|
+| `proposed` | offen |
+| `approved` | freigegeben |
+| `deferred` | später |
+| `wont-do` | wird nicht umgesetzt |
+
+Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch. Eine Freigabe gilt für genau den gezeigten Vorschlag und seinen Ausgangstext; ändert sich einer davon, wirst du neu gefragt. Hast du den Vorschlag einer ID noch nicht gesehen, zeigt er ihn mit der betroffenen Datei und wartet auf dein Ja.
+
+### Ergebnisse eines Prüflaufs
+
+| Zustand | Bedeutung |
+|---|---|
+| `clean`, `clean-with-warnings` | keine Fehler |
+| `errors` | technische Fehler vorhanden |
+| `incomplete` | Werkzeug, Abhängigkeit, Lockfile, Build oder lesbare Ausgabe fehlt; gilt nie als sauber. Fehlen Abhängigkeiten, führe `npm ci` im Site-Ordner aus |
+| `readonly-violated` | eine Projektdatei hat sich während der Prüfung geändert; sie wird genannt, nicht zurückgesetzt |
+
+### Befunde
+
+- Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
+- IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten, ein zurückgekehrter Befund erscheint als `reappeared`.
+- Ein Befund wandert erst in die Historie, wenn ein vollständiger Lauf nach erfolgreichem Build ihn nicht mehr meldet.
+- Jeder Bericht listet, was nur ein Mensch prüfen kann (Kontrast, Tastatur, Screenreader, Wahrheitsgehalt, Rechtstexte). Diese Punkte gelten nie als bestanden.
+- Vorschläge erfinden keine Fakten, Bewertungen oder strukturierten Daten.
+- Suchmaschinen-Registrierung, DNS und Weiterleitungen machst du selbst.
+
+### Wenn die Arbeitsliste den Lauf stoppt
+
+Die Liste wird erzeugt. Eine Änderung von Hand (auch nur umgewandelte Zeilenenden) oder eine Beschädigung stoppt alle Befehle vor dem Bauen, ohne die Datei anzufassen. Stelle sie aus deiner Sicherung wieder her.
+
+### Nicht verfügbar
+
+GEO, Lighthouse, Linkgraph-Prüfung, getrennte Abhängigkeitskopie, Live-Crawling, Messung von Rankings oder Besuchern.
+
+## Beispiel
+
+Erfundenes Beispiel, kein aufgezeichneter Lauf:
+
+> **Du:** `/website-manager:optimize` demo.example
+>
+> **Assistent:** Es gibt keine Fehler, aber Warnungen. SEO-001: Die Beschreibung der Startseite ist zu kurz; ein Vorschlag liegt vor. Gibst du SEO-001 frei?
+
+## Liest und schreibt
+
+- **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/` und frühere Berichte.
+- **Schreibt:** einen unveränderlichen Bericht je Lauf unter `.project/reports/<site-id>/optimize/` und die Arbeitsliste `.project/reports/<site-id>/optimize.md`; der Build erzeugt `dist/` und `.astro/`.
+- **Ändert deine Site nur bei der Umsetzung:** die eine Projektdatei des freigegebenen Vorschlags, oder von Hand genau im beschriebenen Umfang.
+- **Nie:** Installation, Commit, Push, Änderung von Regeln, `package.json`, Lockfile oder Manifest.
+- **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.
+
+Geheimnisse in der Prüfausgabe werden musterbasiert geschwärzt; das erkennt nicht alles.

@@ -5,6 +5,7 @@ and stale metadata. They do not review the prose, do not prove any behaviour of 
 do not replace the documentation review.
 """
 import hashlib
+import importlib.util
 import json
 import re
 import unittest
@@ -12,14 +13,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-USER_PAGES = ["README.md", "README.en.md"] + sorted(
-    p.relative_to(ROOT).as_posix() for lang in ("de", "en") for p in (DOCS / lang).glob("*.md"))
-PAGE_NAMES = ["README.md", "development.md", "faq.md", "installation.md", "screens.md", "storage.md", "usage.md"]
-# OPEN until AP7 (documentation migration): pages of the plugin manager already lie beside the old pages.
-OPEN_AP7 = "OPEN until AP7 (documentation migration), SCOPE R18/R25: "
-MANAGER_PAGES = ["concepts.md", "files.md", "skills.md"]
-# generated skill overview that still lists the removed placeholder skill; :docs rewrites it in AP7
-STALE_PAGES = ["docs/de/skills.md", "docs/en/skills.md"]
+SKILLS = ["brief", "design", "edit", "optimize", "preview", "publish", "setup", "start"]
+# the pages of the Plugin Manager structure, relative to docs/<language>/
+PAGE_NAMES = ["concepts.md", "development.md", "files.md", "installation.md", "skills.md"] + [f"skills/{s}.md" for s in SKILLS]
+USER_PAGES = ["README.md", "README.en.md"] + [f"docs/{lang}/{n}" for lang in ("de", "en") for n in PAGE_NAMES]
+SECTIONS = {"de": ["Beschreibung", "Ablauf", "Beispiel", "Liest und schreibt"],
+            "en": ["Description", "Workflow", "Example", "Reads and writes"]}
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 IMG = re.compile(r"<img[^>]*src=\"([^\"]+)\"")
 
@@ -36,13 +35,25 @@ def headings(text):
     return [line for line in text.splitlines() if line.startswith("## ")]
 
 
+def section(rel, title):
+    return re.split(r"(?m)^## ", read(rel).split(f"## {title}\n", 1)[1])[0]
+
+
+def verify_docs():
+    """The unchanged documentation check of the Plugin Manager, imported without running anything else."""
+    spec = importlib.util.spec_from_file_location("verify_docs", ROOT / "scripts" / "verify" / "docs.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def normalised_links(rel):
     """Link targets of a page with the language folder and the README spelling normalised."""
     targets = []
     for target in LINK.findall(read(rel)) + IMG.findall(read(rel)):
         if re.match(r"(https?:|mailto:|#)", target):
             continue
-        target = target.replace("README.en.md", "README.md").replace("docs/en/", "docs/de/").replace("../en/", "../de/")
+        target = target.replace("README.en.md", "README.md").replace("docs/en/", "docs/de/").replace("/en/", "/de/")
         targets.append(target)
     return sorted(targets)
 
@@ -85,40 +96,43 @@ class Metadata(unittest.TestCase):
 
 class UserDocumentation(unittest.TestCase):
     def test_every_german_page_has_an_english_counterpart_and_the_other_way_round(self):
-        german = sorted(p.name for p in (DOCS / "de").glob("*.md"))
-        self.assertEqual(german, sorted(p.name for p in (DOCS / "en").glob("*.md")))
-        self.assertEqual(german, sorted(PAGE_NAMES + MANAGER_PAGES))
+        german = sorted(p.relative_to(DOCS / "de").as_posix() for p in (DOCS / "de").rglob("*.md"))
+        self.assertEqual(german, sorted(p.relative_to(DOCS / "en").as_posix() for p in (DOCS / "en").rglob("*.md")))
         self.assertTrue((ROOT / "README.md").is_file() and (ROOT / "README.en.md").is_file())
 
-    @unittest.skip(OPEN_AP7 + "the documentation consists of exactly the pages of the target structure")
     def test_the_documentation_consists_of_exactly_these_pages(self):
-        self.assertEqual(sorted(p.name for p in (DOCS / "de").glob("*.md")), PAGE_NAMES)
-        self.assertEqual(sorted(p.name for p in (DOCS / "en").glob("*.md")), PAGE_NAMES)
+        for lang in ("de", "en"):
+            self.assertEqual(sorted(p.relative_to(DOCS / lang).as_posix() for p in (DOCS / lang).rglob("*.md")),
+                             sorted(PAGE_NAMES), lang)
+
+    def test_the_documentation_check_of_the_manager_reports_nothing(self):
+        self.assertEqual(verify_docs().check(ROOT)["warnings"], [])
 
     def test_paired_pages_carry_the_same_structure_commands_and_links(self):
         pairs = [("README.md", "README.en.md")] + [(f"docs/de/{n}", f"docs/en/{n}") for n in PAGE_NAMES]
         for de, en in pairs:
             with self.subTest(page=de):
-                self.assertEqual(len(headings(read(de))), len(headings(read(en))), "level-two headings")
+                levels = lambda t: [line.split(" ")[0] for line in t.splitlines() if re.match(r"#{1,4} ", line)]  # noqa: E731
+                self.assertEqual(levels(read(de)), levels(read(en)), "headings")
                 self.assertEqual(normalised_links(de), normalised_links(en), "link targets")
                 shell = lambda t: [re.sub(r"[ \t]+#.*", "", block) for block in re.findall(r"```(?:sh|bash)\n(.*?)```", t, re.S)]  # noqa: E731
                 self.assertEqual(shell(read(de)), shell(read(en)), "shell commands")
-                if not de.endswith("screens.md"):
-                    block = lambda t: re.findall(r"```text\n(.*?)```", t, re.S)  # noqa: E731
+                block = lambda t: re.findall(r"```text\n(.*?)```", t, re.S)  # noqa: E731
+                if not de.endswith("concepts.md"):  # its text block is a translated example tree, not a command
                     self.assertEqual(block(read(de)), block(read(en)), "text command blocks")
                 self.assertEqual(read(de).count("NOT RUN"), read(en).count("NOT RUN"), "NOT RUN statements")
 
-    def test_the_structural_headings_of_the_manager_outline_are_kept_in_order(self):
-        german = {"README.md": ["Für wen ist das gedacht?", "So sieht es aus", "Funktionen und Modi", "Schnellstart", "Nutzung",
-                                "Speicherung und Datenschutz", "Projektstatus", "Entwicklung"],
-                  "docs/de/installation.md": ["Plattform auswählen", "Installieren", "Aktualisieren", "Entfernen", "Erste Nutzung prüfen"],
-                  "docs/de/usage.md": ["Einrichten", "Ablauf auswählen", "Ausgabe verstehen", "Sitzung steuern", "Später fortsetzen", "Spezialisierte Abläufe"],
-                  "docs/de/storage.md": ["Speichermodell", "Einrichtung und Konfiguration", "Speichern und fortsetzen", "Fehler und Wiederherstellung", "Einschränkungen"],
-                  "docs/de/faq.md": ["Produkt und Zugang", "Voraussetzungen", "Datenschutz und Speicherung", "Fehlerbehebung", "Grenzen der Prüfung"],
-                  "docs/de/screens.md": ["Vorschau", "Beispielablauf", "Echte Screenshots", "Aufnahmecheckliste"],
-                  "docs/de/development.md": ["Kanonische Quelle", "Prüfungen", "Paketierung", "CI und Releases", "Dokumentation pflegen"]}
-        for rel, expected in german.items():
-            self.assertEqual([h[3:] for h in headings(read(rel))], expected, rel)
+    def test_start_pages_and_skill_pages_keep_the_structure_of_the_manager(self):
+        for rel, expected in (("README.md", ["Schnellstart", "Features"]), ("README.en.md", ["Quick start", "Features"])):
+            self.assertEqual([re.sub(r"^[^\w]+", "", h[3:]) for h in headings(read(rel))], expected, rel)
+            features = read(rel).split("Features\n", 1)[1]
+            self.assertEqual(sorted(re.findall(r"(?m)^### :(\w+)$", features)), SKILLS, rel)
+        for lang, expected in SECTIONS.items():
+            for skill in SKILLS:
+                rel = f"docs/{lang}/skills/{skill}.md"
+                self.assertEqual([h[3:] for h in headings(read(rel))], expected, rel)
+                for call in (f"/website-manager:{skill}", f"$website-manager:{skill}"):
+                    self.assertIn(call, section(rel, SECTIONS[lang][1]), (rel, call))
 
     def broken_links(self, pages):
         broken = []
@@ -133,11 +147,13 @@ class UserDocumentation(unittest.TestCase):
         return broken
 
     def test_internal_links_and_images_resolve(self):
-        self.assertEqual(self.broken_links([p for p in USER_PAGES + ["CHANGELOG.md"] if p not in STALE_PAGES]), [])
+        self.assertEqual(self.broken_links(USER_PAGES + ["CHANGELOG.md"]), [])
 
-    @unittest.skip(OPEN_AP7 + "the generated skill overview still links the removed placeholder skill")
     def test_links_of_the_generated_skill_overview_resolve(self):
-        self.assertEqual(self.broken_links(STALE_PAGES), [])
+        self.assertEqual(self.broken_links(["docs/de/skills.md", "docs/en/skills.md"]), [])
+        for lang in ("de", "en"):
+            for skill in SKILLS:
+                self.assertIn(f"(skills/{skill}.md)", read(f"docs/{lang}/skills.md"))
 
     def test_user_pages_have_no_developer_paths_template_comments_skeleton_wording_or_inflated_claims(self):
         for rel in USER_PAGES + ["CHANGELOG.md"]:
@@ -162,18 +178,33 @@ class UserDocumentation(unittest.TestCase):
             text = "\n".join(read(f"docs/{lang}/{n}") for n in PAGE_NAMES) + read("README.md" if lang == "de" else "README.en.md")
             for word in words:
                 self.assertIn(word, text, f"{lang}: {word}")
-        for lang, visual in (("de", "technically checked, visual check open"), ("en", "technically checked, visual check open")):
-            self.assertIn(visual, read(f"docs/{lang}/usage.md"))
-        for name in ("website.schema.json", "website.json", "website.managed.json"):
-            for lang in ("de", "en"):
-                self.assertIn(name, read(f"docs/{lang}/storage.md"), (lang, name))
+        limits = {
+            "de": {"README.md": ["Veröffentlichen ist nicht verfügbar", "Ein Nachweis für Claude gilt nie für Codex",
+                                 "src/pages/index.astro", "modified (kept)"],
+                   "docs/de/skills/publish.md": ["nicht verfügbar", "Platzhalter"],
+                   "docs/de/skills/edit.md": ["src/pages/index.astro", "technically checked, visual check open"],
+                   "docs/de/skills/setup.md": ["Bekannte Einschränkung", "modified (kept)", "website.schema.json",
+                                               "website.json", "website.managed.json"]},
+            "en": {"README.en.md": ["Publishing is not available", "Evidence for Claude never counts for Codex",
+                                    "src/pages/index.astro", "modified (kept)"],
+                   "docs/en/skills/publish.md": ["not available", "placeholder"],
+                   "docs/en/skills/edit.md": ["src/pages/index.astro", "technically checked, visual check open"],
+                   "docs/en/skills/setup.md": ["Known limitation", "modified (kept)", "website.schema.json",
+                                               "website.json", "website.managed.json"]},
+        }
+        for pages in limits.values():
+            for rel, words in pages.items():
+                for word in words:
+                    self.assertIn(word, read(rel), (rel, word))
 
-    def test_screens_pages_state_that_no_real_screenshots_exist(self):
-        for lang in ("de", "en"):
-            text = read(f"docs/{lang}/screens.md")
-            self.assertFalse(list((DOCS / "assets").glob("**/*screenshot*")))
-            self.assertIn("NOT RUN", text)
-            self.assertIn("demo.example", text)
+    def test_examples_are_marked_as_invented_and_no_real_screenshots_are_claimed(self):
+        self.assertFalse(list(DOCS.glob("**/*screenshot*")))
+        for lang, mark in (("de", "Erfundenes Beispiel"), ("en", "Invented example")):
+            for skill in SKILLS:
+                example = section(f"docs/{lang}/skills/{skill}.md", SECTIONS[lang][2])
+                self.assertIn(mark, example, (lang, skill))
+        self.assertIn("keine echten Screenshots", read("README.md"))
+        self.assertIn("no real screenshots", read("README.en.md"))
 
     def test_installation_pages_name_the_manager_contract_marketplace_and_the_plugin_and_do_not_claim_an_import(self):
         for lang in ("de", "en"):
