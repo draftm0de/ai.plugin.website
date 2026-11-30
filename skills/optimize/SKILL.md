@@ -106,13 +106,11 @@ Whether statements are true only the person can say. List the checkable statemen
 
 ## Guided choice
 
-When there are new or open findings with status `proposed`, lead the person through two questions, in this order.
+When there are new or open findings with status `proposed`, ask **once per finding**: one question each, with exactly these three answers (one of them): "Implement", "Keep open", "Never". No finding is shown in a second question.
 
 **Report first:** before any question, also one about claims, the whole report of step 5 stands as text in your answer. Never ask first and report afterwards. Each option of a question names its finding in plain words besides the ID, because the person may see only the question.
 
-1. "What should I implement?" 2. "What do you never want implemented?" (only the findings not chosen in the first).
-
-Offer them as checkboxes (multiple selection) where the host has such a question control; ask in groups when it limits the number of options. Otherwise ask for the numbers or IDs in one sentence. What the person selects in neither question stays open: not selected is never rejected. The first answer is the order to approve and implement the chosen findings (see below), the second is `decide ... --status wont-do`. "Yes, but leave this as it is" about one finding changes its proposal first: store the changed draft with `propose`, show it and wait for the yes.
+Use the host's question control with single selection where it has one; when it limits the number of questions, ask in groups until every finding was asked. Without such a control, ask in one sentence which IDs to implement and which never. Collect all answers before you act. "Implement" is the order to approve and implement that finding (see below; a missing fact, for example an image or a domain, is asked for as a fact). "Never" is `decide ... --status wont-do`. "Keep open" changes nothing, and so does no answer: not answered is never rejected. "Yes, but leave this as it is" about one finding changes its proposal first: store the changed draft with `propose`, show it and wait for the yes.
 
 ## Decisions (by finding ID)
 

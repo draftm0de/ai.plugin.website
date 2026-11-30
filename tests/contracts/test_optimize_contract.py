@@ -177,7 +177,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_skill_keeps_the_statuses_the_classes_and_the_manual_points(self):
         for needle in ("`proposed`, `approved`, `deferred`, `wont-do`", "Audit and decision never authorise `apply`", "readonly-violated", "incomplete",
-                       "**never** reported as clean", "No run report and no history are stored", "not selected is never rejected", "are never reported as passed", "exactly once", "no symbolic link",
+                       "**never** reported as clean", "No run report and no history are stored", "not answered is never rejected", "ask **once per finding**", "No finding is shown in a second question", "Collect all answers before you act", "are never reported as passed", "exactly once", "no symbolic link",
                        "no unversioned file", "Do not commit"):
             self.assertIn(needle, TEXT, needle)
 

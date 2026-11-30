@@ -104,7 +104,7 @@ Location: `.project/sites/<site>/optimize.json`, the only stored data of `optimi
 
 **Run result** (JSON on stdout, not stored): status, checks with **process exit codes** and reasons, `new`, `open`, `deferred`, `done`, `counts`, `changes`, `prerequisites`, `output` (tail of failed steps, secrets redacted), `applied` (files and diff, apply only), `pages`, `browser_checks`, `on_request`, `claims`, `manual_checks`, `limits`. `browser` returns `checked`, `not_checked`, `unmeasured`, `half`, `found`, `summary` (finished text, wording in `website_messages.py`), `new`, `open`, `done`. `show` returns `open`, `deferred` and `rejected`. `report` (R37) prints plain text, not JSON: the finished report from the work list and the given outputs (`scripts/run_report.py`, German or English; finding titles and generic proposals are translated there, drafted texts are shown as stored). It writes nothing.
 
-**Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then what should be implemented and what never; unselected findings stay open.
+**Presentation and guided choice** (R37): see `SKILL.md`: new and still open findings first, rejected ones only as a number, then one question per finding (implement, keep open, never); an unanswered finding stays open.
 
 **Errors and abort.**
 
