@@ -87,6 +87,29 @@ SUGGESTIONS = ("**Vorschl\u00e4ge \u2013 du entscheidest**", "**Suggestions \u20
 ASK_FACTS = ("**Welche dieser Angaben kannst du mir nennen?** Schreib einfach, was du hast; der Rest bleibt offen.",
              "**Which of these details can you tell me?** Just write what you have; the rest stays open.")
 
+# Checks that broke off and were repeated once (R12): the names, and what the second try gave.
+CHECK_NAMES = {"build": ("das Erstellen der Website", "building the website"),
+               "seo": ("die Prüfung der Auffindbarkeit in Suchmaschinen", "the check of search visibility"),
+               "a11y": ("die Prüfung der Barrierefreiheit", "the accessibility check")}
+ABORTED = ("Abgebrochen und nicht erledigt: {name}{again}.", "Broke off and is not done: {name}{again}.")
+AGAIN = (", auch beim zweiten Versuch", ", also on the second try")
+RECOVERED = ("Zuerst abgebrochen, beim zweiten Versuch durchgelaufen: {name}.", "Broke off at first and ran on the second try: {name}.")
+
+
+def broken_off(runs: list, code: str) -> list:
+    """One line per check of this call that broke off: still not done, or done only on the second try."""
+    nth = 0 if code == "de" else 1
+    lines = {}
+    for run in runs:
+        aborted, retried = run.get("aborted", []), run.get("retried", [])
+        for name in aborted:
+            lines[name] = ABORTED[nth].format(name=CHECK_NAMES[name][nth], again=AGAIN[nth] if name in retried else "")
+        for name in retried:
+            if name not in aborted:
+                lines[name] = RECOVERED[nth].format(name=CHECK_NAMES[name][nth])
+    return list(lines.values())
+
+
 # What the pages load from others and store (R49): (German, English). Facts only, no statement that a banner is required.
 KINDS = {"font": ("Schriften", "fonts"), "map": ("eine Karte", "a map"), "video": ("Videos", "videos"),
          "statistics": ("Besucherstatistik", "visitor statistics"), "program": ("ein Programm", "a program"),
@@ -110,7 +133,7 @@ TEXT = {
         "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I found no mistakes.",
         "unread": "I did not read your texts this time.",
         "head": "**Your website was checked. {verdict}**",
-        "fine": "Everything is fine.", "one": "One point is still open.", "many": "{n} points are still open.",
+        "fine": "I found nothing that is open.", "fine_later": "Nothing is open; some things you put off for later.", "one": "One point is still open.", "many": "{n} points are still open.",
         "errors": "There are faults that should be fixed.", "incomplete": "The check did not run completely, so the result does not count yet.",
         "readonly-violated": "Files changed while checking, so the result does not count.",
         "open": "**Open**", "later": "**For later**", "done": "**Done \u2013 this is no longer the case**", "rejected": "You turned down {n} suggestion(s) earlier; ask if you want to see them.",
@@ -125,7 +148,7 @@ TEXT = {
         "texts": "Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler.", "nothing": " Fehler habe ich keine gefunden.",
         "unread": "Deine Texte habe ich diesmal nicht gelesen.",
         "head": "**Deine Website wurde gepr\u00fcft. {verdict}**",
-        "fine": "Es ist alles in Ordnung.", "one": "Ein Punkt ist noch offen.", "many": "{n} Punkte sind noch offen.",
+        "fine": "Ich habe nichts Offenes gefunden.", "fine_later": "Offen ist nichts; manches hast du für später zurückgestellt.", "one": "Ein Punkt ist noch offen.", "many": "{n} Punkte sind noch offen.",
         "errors": "Es gibt Fehler, die behoben werden sollten.", "incomplete": "Die Pr\u00fcfung ist nicht vollst\u00e4ndig gelaufen, das Ergebnis z\u00e4hlt noch nicht.",
         "readonly-violated": "W\u00e4hrend der Pr\u00fcfung haben sich Dateien ge\u00e4ndert, das Ergebnis z\u00e4hlt nicht.",
         "open": "**Offen**", "later": "**F\u00fcr sp\u00e4ter**", "done": "**Erledigt \u2013 das ist jetzt nicht mehr so**", "rejected": "{n} Vorschlag/Vorschl\u00e4ge hast du fr\u00fcher abgelehnt; frag, wenn du sie sehen willst.",
@@ -210,8 +233,11 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     open_facts = missing(marked, code)
     count = len(now) + sum(block.count("\n") for block in open_facts)
     verdict = t[status] if status in ("errors", "incomplete", "readonly-violated") else \
-        t["fine"] if not count else t["one"] if count == 1 else t["many"].format(n=count)
+        t["fine_later" if later else "fine"] if not count else t["one"] if count == 1 else t["many"].format(n=count)
     blocks = [t["head"].format(verdict=verdict)]
+    stopped = broken_off(runs, code)
+    if stopped:
+        blocks.append("\n".join(stopped))
     ideas = [f for f in now if f["criterion"] == "editorial.missing"]      # judgement the person may simply turn down
     points = [_item(f, code, new) for f in now if f not in ideas]
     if open_facts:

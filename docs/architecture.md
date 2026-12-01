@@ -41,14 +41,14 @@ snapshots. Git is not required or queried. `.gitignore` remains project configur
 for generated output. Private files and ignored directories are not snapshot inputs.
 
 The guided flow keeps its own versioned state per site in the selected project:
-`.project/sites/<site-id>/` (flow record, brief, project knowledge); drafts live in `.drafts/<site-id>/designs/`, outside Git. `skills/_shared/scripts/site_common/flowstate.py`
+`.project/sites/<site-id>/` (flow record, brief, project knowledge, work list `optimize.json`); drafts live in `.drafts/<site-id>/designs/`, outside Git. `skills/_shared/scripts/site_common/flowstate.py`
 owns it and `skills/_shared/scripts/flow.py` is its only command line; the skills `start`, `brief` and
 `design` are instructions around that helper. Prototypes live outside `sites/`. The manifest is version 2 (`name` = site ID,
 optional `domain`); `site_common/consistency.py` checks it against the domain-dependent configuration by text only.
 The plugin has eight skills; `_shared` has no `SKILL.md`.
 
 Der geführte Ablauf hat einen eigenen versionierten Zustand je Site unter `.project/sites/<site-id>/`; Entwürfe liegen
-unter `.drafts/<site-id>/designs/`, außerhalb von `sites/` und nicht in Git. Das Manifest ist Version 2 (`name` = Site-ID, optionale `domain`). Das Plugin hat acht Skills.
+unter `.drafts/<site-id>/designs/`, außerhalb von `sites/` und nicht in Git. Dort liegt auch die Arbeitsliste `optimize.json`. Die Bedienersprache steht in `.project/operator.json` des Websiteprojekts, getrennt von Manifest und Website-Sprache. Lokale Arbeit nutzt den gewählten Projektordner ohne Git; `site_common/project_files.py` wertet dessen Ignore-Regeln aus und sichert Quelldateien. Das Manifest ist Version 2 (`name` = Site-ID, optionale `domain`). Das Plugin hat acht Skills.
 
 ## Prerequisites / Voraussetzungen
 

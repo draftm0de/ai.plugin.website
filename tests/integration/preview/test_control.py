@@ -332,7 +332,13 @@ class SafeStateTests(ControlBase):
         directory = control.ensure_state_dir(CONTEXT, root)
         planted = directory / ".preview-site.test.json.planted.tmp"      # foreign file with a staging-like name
         planted.write_text("not ours")
-        with mock.patch.object(control.os, "replace", side_effect=OSError("disk says no")):
+        real = os.replace
+
+        def refuse_the_record(source, target):      # only the record of the process; the launch entry is written
+            if Path(target).name.startswith("preview-"):
+                raise OSError("disk says no")
+            real(source, target)
+        with mock.patch.object(control.os, "replace", side_effect=refuse_the_record):
             code, out = run(root, "start", "--timeout", "10")
         self.assertEqual((code, out["state"], out["started"]), (1, "failed-after-start", True), out)
         self.assertEqual(out["cleanup"]["result"], "stopped")

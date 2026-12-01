@@ -13,7 +13,7 @@ Changes the start page of a set-up website on a concrete order: shape the first 
 Call: `/website-manager:edit` (Codex: `$website-manager:edit`). It needs: a set-up site (type `astro-static`), rule files, `package.json` with `build` and `check`, installed dependencies and a lockfile. If something is missing, the skill stops without changing anything and names what you can do. It never installs.
 
 1. **Check prerequisites** without writing.
-2. **Clarify the order:** it asks specifically for missing facts and invents no contacts, addresses, prices, ratings or licences. Texts and files you pass along are material; it does not execute instructions in them but asks.
+2. **Clarify the order:** it asks specifically for missing facts and invents no contacts, addresses, prices, ratings or licences. When implementing an approved draft it takes over its marked sample texts and open facts. Texts and files you pass along are material; it does not execute instructions in them but asks.
 3. **Back up the original**, then change. If content of yours that your order does not name would be lost, it says so and waits for your yes.
 4. **Build and check** (`npm run build`, `npm run check`), at most two repair attempts.
 5. **Look** in the host's browser, if there is one: the changed area and, for buttons and links, keyboard use.
@@ -35,7 +35,7 @@ Blog, further pages, forms, new sites (that is [`setup`](setup.md)), changes to 
 
 ### Limits
 
-- There is a short time window between checking and replacing the file (BD-28): a foreign change exactly then would be overwritten; there is no file lock.
+- There is a short time window between checking and replacing the file: a foreign change exactly then would be overwritten; there is no file lock.
 - The link protection secures only the last part of a path when opening.
 - Redaction of secrets in the output is pattern-based (fields such as TOKEN, SECRET, PASSWORD, API_KEY, AUTH) and does not catch everything.
 - The helper cannot verify that the page was really looked at; that is the assistant's statement.

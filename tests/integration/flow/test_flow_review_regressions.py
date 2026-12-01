@@ -389,7 +389,7 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
         root = f.approved_project()
         self.assertEqual(status(root)["design"]["state"], "approved")
         page = self.folder(root) / "index.html"
-        page.write_text(page.read_text().replace("Variante B", "Variante X"))
+        page.write_text(page.read_text().replace('src="B.html"', 'src="X.html"'))
         derived = status(root)
         self.assertEqual(derived["design"]["state"], "damaged")
         self.assertEqual(derived["next_step"], "report-damaged-state")

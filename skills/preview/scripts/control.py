@@ -33,7 +33,7 @@ for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parent
     sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
 import preview  # noqa: E402
-from site_common import manifest, sites  # noqa: E402
+from site_common import manifest, redact, sites  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
@@ -92,6 +92,10 @@ def _is_mine(st) -> bool:
 
 def ensure_state_dir(context, root: Path) -> Path:
     base = context.preview_state
+    where = base.resolve()
+    for other in (root.resolve(), context.root.resolve()):
+        if where == other or other in where.parents:
+            raise Failure('PREVIEW_STATE_INSIDE', path=str(base))
     try:
         base.parent.mkdir(parents=True, exist_ok=True)
     except OSError as error:
@@ -247,7 +251,7 @@ def log_tail(path) -> list:
         check_state_area(Path(path))
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
         with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as handle:
-            return handle.read(200_000).splitlines()[-LOG_TAIL:]
+            return redact.tail(handle.read(200_000).rstrip()).splitlines()[-LOG_TAIL:]
     except (OSError, UnsafeState):
         return []
 

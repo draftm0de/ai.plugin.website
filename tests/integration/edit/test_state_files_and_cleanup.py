@@ -40,7 +40,7 @@ class StateFilesAndLinks(SpiedCase):
         link = self.session / "index.json.tmp"
         os.symlink(self.external / "victim.txt", link)
         before_ext = tree(self.external)
-        for argv in (("write", "--state", self.st, "--content-file", str(self.tmpdir / "c.astro")), ("check", "--state", self.st, "--npm", str(self.npm))):
+        for argv in (("write", "--state", self.st, "--content-file", str(self.tmpdir / "c.astro")), ("check", "--state", self.st)):
             (self.tmpdir / "c.astro").write_text(NEW)
             code, d, records = self.spy(*argv)
             self.assertEqual(code, 0, d)

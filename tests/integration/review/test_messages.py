@@ -11,21 +11,21 @@ from tests.support.message_output import without_detail
 
 class StateAndExitTests(h.AuditCase):
     def test_refusals_end_with_exit_1_and_change_nothing(self):
-        self.assertEqual(self.cli("audit", "--npm", str(self.npm))[0], 0)
+        self.assertEqual(self.cli("audit")[0], 0)
         before = self.tracked_hashes()
         for args in (("decide", "SEO-999", "--status", "approved"), ("apply", "SEO-001"), ("propose",), ("decide",), ("apply",)):
-            code, out = self.cli(*args, "--npm", str(self.npm))
+            code, out = self.cli(*args)
             self.assertEqual(code, 1, (args, out))
         self.assertEqual(self.tracked_hashes(), before)
 
     def test_incomplete_and_readonly_violated_end_with_exit_1_and_keep_their_state(self):
         (self.site / "src" / "BREAK").write_text("")
         h.sh(self.root, "git", "add", "-A")
-        code, out = self.cli("audit", "--npm", str(self.npm))
+        code, out = self.cli("audit")
         self.assertEqual((code, json.loads(out)["status"]), (1, "incomplete"), out)
         (self.site / "src" / "BREAK").unlink()
         (self.site / "src" / "MUTATE").write_text("")
-        code, out = self.cli("audit", "--npm", str(self.npm))
+        code, out = self.cli("audit")
         self.assertEqual((code, json.loads(out)["status"]), (1, "readonly-violated"), out)
 
 
@@ -49,7 +49,7 @@ class MessageTests(h.AuditCase):
 
     def test_an_incomplete_audit_names_the_missing_packages_and_says_that_the_list_was_updated(self):
         shutil.rmtree(self.site / "node_modules")
-        code, out = self.cli("audit", "--npm", str(self.npm), "--language", "de")
+        code, out = self.cli("audit", "--language", "de")
         result = json.loads(out)
         self.assertEqual((code, result["status"], result["code"]), (1, "incomplete", "AUDIT_NEEDS_PACKAGES"), out)
         self.assert_message(result["message"], "de")
@@ -60,13 +60,13 @@ class MessageTests(h.AuditCase):
     def test_a_failed_build_and_a_changing_check_are_named(self):
         (self.site / "src" / "BREAK").write_text("")
         h.sh(self.root, "git", "add", "-A")
-        result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
+        result = json.loads(self.cli("audit")[1])
         self.assertEqual(result["code"], "AUDIT_BUILD_FAILED", result)
         self.assertIn("```bash\nnpm run build\n```", result["message"])
         self.assert_message(result["message"])
         (self.site / "src" / "BREAK").unlink()
         (self.site / "src" / "MUTATE").write_text("")
-        result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
+        result = json.loads(self.cli("audit")[1])
         self.assertEqual(result["code"], "AUDIT_CHANGED_FILES", result)
         self.assertTrue(result["message"].startswith("The review action was stopped, because "), result["message"])
         self.assertIn("src/touched.txt", result["message"])
@@ -81,7 +81,7 @@ class MessageTests(h.AuditCase):
 
     def test_a_check_that_changed_files_is_never_reported_as_changing_nothing(self):
         (self.site / "src" / "MUTATE").write_text("")
-        message = json.loads(self.cli("audit", "--npm", str(self.npm))[1])["message"]
+        message = json.loads(self.cli("audit")[1])["message"]
         self.assertIn("The list of findings was updated; the changed files stay as they are.", message)
         self.assertNotIn("no website file was changed", message)
 
@@ -89,7 +89,7 @@ class MessageTests(h.AuditCase):
         import io
         import audit
         out, err = io.StringIO(), io.StringIO()
-        code = audit.main(["--root", str(self.root), *args, "--npm", str(self.npm)], out, err)
+        code = audit.main(["--root", str(self.root), *args], out, err)
         return code, out.getvalue(), err.getvalue()
 
     def test_a_list_failure_after_the_build_claims_only_what_is_true(self):
@@ -140,9 +140,9 @@ class MessageTests(h.AuditCase):
         self.assertEqual(self.tracked_hashes(), before)
 
     def test_results_with_findings_carry_no_failure_message(self):
-        result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
+        result = json.loads(self.cli("audit")[1])
         self.assertNotIn("message", result)
         self.set_content([{"url": "/", "description": ""}], commit=True)
-        code, out = self.cli("audit", "--npm", str(self.npm))
+        code, out = self.cli("audit")
         self.assertEqual((code, json.loads(out)["status"]), (1, "errors"))
         self.assertNotIn("message", json.loads(out))

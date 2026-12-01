@@ -171,8 +171,8 @@ class UserDocumentation(unittest.TestCase):
 
     def test_open_evidence_and_the_main_limits_are_stated_in_both_languages(self):
         required = {
-            "de": ["NOT RUN", "publish", "src/pages/index.astro", "modified (kept)", "conflict", "BD-28", "musterbasiert"],
-            "en": ["NOT RUN", "publish", "src/pages/index.astro", "modified (kept)", "conflict", "BD-28", "pattern-based"],
+            "de": ["NOT RUN", "publish", "src/pages/index.astro", "modified (kept)", "conflict", "Dateisperre", "musterbasiert"],
+            "en": ["NOT RUN", "publish", "src/pages/index.astro", "modified (kept)", "conflict", "file lock", "pattern-based"],
         }
         for lang, words in required.items():
             text = "\n".join(read(f"docs/{lang}/{n}") for n in PAGE_NAMES) + read("README.md" if lang == "de" else "README.en.md")

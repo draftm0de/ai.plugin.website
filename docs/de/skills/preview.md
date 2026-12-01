@@ -40,6 +40,7 @@ Ein Start darf höchstens 600 Sekunden warten (Vorgabe 60).
 
 ### Grenzen
 
+- Hat die Site keine Domain, erkennt `inspect` sie nur am Seitennamen; die Seite darf dann keine Adresse nennen.
 - `inspect` ist eine Vorprüfung am gelieferten HTML und kein Beweis, wie die Seite aussieht.
 - Welches Browserwerkzeug es gibt, hängt vom Host ab; `.claude/launch.json` ist eine Datei für Claude Desktop, keine Codex-Anbindung. Wirkung im Host: NOT RUN.
 - Vorfahren des Zustandsordners (der Temp-Ordner des Systems) werden nicht geprüft; ein böswilliger Prozess unter deinem Benutzer liegt außerhalb des Schutzes.
@@ -51,7 +52,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 > **Du:** `/website-manager:preview` demo.example
 >
-> **Assistent:** Die Vorschau von Demo Werkstatt läuft (noch nicht angesehen). `.claude/launch.json` hat den Eintrag der Vorschau bekommen.
+> **Assistent:** Die Vorschau von Demo Werkstatt läuft (noch nicht angesehen). Die Vorschau hat dafür ihren eigenen Eintrag in den Einstellungen deines Projekts angelegt.
 
 ## Liest und schreibt
 

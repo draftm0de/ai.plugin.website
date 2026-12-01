@@ -33,7 +33,7 @@ class ManifestContract(EditCase):
                 ("begin", ("begin", "--root", str(self.root), "--site", self.DOMAIN)),
                 ("write", ("write", "--state", state, "--content-file", str(c))),
                 ("replace", ("replace", "--state", state, "--find", "Sundays", "--replace", "Mondays")),
-                ("check", ("check", "--state", state, "--npm", str(self.npm))),
+                ("check", ("check", "--state", state)),
                 ("diff", ("diff", "--state", state)),
                 ("finish", ("finish", "--state", state)),
                 ("finish-visual", ("finish", "--state", state, "--visual-done"))]

@@ -18,7 +18,7 @@ Aufruf: `/website-manager:setup` (Codex: `$website-manager:setup`).
 | vorhandenen statischen Ordner übernehmen | `adopt` | trägt ihn nur ein und ändert darin keine Datei |
 | vorher sehen, was sich ändern würde | `plan create` oder `plan adopt` | schreibt, installiert und baut nichts; verspricht nicht, dass ein späterer Lauf gelingt |
 | bauen und prüfen | `verify` (oder `--build`) | Installation, Build und Check mit echten Ergebnissen |
-| Domain nachtragen | `set-domain` | ergänzt die Domain; ID, Ordner, Port und Zuordnungen bleiben, auch eigene Änderungen an der Website |
+| Domain nachtragen | `set-domain` | ergänzt die Domain; ID, Ordner, Port und Zuordnungen bleiben, auch eigene Änderungen an der Website; bei einer übernommenen Website nicht möglich, dort trägst du die Domain selbst ein |
 
 1. Der Assistent nennt Befehl und Site. Fehlt eine Angabe, fragt er genau danach.
 2. Er führt den Befehl aus und sagt dir, was sich geändert hat, auch außerhalb des Site-Ordners.
@@ -37,7 +37,8 @@ Vorher prüft `setup`, ob Node und npm vorhanden sind. Fehlt eines, schreibt und
 
 | Zustand | Bedeutung |
 |---|---|
-| `created`, `adopted`, `verified`, `planned` | erledigt |
+| `created`, `adopted`, `verified`, `updated`, `completed`, `planned` | erledigt |
+| `not-available` | diesen Befehl gibt es nicht; nichts geschrieben |
 | `unchanged` | alles war schon so; nichts geschrieben |
 | `needs-input` | eine Angabe fehlt, der Assistent fragt |
 | `conflict`, `invalid` | abgelehnt, nichts geschrieben |
@@ -68,8 +69,8 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** die Vorlagen und das Schema des Plugins, das Manifest, das Besitzprotokoll und den Site-Ordner.
-- **Schreibt bei jedem Aufruf (`complete`):** in einem eingerichteten Projekt nur, was fehlt: die Schemakopie und je Website die leere `.project/sites/<site-id>/optimize.json`. Nichts wird überschrieben.
-- **Schreibt bei `create`:** den Site-Ordner; den Eintrag im Manifest `.project/specs/website.json`; die Schemakopie `.project/specs/website.schema.json` (nur wenn sie fehlt oder unverändert von `setup` stammt); das Besitzprotokoll `.project/specs/website.managed.json` mit Prüfwerten der erzeugten Dateien; den Arbeitsordner `.tmp/` und die zugehörige Zeile in `.gitignore`; den Ordner `.project/sites/<site-id>/` mit der leeren Arbeitsliste `optimize.json`. Gibt es noch den früheren Ordner `.project/website/`, stoppt das Plugin: verschiebe seinen Inhalt selbst nach `.project/sites/`. `adopt` schreibt dasselbe, aber keine Datei im Site-Ordner.
+- **Schreibt bei jedem Aufruf außer beim Planen (`complete`):** in einem eingerichteten Projekt nur, was fehlt: die Schemakopie und je Website die leere `.project/sites/<site-id>/optimize.json`. Nichts wird überschrieben; nur das Besitzprotokoll erhält den Eintrag einer wiederhergestellten Schemakopie.
+- **Schreibt bei `create`:** den Site-Ordner; den Eintrag im Manifest `.project/specs/website.json`; die Schemakopie `.project/specs/website.schema.json` (nur wenn sie fehlt; eine abweichende Kopie wird nie überschrieben, `setup` meldet `conflict`, und du verschiebst sie selbst); das Besitzprotokoll `.project/specs/website.managed.json` mit Prüfwerten der erzeugten Dateien; den Arbeitsordner `.tmp/` und die zugehörige Zeile in `.gitignore`; den Ordner `.project/sites/<site-id>/` mit der leeren Arbeitsliste `optimize.json`. Gibt es noch den früheren Ordner `.project/website/`, stoppt das Plugin: verschiebe seinen Inhalt selbst nach `.project/sites/`. `adopt` schreibt dasselbe, aber keine Datei im Site-Ordner.
 - **Schreibt bei `verify` und `--build`:** `node_modules/`, `dist/`, `.astro/` und gegebenenfalls `package-lock.json`.
 - **Nie:** Commit, Push, Serverzugriff, Docker, globale Installationen, Änderungen außerhalb des Projekts.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

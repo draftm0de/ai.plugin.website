@@ -32,7 +32,7 @@ It reports contradictions and damaged data and does not repair them. If you chan
 
 ### Implementing the approved start page
 
-Your approval in [`design`](design.md) is the order; it does not ask again. It translates the approved prototype into `src/pages/index.astro`, with the protections of [`edit`](edit.md), and copies its pictures and fonts to `public/design/` of the website. Open facts stay marked as open. The visual check counts as passed only if the page was really looked at.
+Your approval in [`design`](design.md) is the order; it does not ask again. It translates the approved prototype into `src/pages/index.astro`, with the protections of [`edit`](edit.md), and copies its pictures and fonts to `public/design/` of the website. Open facts stay marked as open, sample texts of the draft as sample text. The visual check counts as passed only if the page was really looked at.
 
 ### Starting with a sentence
 
@@ -49,5 +49,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the manifest `.project/specs/website.json`, the selected site and the flow state under `.project/sites/<site-id>/`. The status query itself writes nothing.
-- **Writes:** the flow state under `.project/sites/<site-id>/`; when implementing, `src/pages/index.astro` (as [`edit`](edit.md) does). Everything else is written by the skill it calls.
+- **Writes:** the flow state under `.project/sites/<site-id>/`; when implementing, `src/pages/index.astro` (as [`edit`](edit.md) does). Everything else is written by the skill it calls. When implementing, also new pictures and fonts under `public/design/` of the website.
 - **On first use:** the language it talks to you in, in `.project/operator.json`. That is not the language of the website.

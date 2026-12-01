@@ -78,7 +78,7 @@ class MessageTests(EditCase):
         state = self.begin()
         self.assertEqual(self.replace(state, "Training twice a week.", "Once.")[0], 0)
         (self.root / ".project" / "specs" / "website.json").write_text("{broken")
-        code, d = self.edit("check", "--state", state, "--npm", str(self.npm), "--language", "de")
+        code, d = self.edit("check", "--state", state, "--language", "de")
         self.assertEqual((code, d["state"]), (1, "refused"), d)
         self.assert_message(d["message"], "de")
         self.assertIn("website.json beschädigt", d["message"])

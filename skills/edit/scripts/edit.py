@@ -43,6 +43,7 @@ sys.path.insert(0, str(SHARED))
 import website_messages
 from messages_base import Failure
 from site_common import project_files
+from site_common.redact import redact, tail
 from site_common.context import context_from
 
 SUPPORTED_TYPE = "astro-static"
@@ -50,9 +51,6 @@ ALLOWED = ("src/pages/index.astro",)                       # first scope: the st
 BINDING_RULES = ("accessibility.md", "seo.md")
 LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
 REPAIR_LIMIT = 2
-TAIL = 2000
-SECRET_RE = re.compile(r"""(?im)\b([A-Z0-9_-]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_-]*)["']?[ \t]*[=:][ \t]*"""
-                       r"""(?:"(?:[^"\\\n]|\\.)*(?:"|$)|'(?:[^'\\\n]|\\.)*(?:'|$)|[^\r\n]*)""")
 
 
 class Refused(Exception):
@@ -122,7 +120,12 @@ def read_regular(path: Path):
     return path.read_bytes() if path.exists() else None
 
 
-def atomic_replace(path: Path, data: bytes):
+class ChangedMeanwhile(Exception):
+    """The file is no longer the one that was to be replaced."""
+
+
+def atomic_replace(path: Path, data: bytes, expected: str = None):
+    """With `expected`, replace `path` only while its content still has that hash; looked at again right before the swap."""
     mode = path.stat().st_mode & 0o7777
     fd, tmp = tempfile.mkstemp(prefix=".edit-", dir=path.parent)
     try:
@@ -131,6 +134,8 @@ def atomic_replace(path: Path, data: bytes):
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, mode)
+        if expected and (path.is_symlink() or not path.is_file() or sha(path.read_bytes()) != expected):
+            raise ChangedMeanwhile
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -283,12 +288,16 @@ def page_path(st) -> str:
 def assert_base(st, folder, when="before this step", language="en"):
     found, problem = observe(st, language)
     if problem or found != st["expected_sha"]:
-        st["conflict"] = True
-        save_state(folder, st)
-        failure = problem or Failure('EDIT_CHANGED_OUTSIDE', path=page_path(st),
-                                     detail=f"{st['file']} {'was removed' if found is None else 'changed outside this run'} {when}")
-        raise Refused("conflict", failure, kept=("newer_kept", {"path": str(folder)}), expected=st["expected_sha"],
-                      found=found or "absent/unusable", backup_kept=str(folder))
+        conflict(st, folder, found, when, problem)
+
+
+def conflict(st, folder, found, when, problem=None):
+    st["conflict"] = True
+    save_state(folder, st)
+    failure = problem or Failure('EDIT_CHANGED_OUTSIDE', path=page_path(st),
+                                 detail=f"{st['file']} {'was removed' if found is None else 'changed outside this run'} {when}")
+    raise Refused("conflict", failure, kept=("newer_kept", {"path": str(folder)}), expected=st["expected_sha"],
+                  found=found or "absent/unusable", backup_kept=str(folder))
 
 
 # ---------------------------------------------------------------- preflight
@@ -425,7 +434,9 @@ def guarded_write(args, new_bytes_fn):
     assert_base(st, args.state, language=args.language)
     target = bound_target(st, args.language)
     cur = read_regular(target)
-    cur_sha = sha(cur)
+    cur_sha = None if cur is None else sha(cur)
+    if cur_sha != st["expected_sha"]:                 # changed since the check above: never written over, never worked on
+        conflict(st, args.state, cur_sha, "while this step ran")
     new = new_bytes_fn(cur)
     if new == cur:
         return out({"state": "unchanged", "sha": cur_sha, "detail": "file already equals the intended result; nothing written"})
@@ -434,7 +445,9 @@ def guarded_write(args, new_bytes_fn):
             raise Refused("repair-limit", Failure('EDIT_REPAIR_LIMIT', value=REPAIR_LIMIT), kept=("page_written", {"path": page_path(st)}))
         st["repair_rounds"] += 1
     try:
-        atomic_replace(target, new)
+        atomic_replace(target, new, cur_sha)
+    except ChangedMeanwhile:
+        conflict(st, args.state, None if not target.is_file() else sha(target.read_bytes()), "while this step ran")
     except OSError as error:                          # the private temp file is removed; the target was not replaced
         raise Refused("stop", Failure('EDIT_WRITE_FAILED', path=str(target), detail=str(error)), kept=("file_unchanged", {}))
     args.earlier = ("page_written", {"path": page_path(st)})
@@ -470,33 +483,24 @@ def replace(args):
 
 # ---------------------------------------------------------------- check / diff / finish
 
-def redact(text: str) -> str:
-    """Known secret fields (NAME containing TOKEN, SECRET, PASSWORD, PASSWD, API_KEY or AUTH, so also Authorization and
-    Proxy-Authorization, followed by = or :) lose their value: a quoted value completely (spaces and escaped quotes included; an unclosed
-    quote runs to the end of the line), any other value, including an authentication scheme such as `Bearer`, to the end of the line, because
-    its end cannot be told. A pattern list, not a detector: secrets in other forms are not recognised, and harmless text after a field
-    is redacted too."""
-    return SECRET_RE.sub(lambda m: f"{m.group(1)}=<redacted>", text)
-
-
 def run_npm(npm, script, cwd):
     try:
         p = subprocess.run([npm, "run", script], cwd=cwd, capture_output=True, text=True, errors="replace")
     except OSError as error:                          # the tool cannot be started: not run, never "failed" or "passed"
         return {"ran": False, "exit": None, "unavailable": True, "reason": f"could not run: {error}"}
-    return {"ran": True, "exit": p.returncode, "tail": redact(p.stdout + p.stderr)[-TAIL:]}      # redact first, then cut
+    return {"ran": True, "exit": p.returncode, "tail": tail(p.stdout + p.stderr)}
 
 
 def check(args):
     st = load_state(args.context, args.state)
     assert_base(st, args.state, "before the checks", args.language)
     sd = Path(st["root"]) / st["site_path"]
-    build = run_npm(args.npm, "build", sd)
+    build = run_npm("npm", "build", sd)
     if build.get("unavailable"):
         chk = {"ran": False, "exit": None, "reason": "not run: the build could not be started"}
     elif build["exit"] == 0:
         assert_base(st, args.state, "during the build", args.language)
-        chk = run_npm(args.npm, "check", sd)
+        chk = run_npm("npm", "check", sd)
     else:
         chk = {"ran": False, "exit": None, "reason": "not run: build failed; dist/ of an earlier build is not evidence"}
     assert_base(st, args.state, "during the checks", args.language)        # the result below belongs to exactly this content
@@ -510,7 +514,7 @@ def check(args):
               "repair_rounds_used": st["repair_rounds"], "repair_rounds_left": max(0, REPAIR_LIMIT - st["repair_rounds"])}
     if not ok:
         kept = ("page_written", {"path": page_path(st)}) if st["writes"] else ("site_files_kept", {}) if build["ran"] else None
-        failure = (Failure('TOOL_NOT_STARTED', command=args.npm) if unavailable
+        failure = (Failure('TOOL_NOT_STARTED', command="npm") if unavailable
                    else Failure('EDIT_CHECKS_FAILED', site=st["site"]))
         report.update(stop_report(failure, args.language, args.context.plugin, kept))
     return out(report, 0 if ok else 1)
@@ -665,8 +669,6 @@ def configure(p):
         if name == "replace":
             s.add_argument("--find", required=True)
             s.add_argument("--replace", required=True)
-        if name == "check":
-            s.add_argument("--npm", default="npm")
         if name == "finish":
             s.add_argument("--visual-done", action="store_true")
             s.add_argument("--visual-substitute", action="append", default=[],

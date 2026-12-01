@@ -18,7 +18,7 @@ Call: `/website-manager:setup` (Codex: `$website-manager:setup`).
 | adopt an existing static folder | `adopt` | only registers it and changes no file in it |
 | see beforehand what would change | `plan create` or `plan adopt` | writes, installs and builds nothing; does not promise that a later run succeeds |
 | build and check | `verify` (or `--build`) | install, build and check with real results |
-| add a domain later | `set-domain` | adds the domain; ID, folder, port and assignments stay, and so do your changes to the website |
+| add a domain later | `set-domain` | adds the domain; ID, folder, port and assignments stay, and so do your changes to the website; not possible for an adopted website, where you enter the domain yourself |
 
 1. The assistant names command and site. If a fact is missing, it asks exactly for that.
 2. It runs the command and tells you what changed, also outside the site folder.
@@ -37,7 +37,8 @@ Before that, `setup` checks that Node and npm are present. If one is missing, it
 
 | State | Meaning |
 |---|---|
-| `created`, `adopted`, `verified`, `planned` | done |
+| `created`, `adopted`, `verified`, `updated`, `completed`, `planned` | done |
+| `not-available` | there is no such command; nothing written |
 | `unchanged` | everything was already like that; nothing written |
 | `needs-input` | a fact is missing, the assistant asks |
 | `conflict`, `invalid` | refused, nothing written |
@@ -68,8 +69,8 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the templates and schema of the plugin, the manifest, the ownership record and the site folder.
-- **Writes on every call (`complete`):** in a set-up project only what is missing: the schema copy and each website's empty `.project/sites/<site-id>/optimize.json`. Nothing is overwritten.
-- **Writes on `create`:** the site folder; the entry in the manifest `.project/specs/website.json`; the schema copy `.project/specs/website.schema.json` (only if it is missing or unchanged since `setup` wrote it); the ownership record `.project/specs/website.managed.json` with checksums of the generated files; the working folder `.tmp/` and its line in `.gitignore`; the folder `.project/sites/<site-id>/` with the empty work list `optimize.json`. While the earlier folder `.project/website/` exists, the plugin stops: move its content to `.project/sites/` yourself. `adopt` writes the same but no file in the site folder.
+- **Writes on every call except planning (`complete`):** in a set-up project only what is missing: the schema copy and each website's empty `.project/sites/<site-id>/optimize.json`. Nothing is overwritten; only the ownership record gains the entry of a restored schema copy.
+- **Writes on `create`:** the site folder; the entry in the manifest `.project/specs/website.json`; the schema copy `.project/specs/website.schema.json` (only when absent; a differing copy is never overwritten, `setup` reports `conflict` and you move it away yourself); the ownership record `.project/specs/website.managed.json` with checksums of the generated files; the working folder `.tmp/` and its line in `.gitignore`; the folder `.project/sites/<site-id>/` with the empty work list `optimize.json`. While the earlier folder `.project/website/` exists, the plugin stops: move its content to `.project/sites/` yourself. `adopt` writes the same but no file in the site folder.
 - **Writes on `verify` and `--build`:** `node_modules/`, `dist/`, `.astro/` and possibly `package-lock.json`.
 - **Never:** commit, push, server access, Docker, global installs, changes outside the project.
 - **On first use:** your operator language in `.project/operator.json`.

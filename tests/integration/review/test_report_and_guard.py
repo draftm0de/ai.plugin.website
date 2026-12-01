@@ -213,8 +213,8 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
                 kept = self.damage(how)
                 calls = len(self.npm_calls())
                 site_before = self.tracked_hashes()
-                for args in (("audit", "--npm", str(self.npm)), ("show",), ("decide", "SEO-001", "--status", "approved"),
-                             ("apply", "SEO-001", "--npm", str(self.npm))):
+                for args in (("audit"), ("show",), ("decide", "SEO-001", "--status", "approved"),
+                             ("apply", "SEO-001")):
                     code, out = self.cli(*args)
                     self.assertEqual(code, 1, (how, args, out))
                     self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), (how, args, out))
@@ -230,7 +230,7 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
         state = self.state()
         state["version"] = 3
         self.path().write_text(wl.render(state))
-        code, out = self.cli("audit", "--npm", str(self.npm))
+        code, out = self.cli("audit")
         self.assertEqual(code, 1)
         self.assertIn("has a format this version does not read", out)
 

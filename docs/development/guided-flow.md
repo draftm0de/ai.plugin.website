@@ -20,7 +20,7 @@ setup: `missing | complete | contradictory` · brief: `missing | in-progress | c
 An approval records revision, variant, variant sha256, confirmed brief sha256 and the sha256 of `index.astro` at that moment. It requires the latest shown revision and an explicit statement.
 
 ## Out of scope here
-Publishing (still a placeholder), further pages, blog, forms, changes to files other than `src/pages/index.astro`. Additional `edit` write paths are not enabled; a minimal proposal is open.
+Publishing (still a placeholder), further pages, blog, forms, changes to files other than `src/pages/index.astro`; the only addition are new pictures and fonts of the approved page below `public/design/` (R32, R47, R48). `edit` has no further write paths.
 
 ## Review hardening (2026-11-20)
 - **Whole record validated** (`validate_record`): exact keys, nested types, sha256 values, gap-free revision numbers and the relations approval -> revision/variant/hash, implementation -> revision/variant/hash, checks -> finished implementation. A record that fails is `unreadable`; every write stops first and the file is kept.

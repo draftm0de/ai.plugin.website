@@ -149,6 +149,16 @@ class SampleTextTests(unittest.TestCase):
         self.assertEqual(flowstate.design_register(root, SITE, 1)["state"], "registered")
 
 
+class ComparisonPageTests(unittest.TestCase):
+    def test_the_comparison_page_speaks_the_operator_language(self):
+        german = flowstate.comparison_page(1, ["A"], "de")
+        english = flowstate.comparison_page(None, ["A"], "en")
+        self.assertIn('lang="de"', german)
+        self.assertIn("Entwurfsvergleich", german)
+        self.assertIn('lang="en"', english)
+        self.assertNotIn("Variante", english)
+
+
 class ChangedPageTests(unittest.TestCase):
     def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
         root = f.approved_project()
@@ -167,6 +177,9 @@ class ChangedPageTests(unittest.TestCase):
         flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.")
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
         self.assertEqual(page.read_bytes(), changed)
+        # the earlier approval no longer holds: the change by hand is still reported to design (R32)
+        code, out = f.cli(root, "status", "--site", SITE, "--skill", "design")
+        self.assertTrue(json.loads(out).get("page_changed"), out)
 
 
 OWN = {"name": "Nacht", "colors": {"primary": "#1a2b4c", "background": "#faf7f0"}, "rationale": "ruhig und seriös"}

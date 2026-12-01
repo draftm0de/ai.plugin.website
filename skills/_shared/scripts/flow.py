@@ -22,7 +22,8 @@ Every command takes `--skill` (start, brief or design: the skill a message speak
 A `status` that cannot simply go on (`resolve-*`, `report-damaged-state`) also carries `code` and the finished `message`.
 Exit codes: 0 ok, 1 stopped (`state: stop` with `code` and the finished `message`), 2 a question. Output: one JSON object; a
 bad call writes its message to stderr. Format and rules: docs/development/guided-flow.md.
-Nothing here writes into the site folder; the page itself is written only by the `edit` skill.
+Only `implement-start` writes into the site folder, new pictures and fonts below `public/design/`; the page itself is written only by
+the `edit` skill.
 """
 import json
 import sys
@@ -106,6 +107,8 @@ def with_blocker(context, root: Path, report: dict, language, skill) -> dict:
     if skill == "design" and report["next_step"] in ("resolve-implementation-conflict", "resolve-user-change"):
         report.update(next_step="design", page_changed=True)
         return report
+    if skill == "design" and report.get("implementation", {}).get("page_changed"):
+        report["page_changed"] = True
     failure = flowstate.blocker(context, root, report["site"], report)
     if failure:
         report.update(code=failure.code, message=website_messages.message(failure, language, context.plugin, skill))
@@ -143,7 +146,7 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
     if args.command == "brief-confirm":
         return flowstate.brief_confirm(root, site, args.statement)
     if args.command == "directions-check":
-        return flowstate.directions_check(context, root, site)
+        return flowstate.directions_check(context, root, site, language)
     if args.command == "direction-choose":
         palette = _read_json(args.palette) if args.palette else None
         return flowstate.direction_choose(root, site, args.choice, args.statement, palette)
@@ -156,7 +159,7 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
     if args.command == "design-new":
         return flowstate.design_new(context, root, site, args.feedback)
     if args.command == "design-register":
-        return flowstate.design_register(root, site, args.revision)
+        return flowstate.design_register(root, site, args.revision, language)
     if args.command == "design-feedback":
         return flowstate.design_feedback(root, site, args.text)
     if args.command == "design-approve":

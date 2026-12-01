@@ -182,7 +182,7 @@ class SchemaProtectionTests(unittest.TestCase):
         self.assertEqual(result["state"], "conflict")
         self.assertEqual(h.snapshot(root), before)
 
-    def test_schema_that_setup_wrote_and_nobody_modified_is_replaced_by_the_current_one(self):
+    def test_schema_that_setup_wrote_and_nobody_modified_is_never_written_over(self):
         root = h.repo()
         static_setup.execute(h.opts("create", "first.example", root), h.FakeRunner())
         schema = root / ".project/specs/website.schema.json"
@@ -192,15 +192,14 @@ class SchemaProtectionTests(unittest.TestCase):
         record = json.loads(record_file.read_text())
         record["project_files"][".project/specs/website.schema.json"]["sha256"] = ownership.sha256(older)
         record_file.write_text(json.dumps(record, indent=2) + "\n")
+        before = h.snapshot(root)
         plan = static_setup.plan_only(h.opts("create", "second.example", root))
-        change = next(c for c in plan["changes"] if c["path"].endswith("schema.json"))
-        self.assertEqual(change["action"], "modify")
-        self.assertIn("managed file, unmodified", change["reason"])
+        self.assertEqual((plan["state"], plan["codes"]), ("conflict", ["SCHEMA_COPY_OUTDATED"]), plan)
         result = static_setup.execute(h.opts("create", "second.example", root), h.FakeRunner())
-        self.assertEqual(result["state"], "created", result)
+        self.assertEqual((result["state"], h.snapshot(root)), ("conflict", before), result)
+        schema.unlink()                                     # the person moves it away: the current one is created
+        self.assertEqual(static_setup.execute(h.opts("create", "second.example", root), h.FakeRunner())["state"], "created")
         self.assertEqual(schema.read_bytes(), static_setup.load_schema_bytes(CONTEXT))
-        self.assertEqual(h.record_of(root)["project_files"][".project/specs/website.schema.json"]["sha256"],
-                         ownership.sha256(static_setup.load_schema_bytes(CONTEXT)))
 
     def test_project_written_by_setup_is_valid_for_the_current_validators(self):
         """Fictional replacement of the former test against a real website project: a project produced by setup itself."""

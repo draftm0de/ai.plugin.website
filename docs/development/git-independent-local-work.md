@@ -1,6 +1,6 @@
 # Lokale Website-Arbeit ohne Git
 
-Datiertes Protokoll; Befehle am 2026-11-30 auf den heutigen Stand gebracht, Ergebnisse vom genannten Datum.
+Datiertes Protokoll; Befehle am 2026-11-30 auf den heutigen Stand gebracht, Ergebnisse vom genannten Datum. Die dort genannten Berichte gibt es nicht mehr; `review` führt nur noch eine Arbeitsliste (R12).
 
 Bestätigte Änderung vom 2026-11-20: SCOPE R28. Dies ist Produktentwicklung nach
 der Migration; der historische Quellcheckout wurde weder gelesen noch verändert.

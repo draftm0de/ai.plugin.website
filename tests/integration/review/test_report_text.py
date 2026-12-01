@@ -29,7 +29,7 @@ class Report(h.AuditCase):
         editorial = self.tmp / "editorial.json"
         editorial.write_text(json.dumps([{"criterion": "editorial.lead", "location": "/", "title": "Einleitung | doppelt",
                                           "evidence": "gelesen", "proposal": {"summary": "Kürzen", "kind": "opinion"}}]))
-        run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(editorial), "--language", "de")
+        run = self.save("audit.json", "audit", "--editorial", str(editorial), "--language", "de")
         dist = self.site / "dist"
         dist.mkdir(exist_ok=True)
         (dist / "index.html").write_text("<p>Praxis</p>")
@@ -78,11 +78,11 @@ class Report(h.AuditCase):
     def test_the_report_says_the_texts_were_read_only_when_the_audit_got_the_list(self):
         empty = self.tmp / "editorial.json"
         empty.write_text("[]")
-        run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(empty))
+        run = self.save("audit.json", "audit", "--editorial", str(empty))
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
         self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Fehler habe ich keine gefunden.", text)
         self.assertNotRegex(text, "Impressum|Datenschutz")
-        run = self.save("plain.json", "audit", "--npm", str(self.npm))
+        run = self.save("plain.json", "audit")
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
         self.assertIn("Deine Texte habe ich diesmal nicht gelesen.", text)
         self.assertNotIn("Texte habe ich gelesen", text)

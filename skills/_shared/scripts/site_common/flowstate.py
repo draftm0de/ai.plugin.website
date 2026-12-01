@@ -709,6 +709,9 @@ def _derive_implementation(root, site, record, design_state, result) -> dict:
         and impl["variant_sha256"] == record["design"]["approval"]["variant_sha256"]
     state = {"approval_revision": impl["approval_revision"], "variant": impl["variant"]}
     if not approval_ok or not same_approval:
+        written = impl["result_sha256"] if impl["status"] == "done" else impl["base_sha256"]
+        if component and current != written:
+            state["page_changed"] = True      # changed by someone else; a later design has to say so (R32)
         state["state"] = "stale"
         state["reason"] = "the approved design or the brief changed after the implementation was started; the written page is kept"
         result["stale"].append("implementation")
@@ -902,7 +905,7 @@ def knowledge_load(root: Path, site: str) -> dict:
     def said(entry, key):
         return (isinstance(entry, dict) and set(entry) == {key, "statement"}
                 and all(isinstance(v, str) and v.strip() for v in entry.values()))
-    if not (isinstance(data, dict) and set(data) - {"colours"} == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
+    if not (isinstance(data, dict) and set(data) - {"colours"} == {"schema_version", "facts", "direction"} and _int(data["schema_version"]) and data["schema_version"] == SCHEMA_VERSION
             and isinstance(data["facts"], list) and all(said(f, "text") for f in data["facts"])
             and (data["direction"] is None or said(data["direction"], "choice"))
             and ("colours" not in data or (said(data["colours"], "mode") and data["colours"]["mode"] in COLOUR_MODES))):
@@ -943,7 +946,7 @@ def knowledge_remove(root: Path, site: str, text: str, statement: str) -> dict:
     return {"state": "removed", "facts": [f["text"] for f in kept]}
 
 
-def directions_check(context, root: Path, site: str) -> dict:
+def directions_check(context, root: Path, site: str, language: str = "en") -> dict:
     """Check the three draft directions and write their comparison page. Without files: create the folder for them."""
     record = _require_writable(root, site)
     document, _ = _require_confirmed_brief(root, site, record)
@@ -976,7 +979,7 @@ def directions_check(context, root: Path, site: str) -> dict:
         seen[raw] = name
     if problems:
         raise Failure('DESIGN_REJECTED', points=website_messages.Points(problems), detail="the directions are not accepted:\n  " + "\n  ".join(problems))
-    write_atomic(root, folder / "index.html", comparison_page("Richtungen", names).encode("utf-8"))
+    write_atomic(root, folder / "index.html", comparison_page(None, names, language).encode("utf-8"))
     return {"state": "checked", "directions": names, "comparison": str((folder / "index.html").relative_to(root))}
 
 
@@ -1046,6 +1049,9 @@ def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
             "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
 
 
+_ELSEWHERE = ("http:", "https:", "//", "ftp:")     # an address on another server
+
+
 class _Scan(HTMLParser):
     STRUCT = {"header", "nav", "main", "section", "article", "aside", "footer", "h1", "h2", "h3", "ul", "ol", "figure", "form", "blockquote", "table"}
 
@@ -1064,10 +1070,17 @@ class _Scan(HTMLParser):
             self.scripts += 1
         if tag == "style":
             self._in_style = True
-        for key in ("src", "href", "action", "poster", "data"):
+        for key in ("src", "href", "xlink:href", "action", "formaction", "poster", "data", "background"):
             value = (attrs.get(key) or "").strip().lower()
-            if value.startswith(("http:", "https:", "//", "ftp:", "data:text/html")) or value.startswith("javascript:"):
+            if value.startswith(_ELSEWHERE) or value.startswith(("javascript:", "data:text/html")):
                 self.external.append(f"<{tag} {key}=...>")
+        if any(part.strip().lower().startswith(_ELSEWHERE) for part in (attrs.get("srcset") or "").split(",")):
+            self.external.append(f"<{tag} srcset=...>")
+        self.external += [f"<{tag} {key}=...>" for key in attrs if key.startswith("on")]
+        if tag == "meta" and (attrs.get("http-equiv") or "").strip().lower() == "refresh":
+            self.external.append("<meta http-equiv=refresh>")
+        if tag == "link" and attrs.get("href"):
+            self.files.append(attrs["href"].strip())
         if "style" in attrs:
             self.css.append(attrs["style"])
         for key in ("src", "poster"):
@@ -1122,11 +1135,17 @@ _RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding yea
 
 
 CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""")
+CSS_IMPORT_RE = re.compile(r"""@import\s+['"]([^'"]+)""", re.I)
+
+
+def _css_addresses(scan) -> list:
+    css = re.sub(r"/\*.*?\*/", " ", " ".join(scan.css), flags=re.S)
+    return [value.strip() for pattern in (CSS_URL_RE, CSS_IMPORT_RE) for value in pattern.findall(css)]
 
 
 def _references(scan) -> list:
     """Every file a page loads: sources of its elements and of its styles. Inline data and fragments are no files."""
-    found = scan.files + [value.strip() for value in CSS_URL_RE.findall(" ".join(scan.css))]
+    found = scan.files + _css_addresses(scan)
     return sorted({value for value in found if not value.lower().startswith(("data:", "#", "http:", "https:", "//"))})
 
 
@@ -1174,6 +1193,7 @@ def validate_variant(text: str, brief: dict, free_colours: bool = False) -> dict
     scan.close()
     if scan.scripts:
         problems.append(_point("contains <script>; prototypes are static", "VARIANT_PROGRAM"))
+    scan.external += ["a style" for value in _css_addresses(scan) if value.lower().startswith(_ELSEWHERE)]
     if scan.external:
         problems.append(_point("references external or script resources (" + ", ".join(sorted(set(scan.external))) + "); prototypes are self-contained", "VARIANT_EXTERNAL"))
     language = brief["fields"]["site_language"]["value"].split("-")[0].lower()
@@ -1203,17 +1223,19 @@ def _distinct(a, b) -> bool:
     return difflib.SequenceMatcher(None, a, b).ratio() <= 0.75
 
 
-def comparison_page(revision, names) -> str:
-    title = f"Revision {revision}" if isinstance(revision, int) else revision
-    cells = "\n".join(f'<section><h2>Variante {n}</h2><iframe src="{n}.html" title="Variante {n}" loading="lazy"></iframe>'
-                      f'<p><a href="{n}.html">Variante {n} einzeln</a></p></section>' for n in names)
-    return ("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><title>Entwurfsvergleich " + title + "</title>"
+def comparison_page(revision, names, language: str = "en") -> str:
+    """The page beside which the drafts are compared; `revision` None means the three directions."""
+    code = website_messages.pick_language(language)
+    words = {key: value[0 if code == "de" else 1] for key, value in website_messages.COMPARISON.items()}
+    title = words["directions"] if revision is None else words["revision"].format(n=revision)
+    cells = "\n".join(f'<section><h2>{words["variant"]} {n}</h2><iframe src="{n}.html" title="{words["variant"]} {n}" loading="lazy"></iframe>'
+                      f'<p><a href="{n}.html">{words["alone"].format(n=n)}</a></p></section>' for n in names)
+    return (f"<!doctype html>\n<html lang=\"{code}\"><head><meta charset=\"utf-8\"><title>{words['title']} {title}</title>"
             "<style>body{font-family:system-ui,sans-serif;margin:1rem}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:1rem}"
-            "iframe{width:100%;height:42rem;border:1px solid #888}</style></head><body><h1>Entwurfsvergleich, " + title +
-            "</h1><p>Lokale Prototypen, nicht Teil der Website.</p><main>\n" + cells + "\n</main></body></html>\n")
+            f"iframe{{width:100%;height:42rem;border:1px solid #888}}</style></head><body><h1>{words['title']}, {title}</h1>\n<main>\n{cells}\n</main></body></html>\n")
 
 
-def design_register(root: Path, site: str, revision: int) -> dict:
+def design_register(root: Path, site: str, revision: int, language: str = "en") -> dict:
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
     folder = revision_dir(root, site, revision)
@@ -1252,7 +1274,7 @@ def design_register(root: Path, site: str, revision: int) -> dict:
     if kept is not None:
         raise Failure('DESIGN_LEFTOVER', path=str(folder / "manifest.json"), detail=f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")
     with _tracked() as done:
-        write_atomic(root, folder / "index.html", comparison_page(revision, names).encode("utf-8"))
+        write_atomic(root, folder / "index.html", comparison_page(revision, names, language).encode("utf-8"))
         done.append(folder / "index.html")
         variants = {n: {"file": f"{n}.html", "sha256": sha256(read_bytes(root, folder / f"{n}.html"))} for n in names}
         entry = {"revision": revision, "brief_revision": document["revision"], "brief_sha256": brief_sha, "variants": variants,

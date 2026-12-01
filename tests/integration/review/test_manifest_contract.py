@@ -12,15 +12,14 @@ W = "_shared/scripts/which_site.py"
 
 
 def entries(sb):
-    npm = str(sb.bin / "npm")
     dummy = str(sb.dir / "proposals.json")
     (sb.dir / "proposals.json").write_text("{}\n")
     return [
         (W, lambda r: [SITE, "--root", str(r)]),
-        (A, lambda r: ["audit", "--site", SITE, "--root", str(r), "--npm", npm]),
+        (A, lambda r: ["audit", "--site", SITE, "--root", str(r)]),
         (A, lambda r: ["show", "--site", SITE, "--root", str(r)]),
         (A, lambda r: ["decide", "SEO-001", "--status", "approved", "--site", SITE, "--root", str(r)]),
-        (A, lambda r: ["apply", "SEO-001", "--site", SITE, "--root", str(r), "--npm", npm]),
+        (A, lambda r: ["apply", "SEO-001", "--site", SITE, "--root", str(r)]),
         (A, lambda r: ["propose", "--proposals", dummy, "--site", SITE, "--root", str(r)]),
     ]
 
@@ -39,7 +38,7 @@ class ReviewManifestContract(ContractMixin, unittest.TestCase):
         code, out = self.sb.run(W, SITE, "--root", str(root))
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["type"], "astro-static")
-        code, out = self.sb.run(A, "audit", "--site", SITE, "--root", str(root), "--npm", str(self.sb.bin / "npm"))
+        code, out = self.sb.run(A, "audit", "--site", SITE, "--root", str(root))
         self.assertNotIn("is invalid", out)                           # the manifest passed; what the fake npm yields is not the point here
         self.assertTrue(self.sb.npm_calls(), "a valid manifest must reach the build step")
 

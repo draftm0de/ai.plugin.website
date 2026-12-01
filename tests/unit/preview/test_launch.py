@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 from tests.support import preview_helpers as helpers
 import preview
@@ -33,6 +34,15 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(entry["port"], 4321)
         self.assertIs(entry["autoPort"], False)      # a mistaken host start fails instead of moving to another port
         self.assertEqual(entry["runtimeArgs"][:2], ["--prefix", "sites/alpha.example"])
+
+    def test_a_failed_write_leaves_the_entries_of_others_as_they_were(self):
+        launch = self.root / ".claude" / "launch.json"
+        launch.parent.mkdir()
+        launch.write_text(json.dumps({"version": "0.0.1", "configurations": [{"name": "other", "port": 1}]}))
+        before = launch.read_bytes()
+        with mock.patch.object(preview.os, "replace", side_effect=OSError("disk full")):
+            code, out = call(self.root, "first")
+        self.assertEqual((code, launch.read_bytes(), [p.name for p in launch.parent.iterdir()]), (1, before, ["launch.json"]), out)
 
     def test_launch_json_is_merged_not_replaced(self):
         launch = self.root / ".claude" / "launch.json"

@@ -146,7 +146,7 @@ class SkillTextTests(unittest.TestCase):
         for flag in ("--page", "--expect"):
             self.assertIn(flag, control, flag)
         self.assertNotIn('"--npm"', TEXT)
-        self.assertNotIn("--npm", re.sub(r"`--npm`[^\n]*", "", TEXT))      # the test hook is not a call form of the skill
+        self.assertNotIn("--npm", TEXT)
 
     def test_claude_and_codex_path_handling_are_separated(self):
         for needle in ("**Claude:**", "**Codex:**", "Do **not** run `${CLAUDE_SKILL_DIR}` as a shell variable", "**No path, no run:**", "Do not search caches",

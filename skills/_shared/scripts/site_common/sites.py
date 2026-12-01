@@ -38,10 +38,7 @@ def _keys(component: dict) -> list:
 
 def _match(components: list, query: str) -> list:
     q = query.strip().lower()
-    exact = [c for c in components if q in _keys(c)]
-    if exact:
-        return exact
-    return [c for c in components if any(k.startswith(q) or q in k for k in _keys(c))]
+    return [c for c in components if q in _keys(c)]      # a whole name only: a website is never guessed (R6)
 
 
 def _label(component: dict) -> dict:

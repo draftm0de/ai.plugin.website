@@ -110,6 +110,10 @@ class SkillTextTests(unittest.TestCase):
         for needle in ("${CLAUDE_PLUGIN_ROOT}", "tests/setup", "unittest", "WEBSITE_MANAGER_REAL_NPM", "ZIP"):
             self.assertNotIn(needle, self.text, needle)
 
+    def test_a_plan_runs_no_completion_first(self):
+        self.assertIn("**Every call except a plan starts with `complete`**", self.text)
+        self.assertIn("A call that only plans (`plan create|adopt`, `set-domain ... --plan`) runs no `complete`", self.text)
+
     def test_status_names_only_implemented_functions_as_available(self):
         status = re.search(r"\*\*Status \(local development\)\.\*\*(.*)", self.text).group(1)
         self.assertIn("Implemented: `complete`, `create`", status)

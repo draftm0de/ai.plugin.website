@@ -12,7 +12,6 @@
 @import "./components/button.css" layer(components);
 @import "./components/card.css" layer(components);
 @import "./components/tag.css" layer(components);
-@import "./components/form.css" layer(components);
 @import "./components/site-header.css" layer(components);
 @import "./components/site-footer.css" layer(components);
 @import "./components/page-header.css" layer(components);

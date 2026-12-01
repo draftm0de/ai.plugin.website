@@ -168,6 +168,11 @@ class DesignTests(unittest.TestCase):
             "language": f.page_a(lang="en"),
             "external": f.page_a(extra='<img src="https://cdn.example/x.png" alt="">'),
             "script": f.page_a(extra="<script>1</script>"),
+            "css url": f.page_a(extra='<div style="background:url(https://cdn.example/x.png)">x</div>'),
+            "css import": f.page_a(extra='<style>@import "https://fonts.example/f.css";</style>'),
+            "srcset": f.page_a(extra='<img srcset="https://cdn.example/x.png 2x" alt="">'),
+            "handler": f.page_a(extra='<p onclick="go()">x</p>'),
+            "stylesheet": f.page_a(extra='<link rel="stylesheet" href="other.css">'),
             "colour": f.page_a(primary="#111111"),
         }
         for name, page in cases.items():

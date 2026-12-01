@@ -226,7 +226,7 @@ class Stored(h.AuditCase):
         for needle in ("/website-manager:review fx.test screenreader", "$website-manager:review fx.test screenreader", "Cmd+F5", "Strg+Windows+Eingabe"):
             self.assertIn(needle, data["hint"])
         self.assertNotIn("hint", json.loads(self.cli("browser", "--results", str(results), "--screenreader")[1]))
-        self.assertIn("hint", json.loads(self.cli("audit", "--npm", str(self.npm))[1]))
+        self.assertIn("hint", json.loads(self.cli("audit")[1]))
         self.assertIn("**Im Browser angesehen, hell und dunkel**\n- Die Schrift ist gut lesbar (Startseite).", data["summary"])
         self.assertIn("Bedienung ohne Maus: Startseite", data["unchecked"])
         results.write_text(json.dumps({"pages": [page_data(view(texts=[text("rgb(0, 0, 0)", image=True)]))]}))
