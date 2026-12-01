@@ -42,6 +42,7 @@ A start waits at most 600 seconds (default 60).
 
 - When the site has no domain, `inspect` recognises it by the site name alone; the page must then name no address.
 - `inspect` is a pre-check of the served HTML and no proof of how the page looks.
+- Only the result “page confirmed” (`page-confirmed`) counts as proof. Another site, a stale page, only the name matching, an unknown name and not reachable are none.
 - Which browser tool exists depends on the host; `.claude/launch.json` is a file for Claude Desktop, not a Codex integration. Effect in the host: NOT RUN.
 - Ancestors of the state folder (the system temp folder) are not examined; a malicious process under your own user is outside the protection.
 - The process tests cover macOS with Python, not other platforms.

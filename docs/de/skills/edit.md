@@ -55,5 +55,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 - **Schreibt:** nur `src/pages/index.astro`; der Build erzeugt `dist/` und `.astro/`.
 - **Außerhalb von Projekt und Plugin:** die Sicherung mit dem unveränderten Original unter `<TMPDIR>/website-manager/`. Sie wird nur nach vollständigem Erfolg entfernt, sonst bleibt sie und wird genannt.
 - **Für die Sichtprüfung:** startet [`preview`](preview.md) den Server und trägt sich in `.claude/launch.json` ein; der Assistent sagt es.
-- **Nie:** Berichte, Regeln, Manifest, Besitzprotokoll, Installation, Commit.
+- **Nie:** die Arbeitsliste, Regeln, Marken- und Prüfdateien, `package.json`, Lockfile, Manifest, Schemakopie, Besitzprotokoll, Installation, Commit.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

@@ -40,7 +40,8 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
 - Bei jedem Lauf liest der Assistent deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Er schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir. Impressum, Datenschutz und Rechtsfragen prüft er nicht. Der Bericht sagt, ob die Texte diesmal gelesen wurden.
-- Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an.
+- Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an. Er weist darauf hin, dass dafür eine Zustimmung nötig sein kann, und sagt, dass er das nicht beurteilt hat. Was erst beim Benutzen der Seite hinzukommt, sieht er nicht. Findet er nichts, sagt er das.
+- Der Bericht enthält die Befunde mit Vorschlag und Stand, Erledigtes, den Stand der Browserprüfung und eine Liste dessen, was nicht geprüft wurde. Die Antwort eines Laufs ist dieser Bericht, vollständig und unverändert.
 - Zeigt deine Website noch Platzhalter, nennt der Bericht jeden als offen und fragt nach den Angaben.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
 - Erledigtes wird ganz entfernt, sobald ein vollständiger Lauf nach erfolgreichem Build es nicht mehr meldet. Kommt das Problem wieder, ist es ein neuer Befund.
@@ -70,7 +71,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 ## Liest und schreibt
 
-- **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/` und die Arbeitsliste.
+- **Liest:** die Site, ihre Regeln, die Markenregeln unter `.project/brand/`, das gespeicherte Briefing (für Ton und Sprache der Texte) und die Arbeitsliste.
 - **Schreibt:** nur die Arbeitsliste `.project/sites/<site-id>/optimize.json`; der Build erzeugt `dist/` und `.astro/`.
 - **Ändert deine Site nur bei der Umsetzung:** die eine Projektdatei des freigegebenen Vorschlags, oder von Hand genau im beschriebenen Umfang.
 - **Startet für die Browserprüfung:** die lokale Vorschau (wie [`preview`](preview.md)), dabei kann `.claude/launch.json` einen Eintrag bekommen.

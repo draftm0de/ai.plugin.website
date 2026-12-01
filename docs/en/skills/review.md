@@ -40,7 +40,8 @@ A decision changes only at your explicit request. An approval covers exactly the
 
 - Technical errors, warnings and editorial recommendations stay separate.
 - Every run, the assistant reads your texts: tone, clarity, contradictions and spelling. What it notices is a suggestion you decide on. Whether a statement is true is not checked. It also suggests details visitors usually expect and do not find, such as opening hours; the details themselves come from you. It does not check the legal notice, privacy policy or legal questions. The report says whether the texts were read this time.
-- The report names what your website loads from other providers and whether it stores something in the browser. It does not decide whether you need a cookie banner and creates none.
+- The report names what your website loads from other providers and whether it stores something in the browser. It does not decide whether you need a cookie banner and creates none. It points out that this may need your visitors' consent and says it has not judged whether it does. What is added only when the page is used, it cannot see. If it finds nothing, it says so.
+- The report holds the findings with proposal and state, what is done, the state of the browser checks and a list of what was not checked. The answer of a run is this report, complete and unchanged.
 - If your website still shows placeholders, the report lists each as open and asks for the details.
 - IDs stay stable, decisions are kept across runs.
 - Done findings are removed entirely once a complete run after a successful build no longer reports them. If the problem returns, it is a new finding.
@@ -70,7 +71,7 @@ Invented example, not a recorded run:
 
 ## Reads and writes
 
-- **Reads:** the site, its rules, the brand rules under `.project/brand/` and the work list.
+- **Reads:** the site, its rules, the brand rules under `.project/brand/`, the saved brief (for tone and language of the texts) and the work list.
 - **Writes:** only the work list `.project/sites/<site-id>/optimize.json`; the build creates `dist/` and `.astro/`.
 - **Changes your site only when implementing:** the one project file of the approved proposal, or by hand exactly within the described scope.
 - **Starts for the browser checks:** the local preview (like [`preview`](preview.md)); `.claude/launch.json` may get an entry.
