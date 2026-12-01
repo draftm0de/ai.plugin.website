@@ -90,7 +90,7 @@ class MessageTests(unittest.TestCase):
         code, out, err = run("--root", str(P.make_project()), "--language", "de")
         self.assertEqual((code, json.loads(out)["ask"]), (2, "Welche Website meinst du?"), err)
         code, out, err = run("alpha", "--root", str(P.make_project(
-            {"version": 2, "components": [P.component("alpha.example"), P.component("alpha.beta.example")]},
+            {"version": 2, "components": [{**P.component("alpha.example"), "title": "alpha"}, {**P.component("alpha.beta.example"), "title": "alpha"}]},
             ("alpha.example", "alpha.beta.example"))), "--language", "de")
         self.assertEqual(code, 2, (out, err))
         self.assertTrue(json.loads(out)["ask"].startswith("alpha passt auf mehrere Websites."), out)

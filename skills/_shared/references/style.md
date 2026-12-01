@@ -19,7 +19,8 @@ The person is no technician. Everything they read follows this, also questions a
 
 - Short sentences, everyday words, one thought per sentence. Say what it means for their website and what they can do.
 - No internal numbers (finding or other IDs), file or folder names, tool or script names, selectors, measured values or technical terms such as build, audit, commit, SEO field names or colour values. Name a page the way a visitor sees it ("home page"). A call they can type is given as exactly that text.
-- What the host shows while you work is read too: write step list entries and command descriptions in the operator language, in everyday words (\u201eIch pr\u00fcfe deine Website\u201c, not \u201eRun audit\u201c). Use no foreign words for the host's own buttons or fields. A step list you opened before you knew the language is replaced by one in the operator language as soon as you know it.\n- A text a script prints for the person (a report, a message) is written unchanged; what you add around it follows these rules too and repeats nothing.
+- What the host shows while you work is read too: write step list entries and command descriptions in the operator language, in everyday words („Ich prüfe deine Website“, not „Run audit“). Use no foreign words for the host's own buttons or fields. A step list you opened before you knew the language is replaced by one in the operator language as soon as you know it.
+- A text a script prints for the person (a report, a message) is written unchanged; what you add around it follows these rules too and repeats nothing.
 - Details for technicians only when the person asks for them.
 
 ## Writing and asking first

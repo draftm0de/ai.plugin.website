@@ -3,6 +3,8 @@
 Namen und Befehle sind am 2026-11-30 auf den heutigen Stand gebracht (Einstieg `start`, `tests/native/`, Plugin
 `website-manager`). Ergebnisse und Testzahlen stammen vom unten genannten Datum und wurden nicht neu erhoben.
 
+**Veraltet in den Abläufen A bis D:** Sie legen Entwürfe in einem früheren Ordner ab, kennen die drei Richtungen nicht und verlangen zwei Entwürfe. Heute gelten `.drafts/`, die Richtungswahl vor dem ersten Entwurf und ein Entwurf (R42, R43). Die Befehle nicht unverändert ausführen.
+
 Stand: 2026-11-20, nur Quellstand. Diese Matrix ist keine Abnahme. Sie trennt, was deterministisch belegt ist, von dem, was eine Host-,
 Gesprächs-, Astro- oder Sichtabnahme noch braucht. Maßgeblich bleiben SCOPE.md (R29 bis R34) und `guided-flow.md`.
 Alle Namen und Inhalte sind fiktiv: Firma „Praxis Beispiel“ (fiktive Physiotherapie, Wien), Site-ID `physio-wien`, Domain `demo-a.com`

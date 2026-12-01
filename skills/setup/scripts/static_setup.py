@@ -282,34 +282,29 @@ def _validate_inputs(opts, config):
 
 
 def _schema_plan(plan, root, schema_file, record, new_bytes):
-    """Decide what happens to the project's copy of the manifest schema. Returns the schema dict to validate with."""
+    """Decide what happens to the project's copy of the manifest schema. Returns the schema dict to validate with.
+    A file of the project is a seed: created when absent, never written over; a differing copy stops (R4, R5)."""
     rel = schema_file.relative_to(root).as_posix()
     new_sha = ownership.sha256(new_bytes)
     new_schema = json.loads(new_bytes)
-    action = None
     if not schema_file.exists():
-        action, reason = "create", "manifest schema copy is absent"
+        reason = "manifest schema copy is absent"
+        plan.change(rel, "create", reason)
+        return new_schema, Write(schema_file, new_bytes, "file", reason)
+    cur_sha = ownership.sha256(schema_file.read_bytes())
+    recorded = record["project_files"].get(rel)
+    if cur_sha == new_sha:
+        plan.change(rel, "keep", "equals the current plugin schema" + ("" if recorded else " (no ownership record: not claimed as managed)"))
+        return new_schema, None
+    if not recorded:
+        plan.add("conflict", Failure('SCHEMA_COPY_FOREIGN', path=str(schema_file),
+                                     detail=f"current {cur_sha[:12]}, plugin {new_sha[:12]} (skills/_shared/resources/website.schema.json)"))
     else:
-        current = schema_file.read_bytes()
-        cur_sha = ownership.sha256(current)
-        recorded = record["project_files"].get(rel)
-        if cur_sha == new_sha:
-            plan.change(rel, "keep", "equals the current plugin schema" + ("" if recorded else " (no ownership record: not claimed as managed)"))
-            return new_schema, None
-        if recorded:
-            if recorded["sha256"] == cur_sha:
-                action, reason = "modify", f"managed file, unmodified (recorded hash {cur_sha[:12]} equals current): replaced by the current plugin schema"
-            else:
-                plan.add("conflict", Failure('SCHEMA_COPY_MODIFIED', path=str(schema_file),
-                                             detail=f"recorded {recorded['sha256'][:12]}, current {cur_sha[:12]}"))
-        else:
-            plan.add("conflict", Failure('SCHEMA_COPY_FOREIGN', path=str(schema_file),
-                                         detail=f"current {cur_sha[:12]}, plugin {new_sha[:12]} (skills/_shared/resources/website.schema.json)"))
-        if action is None:
-            plan.change(rel, "conflict", "schema copy is custom, unknown or modified")
-            return new_schema, None
-    plan.change(rel, action, reason)
-    return new_schema, Write(schema_file, new_bytes, "file", reason)
+        detail = f"recorded {recorded['sha256'][:12]}, current {cur_sha[:12]}"
+        plan.add("conflict", Failure('SCHEMA_COPY_OUTDATED', path=str(schema_file), detail=detail) if recorded["sha256"] == cur_sha
+                 else Failure('SCHEMA_COPY_MODIFIED', path=str(schema_file), detail=detail))
+    plan.change(rel, "conflict", "schema copy is custom, unknown or modified")
+    return new_schema, None
 
 
 def _existing_differences(existing, expected):
@@ -915,8 +910,14 @@ def _write_failure(plan, outcome):
     return _report(result, plan, [failure])
 
 
-def plan_only(opts) -> dict:
+def plan_only(opts, runner=None) -> dict:
     plan = make_plan(opts)
+    if plan.state in ("ok", "unchanged") and opts.build:      # the same verdict as the real run (R8)
+        try:
+            require_tools(runner)
+        except Failure as failure:
+            plan.add("invalid", failure)
+            return _problem_result(plan, "invalid")
     if plan.state == "ok":
         return _result(opts.operation, opts.site, "planned", plan)
     if plan.state == "unchanged":

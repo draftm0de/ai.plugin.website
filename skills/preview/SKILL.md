@@ -76,7 +76,7 @@ Short and plain; the JSON and all evidence stay internal.
 
 - Success: `The preview of <title> is open: [View website](<url>).` only if a browser tool actually opened it; otherwise `The preview of <title> is running: [View website](<url>) (not looked at yet).` Mention the console only if it was read and say what it showed.
 - `running-reused`: `The existing preview is being reused.`; `stopped`: confirm briefly; `not-running`: say that no preview is running.
-- The launch entry belongs to showing a site: no question before it. When `start` returns `launch_written: true`, say afterwards in one sentence that `.claude/launch.json` of the project got the preview's own entry (added or updated).
+- The launch entry belongs to showing a site: no question before it. When `start` returns `launch_written: true`, say afterwards in one plain sentence that the preview added or updated its own entry in the project's settings (no file name unless asked).
 - Failure: write the finished `message` unchanged; it names the problem, what was already changed and the next step. Never claim "nothing was started" when a process may exist (`started` in the JSON tells).
 
 ## Rules

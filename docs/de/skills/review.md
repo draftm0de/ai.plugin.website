@@ -12,8 +12,8 @@ Prüft eine Website: Auffindbarkeit in Suchmaschinen (SEO), Barrierefreiheit, Te
 
 Aufruf: `/website-manager:review` (Codex: `$website-manager:review`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
 
-1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „prüfe“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
-2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung und 200 % Zoom. Gefundenes sind normale Befunde. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
+1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Bricht ein Schritt ab, wiederholt er ihn einmal und sagt es dir. Ein Aufruf nur mit „prüfe“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
+2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung (beides in heller und dunkler Darstellung) und 200 % Zoom. Gefundenes sind normale Befunde. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
    Die Screenreader-Prüfung läuft nur, wenn du sie verlangst: `/website-manager:review <site> screenreader`. Selbst anhören: Seite mit [`preview`](preview.md) öffnen, dann VoiceOver (macOS `Cmd+F5`) oder die Windows-Sprachausgabe (`Strg+Windows+Eingabe`) starten.
 3. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Der Bericht endet mit der Frage, ob ihr die offenen Punkte durchgehen wollt (zum Anklicken, wo die Oberfläche das kann; fehlt nur deine Internetadresse, fragt er direkt danach). Nach deinem Ja fragt er je Befund einmal, ob er ihn umsetzen, offen lassen oder nie umsetzen soll, zum Anklicken, wo die Oberfläche das kann. Ohne Antwort bleibt der Befund offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
 4. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
@@ -39,7 +39,7 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 ### Befunde
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
-- Bei jedem Lauf liest Claude deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Claude schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir.
+- Bei jedem Lauf liest der Assistent deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Er schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir.
 - Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an.
 - Zeigt deine Website noch Platzhalter, nennt der Bericht jeden als offen und fragt nach den Angaben.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
@@ -66,7 +66,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 > **Du:** `/website-manager:review` demo.example
 >
-> **Assistent:** Es gibt keine Fehler, aber Warnungen. SEO-001: Die Beschreibung der Startseite ist zu kurz; ein Vorschlag liegt vor. Gibst du SEO-001 frei?
+> **Assistent:** Es gibt keine Fehler, aber Warnungen. Auf der Startseite ist die Beschreibung für Suchergebnisse zu kurz; ein Vorschlag liegt vor. Wollen wir den offenen Punkt durchgehen?
 
 ## Liest und schreibt
 

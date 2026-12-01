@@ -149,6 +149,16 @@ class SampleTextTests(unittest.TestCase):
         self.assertEqual(flowstate.design_register(root, SITE, 1)["state"], "registered")
 
 
+class ComparisonPageTests(unittest.TestCase):
+    def test_the_comparison_page_speaks_the_operator_language(self):
+        german = flowstate.comparison_page(1, ["A"], "de")
+        english = flowstate.comparison_page(None, ["A"], "en")
+        self.assertIn('lang="de"', german)
+        self.assertIn("Entwurfsvergleich", german)
+        self.assertIn('lang="en"', english)
+        self.assertNotIn("Variante", english)
+
+
 class ChangedPageTests(unittest.TestCase):
     def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
         root = f.approved_project()

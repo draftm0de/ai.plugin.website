@@ -17,6 +17,8 @@ Before any question or action, read and follow `../_shared/references/operator-l
 2. Say in general terms what is missing (above).
 3. For a local quality check of a site point to the `review` skill, `/website-manager:review` (Codex `$website-manager:review`) (build, SEO and accessibility audit). That is not a publishing check and says nothing about whether a site could be published.
 
+A failure of the language gate: write its message unchanged and stop.
+
 ## What it must not do
 
 - Do not deploy, push, commit, trigger a workflow or query a remote or the network.

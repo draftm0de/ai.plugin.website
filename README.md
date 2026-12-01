@@ -37,10 +37,10 @@ Willst du zuerst nur sehen, was passieren würde: „Zeig mir, was das Anlegen v
 ### Gut zu wissen
 
 - **Dein Auftrag ist die Freigabe** für genau das, was er nennt. Vorher fragt der Assistent, wenn Dateien betroffen wären, die der Auftrag nicht erkennen lässt, wenn Inhalt von dir verloren ginge oder wenn etwas Ungenanntes passieren würde, etwa eine Installation. Kein Skill committet, pusht oder veröffentlicht.
-- **Die Site wird nie geraten.** Es gilt die, die du nennst (Domain, Ordner, Titel, Alias), sonst die im Arbeitsverzeichnis, die einzige oder die zuletzt benutzte (der Assistent sagt es). Sonst fragt er.
+- **Die Site wird nie geraten.** Es gilt die, die du nennst (Domain, Ordner, Titel, Alias, immer der ganze Name), sonst die im Arbeitsverzeichnis, die einzige oder die zuletzt benutzte (der Assistent sagt es). Sonst fragt er.
 - **Nichts wird „repariert“, indem es überschrieben wird.** Alte oder unbekannte Formate werden abgelehnt; es gibt keine automatische Umwandlung.
 - **Antworten** sind kurz. Technische Details bekommst du auf Nachfrage. „Bestanden“ oder „gebaut“ heißt: In diesem Aufruf gelaufen und erfolgreich.
-- **Deine Daten** liegen im Websiteprojekt (`sites/`, `.project/`, ein Eintrag in `.claude/launch.json`). Serverprotokolle und Sicherungen liegen im Temp-Ordner des Systems, nichts im installierten Plugin. Es wird nur das gewählte Websiteprojekt gelesen.
+- **Deine Daten** liegen im Websiteprojekt (`sites/`, `.project/`, Entwürfe mit Bildern und Schriften unter `.drafts/`, `.tmp/` samt Zeile in `.gitignore`, ein Eintrag in `.claude/launch.json`). Serverprotokolle und Sicherungen liegen im Temp-Ordner des Systems, nichts im installierten Plugin. Es wird nur das gewählte Websiteprojekt gelesen.
 - **Grenzen:** `edit` ändert nur die Startseite `src/pages/index.astro`. Nach einer solchen Änderung an einer von `setup` erzeugten Datei meldet `setup create` `conflict`, `setup verify` behält sie (`modified (kept)`). Blog, weitere Seiten, Formulare und Updates bestehender Sites gibt es nicht.
 - **Wenn ein Skill meldet, dass eine Datei des Plugins fehlt:** Aktualisiere das Plugin und öffne eine neue Unterhaltung.
 - Aktualisieren oder Entfernen des Plugins ändert und löscht deine Websiteprojekte nicht.
@@ -79,7 +79,7 @@ Zeigt deine Site lokal: Server starten, abfragen, beenden und die gelieferte Sei
 
 ### :review
 
-Prüft SEO und Barrierefreiheit, führt eine Arbeitsliste und setzt nur um, was du freigibst.
+Prüft Auffindbarkeit in Suchmaschinen, Barrierefreiheit, Texte, fehlende Angaben und fremde Anbieter und setzt nur um, was du freigibst.
 
 📖 [:review – Mehr dazu](docs/de/skills/review.md)
 

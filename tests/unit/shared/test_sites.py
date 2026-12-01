@@ -25,18 +25,25 @@ class ResolveTests(unittest.TestCase):
         second = self.components[1]
         self.assertEqual((second["title"], second["port"], second["aliases"]), ("beta.example", 4322, []))
 
-    def test_named_by_exact_alias_title_and_prefix(self):
+    def test_a_part_of_a_name_is_not_a_name(self):
+        for q in ["beta", "alph", ".example", "a"]:
+            with self.subTest(q=q), self.assertRaises(Failure) as stop:
+                self.name(query=q)
+            self.assertEqual(stop.exception.code, "SITE_UNKNOWN")
+
+    def test_named_by_exact_alias_and_title(self):
         for q in ["alpha.example", "first", "Alpha Example", "ALPHA.EXAMPLE"]:
             self.assertEqual(self.name(query=q), "alpha.example", q)
-        self.assertEqual(self.name(query="beta"), "beta.example")
 
     def test_unknown_explicit_site_stops(self):
         with self.assertRaises(Failure):
             self.name(query="nope")
 
     def test_ambiguous_explicit_site_asks_with_options(self):
+        for component in self.components:
+            component["title"] = "Same Name"
         with self.assertRaises(Ask) as ctx:
-            self.name(query=".example")
+            self.name(query="same name")
         self.assertEqual(len(ctx.exception.options), 2)
 
     def test_working_directory_inside_site(self):
@@ -45,7 +52,7 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(self.name(cwd=cwd), "beta.example")
 
     def test_query_beats_working_directory(self):
-        self.assertEqual(self.name(query="alpha", cwd=self.root / "sites" / "beta.example"), "alpha.example")
+        self.assertEqual(self.name(query="alpha.example", cwd=self.root / "sites" / "beta.example"), "alpha.example")
 
     def test_last_used_needs_confirmation(self):
         self.assertTrue(sites.resolve(self.components, self.root, last="alpha.example")["confirm"])

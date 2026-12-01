@@ -307,11 +307,28 @@ class ErrorsAndIncompleteRuns(h.AuditCase):
         (self.site / "src" / "BREAK").write_text("")
         r = self.audit(minutes=1)
         self.assertEqual((r["status"], r["exit_code"], r["build_exit"]), ("incomplete", 1, 3))
-        self.assertEqual(self.npm_calls()[3:], ["run build"])                      # checks never ran on the stale dist/
+        self.assertEqual(self.npm_calls()[3:], ["run build", "run build"])         # tried twice; checks never ran on the stale dist/
+        self.assertEqual((r["retried"], r["aborted"]), (["build"], ["build"]))
         self.assertIn("stale dist/", r["checks"]["seo"]["reason"])
         self.assertIn("build exploded", r["output"]["build"])
         self.assertNotIn(b"build exploded", self.stored())                         # shown in the answer, never stored
         self.assertEqual({wl.section_of(f) for f in self.state()["findings"]}, {"open"})   # nothing closed
+
+    def test_an_aborted_check_is_repeated_once_and_the_report_says_so(self):
+        import run_report
+        (self.site / "src" / "GARBLE_SEO").write_text("")
+        r = self.audit()
+        self.assertEqual(self.npm_calls(), ["run build", "run seo:check", "run seo:check", "run a11y:check"])
+        self.assertEqual((r["status"], r["retried"], r["aborted"]), ("incomplete", ["seo"], ["seo"]))
+        self.assertEqual(run_report.broken_off([r], "de"),
+                         ["Abgebrochen und nicht erledigt: die Prüfung der Auffindbarkeit in Suchmaschinen, auch beim zweiten Versuch."])
+
+    def test_a_check_that_runs_on_the_second_try_counts_and_is_named(self):
+        import run_report
+        (self.site / "fx" / "seo-check.sh").write_text("if [ ! -f dist/.seen ]; then touch dist/.seen; echo broken; exit 0; fi\nexec python3 fx/seo.py\n")
+        r = self.audit()
+        self.assertEqual((r["retried"], r["aborted"], r["checks"]["seo"]["complete"]), (["seo"], [], True))
+        self.assertEqual(run_report.broken_off([r], "en"), ["Broke off at first and ran on the second try: the check of search visibility."])
 
     def test_missing_dependencies_are_reported_not_installed(self):
         os.rmdir(self.site / "node_modules")

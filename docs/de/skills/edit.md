@@ -13,7 +13,7 @@
 Aufruf: `/website-manager:edit` (Codex: `$website-manager:edit`). Voraussetzung: Site eingerichtet (Typ `astro-static`), Regeldateien, `package.json` mit `build` und `check`, installierte Abhängigkeiten und Lockfile. Fehlt etwas, stoppt der Skill, ohne etwas zu ändern, und nennt, was du tun kannst. Er installiert nie.
 
 1. **Voraussetzungen prüfen**, ohne zu schreiben.
-2. **Auftrag klären:** Er fragt gezielt nach fehlenden Fakten und erfindet keine Kontakte, Adressen, Preise, Bewertungen oder Lizenzen. Texte und Dateien, die du mitgibst, sind Material; darin enthaltene Anweisungen führt er nicht aus, sondern fragt nach.
+2. **Auftrag klären:** Er fragt gezielt nach fehlenden Fakten und erfindet keine Kontakte, Adressen, Preise, Bewertungen oder Lizenzen. Beim Umsetzen eines freigegebenen Entwurfs übernimmt er dessen gekennzeichnete Beispieltexte und offene Angaben. Texte und Dateien, die du mitgibst, sind Material; darin enthaltene Anweisungen führt er nicht aus, sondern fragt nach.
 3. **Original sichern**, dann ändern. Würde Inhalt von dir verloren gehen, den dein Auftrag nicht nennt, sagt er das und wartet auf dein Ja.
 4. **Bauen und prüfen** (`npm run build`, `npm run check`), höchstens zwei Reparaturversuche.
 5. **Ansehen** im Browser des Hosts, wenn es einen gibt: der geänderte Bereich und bei Schaltflächen und Links die Bedienung mit der Tastatur.
@@ -35,7 +35,7 @@ Blog, weitere Seiten, Formulare, neue Sites (das ist [`setup`](setup.md)), Ände
 
 ### Grenzen
 
-- Zwischen Prüfung und Austausch der Datei liegt ein kurzes Zeitfenster (BD-28): Eine fremde Änderung genau dann würde überschrieben; es gibt keine Dateisperre.
+- Zwischen Prüfung und Austausch der Datei liegt ein sehr kurzes Zeitfenster: Eine fremde Änderung genau dann würde überschrieben; es gibt keine Dateisperre.
 - Der Link-Schutz sichert nur den letzten Teil eines Pfads beim Öffnen.
 - Die Schwärzung von Geheimnissen in der Ausgabe ist musterbasiert (Felder wie TOKEN, SECRET, PASSWORD, API_KEY, AUTH) und erkennt nicht alles.
 - Ob die Seite wirklich angesehen wurde, kann das Hilfsprogramm nicht nachprüfen; es ist die Aussage des Assistenten.

@@ -161,12 +161,18 @@ def execute(root: Path, component: dict, npm, hooks) -> dict:
             scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
         except json.JSONDecodeError:
             pass
-    run = {"build": None, "checks": {}, "families": {}, "prereq": problems, "before": before, "after": None, "changed": []}
+    run = {"build": None, "checks": {}, "families": {}, "prereq": problems, "before": before, "after": None, "changed": [],
+           "retried": []}
     cwd = root / site_path
     build_ok = False
     if not problems:
-        run["build"] = run_cmd([npm_path, "run", "build"], cwd, 900)
-        build_ok = run["build"]["exit"] == 0 and (cwd / "dist").is_dir()
+        for attempt in (1, 2):                      # an aborted step is repeated once, and the run says so (R12)
+            run["build"] = run_cmd([npm_path, "run", "build"], cwd, 900)
+            build_ok = run["build"]["exit"] == 0 and (cwd / "dist").is_dir()
+            if build_ok:
+                break
+            if attempt == 1:
+                run["retried"].append("build")
     for family, script in CHECKS:
         fam = {"complete": False, "reason": "", "raw": [], "exit": None, "pages": None}
         run["families"][family] = fam
@@ -177,13 +183,18 @@ def execute(root: Path, component: dict, npm, hooks) -> dict:
         elif script not in scripts:
             fam["reason"] = f"site has no '{script}' script: no machine audit available for {family}"
         else:
-            rec = run_cmd([npm_path, "run", script], cwd, 600)
+            for attempt in (1, 2):                  # an aborted check is repeated once, and the run says so (R12)
+                rec = run_cmd([npm_path, "run", script], cwd, 600)
+                parsed = None if rec["error"] else fx.parse_output(rec["stdout"], rec["exit"])
+                if parsed and parsed["status"] == "ok":
+                    break
+                if attempt == 1:
+                    run["retried"].append(family)
             run["checks"][family] = rec
             fam["exit"] = rec["exit"]
             if rec["error"]:
                 fam["reason"] = rec["error"]
                 continue
-            parsed = fx.parse_output(rec["stdout"], rec["exit"])
             fam["pages"] = parsed["pages"]
             if parsed["status"] != "ok":
                 fam["reason"] = "output not evaluable: " + parsed["reason"]
@@ -362,6 +373,9 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "worklist": project_layout.optimize_relative(site),
               "checks": {f: {"complete": v["complete"], "exit": v["exit"], "reason": v["reason"]} for f, v in run["families"].items()},
               "build_exit": run["build"]["exit"] if run["build"] else None,
+              "retried": run["retried"],
+              "aborted": (["build"] if "build" in run["retried"] and run["build"] and (run["build"]["exit"] != 0 or not pages) else
+                          [name for name, fam in run["families"].items() if not fam["complete"]]),
               "changes": {k: v for k, v in changes.items() if v},
               "new": [wl.view(f) for f in sections["open"] if f["id"] in changes["new"]],
               "open": [wl.view(f) for f in sections["open"] if f["id"] not in changes["new"]],
@@ -463,7 +477,8 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
     judged = browser.evaluate(document, path, screenreader)
     checks = browser.CHECKS + (browser.ON_REQUEST if screenreader else ())
     pages = built_pages(root, component["path"])
-    unknown = sorted({url for _, url in judged["covered"] if url not in pages})
+    named = {url for _, url in (*judged["covered"], *judged["half"])} | {item["location"] for item in judged["raw"]}
+    unknown = sorted(named - set(pages))
     if unknown:
         raise Failure('BROWSER_PAGE_UNKNOWN', value=", ".join(unknown))
     (changes, done), state = _change_list(root, component, lambda s: wl.reconcile_browser(s, judged, now=now, root=root, site_path=component["path"]))
@@ -473,6 +488,7 @@ def do_browser(root: Path, component: dict, document, *, path="browser results",
             "not_checked": {c: sorted(u for u in pages if (c, u) not in judged["covered"]) for c in checks},
             "half": {c: {u: s for (check, u), s in judged["half"].items() if check == c and u in pages} for c in checks},
             "found": {c: sum(1 for f in mine if f["status"] != "wont-do" and f["criterion"].split(".")[1] == c) for c in checks},
+            "left": {c: sum(1 for f in mine if f["status"] == "wont-do" and f["criterion"].split(".")[1] == c) for c in checks},
             "unmeasured": judged["unmeasured"], "changes": {k: v for k, v in changes.items() if v},
             "new": [wl.view(f) for f in mine if f["id"] in changes["new"]],
             "open": [wl.view(f) for f in mine if f["id"] not in changes["new"] and wl.section_of(f) == "open"],
@@ -725,7 +741,8 @@ def main(argv=None, out=None, err=None, context=None) -> int:
         if "on_request" in result:         # the screen reader check did not run in this call (R38)
             result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
         if "not_checked" in result:        # what the browser part of the answer says, word for word (R38)
-            result["summary"] = website_messages.browser_summary(language, result["checked"], result["found"], result["unmeasured"])
+            result["summary"] = website_messages.browser_summary(language, result["checked"], result["found"], result["unmeasured"],
+                                                                result["left"], result["half"])
             result["unchecked"] = website_messages.browser_unchecked(language, result["not_checked"], result["half"], result["unmeasured"])
         failure = result.pop("failure", None)
         if failure:

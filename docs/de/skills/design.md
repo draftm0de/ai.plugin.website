@@ -45,5 +45,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** das bestätigte Briefing, das gemerkte Projektwissen und den Ablaufstand.
-- **Schreibt:** `.drafts/<site-id>/images/` (Bilder), `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
+- **Schreibt:** `.drafts/<site-id>/images/` (Bilder), `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung), `flow.json` und, wenn du Farben frei wählen ließest, das Briefing mit seinem Verlauf. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

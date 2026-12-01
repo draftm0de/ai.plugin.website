@@ -45,5 +45,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the confirmed brief, the remembered project knowledge and the flow state.
-- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
+- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction), `flow.json` and, when you let the colours be chosen freely, the brief with its history. Registered revisions stay unchanged. Nothing is written under `sites/`.
 - **On first use:** your operator language in `.project/operator.json`.

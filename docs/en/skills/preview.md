@@ -40,6 +40,7 @@ A start waits at most 600 seconds (default 60).
 
 ### Limits
 
+- When the site has no domain, `inspect` recognises it by the site name alone; the page must then name no address.
 - `inspect` is a pre-check of the served HTML and no proof of how the page looks.
 - Which browser tool exists depends on the host; `.claude/launch.json` is a file for Claude Desktop, not a Codex integration. Effect in the host: NOT RUN.
 - Ancestors of the state folder (the system temp folder) are not examined; a malicious process under your own user is outside the protection.
@@ -51,7 +52,7 @@ Invented example, not a recorded run:
 
 > **You:** `/website-manager:preview` demo.example
 >
-> **Assistant:** The preview of Demo Workshop is running (not looked at yet). `.claude/launch.json` got the preview's entry.
+> **Assistant:** The preview of Demo Workshop is running (not looked at yet). The preview added its own entry to your project's settings for this.
 
 ## Reads and writes
 

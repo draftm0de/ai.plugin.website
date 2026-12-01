@@ -183,6 +183,11 @@ CATALOGUE = {
         "{path} was changed after setup wrote it", "{path} nach dem Schreiben durch setup geändert wurde",
         "Please restore the version setup wrote or the one that belongs to the plugin",
         "Bitte stelle die Fassung wieder her, die setup geschrieben hat oder die zum Plugin gehört"),
+    'SCHEMA_COPY_OUTDATED': _entry(
+        "{path} is from an earlier version of the plugin, and a file of your project is never written over",
+        "{path} aus einer früheren Fassung des Plugins stammt und eine Datei deines Projekts nie überschrieben wird",
+        "Please move that file away yourself; the current one is then created",
+        "Bitte verschiebe diese Datei selbst; danach wird die aktuelle angelegt"),
     'SCHEMA_COPY_FOREIGN': _entry(
         "{path} differs from the one of the plugin and setup did not write it; it is never replaced automatically",
         "{path} von der Fassung des Plugins abweicht und nicht von setup stammt; sie wird nie automatisch ersetzt",
@@ -603,23 +608,23 @@ CATALOGUE = {
         "Please run the command again", "Bitte führe den Befehl noch einmal aus"),
     'NO_WORKLIST': _entry(
         "there is no work list for the website {site} yet", "es für die Website {site} noch keine Arbeitsliste gibt",
-        "Please run an audit first", "Bitte führe zuerst ein Audit aus"),
+        "Please let the website be checked first", "Bitte lass die Website zuerst prüfen"),
     'PROPOSAL_NO_FINDING': _entry(
         "no open finding '{value}' exists for this proposal", "es für diesen Vorschlag keinen offenen Befund '{value}' gibt",
         "Please name an open finding", "Bitte nenne einen offenen Befund"),
     'DECISION_UNKNOWN_STATUS': _entry(
         "'{value}' is not one of the possible decisions",
         "'{value}' keine der möglichen Entscheidungen ist",
-        "Please name one of these: proposed, approved, deferred or wont-do",
-        "Bitte nenne eine davon: proposed, approved, deferred oder wont-do"),
+        "Please say whether it should be done, stay open or never be proposed again",
+        "Bitte sag, ob es umgesetzt werden, offen bleiben oder nie mehr vorgeschlagen werden soll"),
     'FINDING_UNKNOWN': _entry(
         "there is no finding '{value}'", "es keinen Befund '{value}' gibt",
         "Please name a finding from the work list", "Bitte nenne einen Befund aus der Arbeitsliste"),
     'DECISION_NEEDS_CHANGE': _entry(
         "{value} is already {status}, and changing an earlier decision needs an explicit instruction",
         "{value} schon {status} ist und das Ändern einer früheren Entscheidung einen ausdrücklichen Auftrag braucht",
-        "Please say explicitly that the decision should change (--change)",
-        "Bitte sage ausdrücklich, dass die Entscheidung geändert werden soll (--change)"),
+        "Please say explicitly that the decision should change",
+        "Bitte sage ausdrücklich, dass die Entscheidung geändert werden soll"),
     'DECISION_REOPEN_FIRST': _entry(
         "{value} was rejected and its proposal was not kept", "{value} abgelehnt wurde und sein Vorschlag nicht aufbewahrt ist",
         "Please reopen it first and approve the new proposal after you have seen it",
@@ -641,8 +646,8 @@ CATALOGUE = {
     'APPLY_NO_EDIT': _entry(
         "the proposal of {value} contains no change that can be applied automatically",
         "der Vorschlag zu {value} keine Änderung enthält, die automatisch umgesetzt werden kann",
-        "Please implement the approved scope by hand and then run an audit with --applied {value}",
-        "Bitte setze den freigegebenen Umfang von Hand um und führe dann ein Audit mit --applied {value} aus"),
+        "Please have the agreed change made by hand and the website checked again",
+        "Bitte lass die vereinbarte Änderung von Hand umsetzen und die Website danach erneut prüfen"),
     'APPLY_EMPTY_TEXT': _entry(
         "{value}: the text to replace is empty", "bei {value} der zu ersetzende Text leer ist",
         "Please correct the proposal", "Bitte korrigiere den Vorschlag"),
@@ -1137,7 +1142,8 @@ def screenreader_hint(language, plugin, site) -> str:
 # What the browser checks of a run covered (R38), in the words of someone who is no technician (R41): written unchanged,
 # so that nothing done is reported as left open and nothing unseen as fine.
 BROWSER_SUMMARY = {
-    "en": {"head": "**Looked at in the browser, in light and in dark**", "none": "I could not look at your pages in the browser.",
+    "en": {"head": "**Looked at in the browser, in light and in dark**", "head_plain": "**Looked at in the browser**",
+           "left": "you left this as it is", "none": "I could not look at your pages in the browser.",
            "home": "home page", "lost": "page \u201cNot found\u201d", "page": "page {url}", "light": "light", "dark": "dark",
            "good": {"contrast": "The text is easy to read", "keyboard": "The pages can be used without a mouse",
                     "zoom": "The pages stay usable when enlarged a lot", "screenreader": "Buttons and links have names a reading program can say"},
@@ -1147,7 +1153,8 @@ BROWSER_SUMMARY = {
             "what": {"contrast": "readability", "keyboard": "use without a mouse",
                                                   "zoom": "enlarging", "screenreader": "reading program"},
            "only": "only {scheme} seen"},
-    "de": {"head": "**Im Browser angesehen, hell und dunkel**", "none": "Ich konnte deine Seiten nicht im Browser ansehen.",
+    "de": {"head": "**Im Browser angesehen, hell und dunkel**", "head_plain": "**Im Browser angesehen**",
+           "left": "das hast du so gelassen", "none": "Ich konnte deine Seiten nicht im Browser ansehen.",
            "home": "Startseite", "lost": "Seite \u201eNicht gefunden\u201c", "page": "Seite {url}", "light": "hell", "dark": "dunkel",
            "good": {"contrast": "Die Schrift ist gut lesbar", "keyboard": "Die Seiten lassen sich ohne Maus bedienen",
                     "zoom": "Die Seiten bleiben auch stark vergr\u00f6\u00dfert benutzbar", "screenreader": "Kn\u00f6pfe und Links haben Namen, die ein Vorleseprogramm sagen kann"},
@@ -1160,12 +1167,21 @@ BROWSER_SUMMARY = {
 }
 
 
+# The words of the page on which drafts are compared: (German, English).
+COMPARISON = {
+    "title": ("Entwurfsvergleich", "Comparing drafts"), "directions": ("Richtungen", "Directions"),
+    "revision": ("Revision {n}", "Revision {n}"), "variant": ("Variante", "Variant"), "alone": ("Variante {n} einzeln", "Variant {n} alone"),
+}
+
+
 def page_name(language, url) -> str:
     t = BROWSER_SUMMARY[pick_language(language)]
+    url = url[:-len("index.html")] if url.endswith("/index.html") else url.removesuffix(".html")      # the check scripts name files
+    url = url.rstrip("/") or "/"
     return t["home"] if url == "/" else t["lost"] if url == "/404" else t["page"].format(url=url)
 
 
-def browser_summary(language, checked, found, unmeasured) -> str:
+def browser_summary(language, checked, found, unmeasured, left=None, half=None) -> str:
     """What was looked at and how it went; "" when there is nothing to say but what stayed open (browser_unchecked)."""
     t = BROWSER_SUMMARY[pick_language(language)]
     names = lambda pages: ", ".join(page_name(language, p) for p in pages)
@@ -1175,11 +1191,13 @@ def browser_summary(language, checked, found, unmeasured) -> str:
         if check == "contrast" and not found.get(check):       # "easy to read" only where every text was measured
             pages = [page for page in pages if page not in blind]
         if pages:
-            word = f"{t['bad'][check]}, {t['see']}" if found.get(check) else t["good"][check]
+            word = (f"{t['bad'][check]}, {t['see']}" if found.get(check) else
+                    f"{t['bad'][check]}, {t['left']}" if (left or {}).get(check) else t["good"][check])
             lines.append(f"- {word} ({names(pages)}).")
     if not any(checked.values()):
-        return t["none"]
-    return "\n".join([t["head"], *lines]) if lines else ""
+        return "" if any((half or {}).values()) else t["none"]      # seen in one colour scheme only: named as unchecked
+    head = t["head"] if checked.get("contrast") or checked.get("keyboard") else t["head_plain"]
+    return "\n".join([head, *lines]) if lines else ""
 
 
 def browser_unchecked(language, not_checked, half, unmeasured) -> list:
