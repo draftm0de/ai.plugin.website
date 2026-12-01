@@ -5,7 +5,7 @@ Drafts: `.drafts/<site-id>/designs/` in the website project. `directions/`: the 
 Knowledge (not drafts): `.project/sites/<site-id>/knowledge.json` holds the facts the person confirmed for good and the chosen direction. Written only by `flow.py`.
 
 ## Viewing and comparing
-Open the `index.html` of the folder (side by side) or a single `X.html` in the host's browser tool; if the host refuses `file://` addresses, serve that folder locally on 127.0.0.1 with `python3 -m http.server --bind 127.0.0.1 --directory <folder>` and open the printed address. Prototypes are static: no scripts, no external resources, no web fonts. Pictures lie in `assets/` beside the page (`images.md`); the file name carries its content, so a registered revision cannot change unnoticed.
+Open the `index.html` of the folder (side by side) or a single `X.html` in the host's browser tool; if the host refuses `file://` addresses, serve that folder locally on 127.0.0.1 with `python3 -m http.server --bind 127.0.0.1 --directory <folder>` and open the printed address. Prototypes are static: no scripts, no external resources, no fonts from other servers. Pictures and the shipped fonts lie in `assets/` beside the page (`images.md`, `rules.md`); the file name carries its content, so a registered revision cannot change unnoticed.
 
 ## What a variant must be (checked by `design-register`; structural, not a design review)
 - A full start page as one self-contained HTML file, `<html lang>` = the brief's website language, the confirmed primary colour used in its styles, exactly one `h1`.

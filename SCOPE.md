@@ -435,7 +435,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzlich werden nur die Bilder der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert (R47). Weitere Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzlich werden nur die Bilder und Schriften der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert (R47, R48). Weitere Schreibpfade sind nicht freigegeben.
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -549,7 +549,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R45: Gestaltungsregeln und Selbstprüfung
 
 Status: confirmed
-Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Web-Schriften; Bilder liegen als Dateien bei ihnen (R47). Statt eines Fotos werden keine Figuren oder Symbole gezeichnet; zur Selbstprüfung gehören auch angeschnittene Motive und die Frage, ob die Seite neben guter Agenturarbeit bestehen würde. Das Modellverhalten selbst ist nicht belegt (NOT RUN).
+Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Schriften fremder Server; Bilder und mitgelieferte Schriften liegen als Dateien bei ihnen (R47, R48). Statt eines Fotos werden keine Figuren oder Symbole gezeichnet; zur Selbstprüfung gehören auch angeschnittene Motive und die Frage, ob die Seite neben guter Agenturarbeit bestehen würde. Das Modellverhalten selbst ist nicht belegt (NOT RUN).
 Source: skills/design/SKILL.md
 Source: skills/design/references/rules.md
 Test: tests/contracts/test_guided_flow_contract.py
@@ -564,6 +564,15 @@ Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/design/references/images.md
 Test: tests/integration/flow/test_images.py
 Test: tests/contracts/test_guided_flow_contract.py
+
+## R48: Mitgelieferte Schriften
+
+Status: confirmed
+Acceptance: Das Plugin liefert die frei lizenzierten Schriften Archivo, Fraunces und Manrope (SIL Open Font License 1.1) mit Lizenztext mit. Entwürfe können sie nutzen: Das Skript legt Schrift und Lizenz in den `assets/`-Ordner des Entwurfs und nennt die Stilregel; eine Datei, die ein anderer Server liefern würde, wird nicht geladen. Beim Umsetzen werden verwendete Schriften mit ihrer Lizenz als neue Dateien nach `public/design/` der Site kopiert, ohne etwas zu überschreiben.
+Source: skills/_shared/resources/fonts
+Source: skills/_shared/scripts/site_common/media.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_images.py
 
 ## Bekannte Einschränkung: edit und setup
 

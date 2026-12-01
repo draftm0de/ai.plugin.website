@@ -1304,12 +1304,21 @@ def _publish_images(root: Path, component: dict, approval: dict, site: str) -> l
         if kept is not None and kept != raw:
             raise Failure('IMAGE_TAKEN', path=str(target_path), detail=f"{target_path} holds something else and is not overwritten")
         plan.append((name, target_path, raw, kept))
+        if name.startswith("font-"):      # a font travels with its licence
+            licence = media.read_image(root, folder / "assets" / media.licence_name(name))
+            if licence is None:
+                raise Failure('DESIGN_VARIANTS_DIFFER', detail=f"the licence of the font {name} is missing")
+            beside = target_path.with_name(media.licence_name(name))
+            present = media.read_image(root, beside)
+            if present is not None and present != licence:
+                raise Failure('IMAGE_TAKEN', path=str(beside), detail=f"{beside} holds something else and is not overwritten")
+            plan.append((beside.name, beside, licence, present))
     with _tracked() as done:
         for _, target_path, raw, kept in plan:
             if kept is None:
                 write_atomic(root, target_path, raw)
                 done.append(target_path)
-    return [f"/design/{name}" for name, *_ in plan]
+    return [f"/design/{name}" for name, *_ in plan if not name.endswith(".txt")]
 
 
 def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:

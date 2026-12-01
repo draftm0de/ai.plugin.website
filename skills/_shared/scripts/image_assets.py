@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Pictures for the drafts of a website: generate, take over, copy beside a draft, list (R47). Used by every skill.
+"""Pictures and fonts for the drafts of a website: generate, take over, copy beside a draft, list (R47, R48). Used by every skill.
 
     image_assets.py generate --site S --name N --alt A --description D --statement T   one new picture through Codex
     image_assets.py add      --site S --file F --name N --alt A [--origin own|ai]       take an existing picture
     image_assets.py use      --site S --image FILE --into directions|<revision>
     image_assets.py list     --site S
+    image_assets.py font     --site S --family archivo|fraunces|manrope --into directions|<revision>
 
 Every command takes `--skill`, `--root` and `--language`. Output: one JSON object; a stop writes its finished message to
 stderr. `generate` uses the person's quota and sends the description to OpenAI; it needs their explicit yes.
@@ -27,7 +28,7 @@ CALLERS = ("design", "edit")      # the first speaks for a call that names none
 
 def configure(p):
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("generate", "add", "use", "list"):
+    for name in ("generate", "add", "use", "list", "font"):
         s = sub.add_parser(name)
         s.add_argument("--site", required=True)
         s.add_argument("--root")
@@ -44,6 +45,9 @@ def configure(p):
             s.add_argument("--origin", choices=("own", "ai"), default="own")
         if name == "use":
             s.add_argument("--image", required=True)
+        if name == "font":
+            s.add_argument("--family", required=True)
+        if name in ("use", "font"):
             s.add_argument("--into", required=True)
 
 
@@ -57,6 +61,8 @@ def body(context, args, language, out):
             result = media.add(root, site, args.file, args.name, args.alt, args.origin)
         elif args.command == "use":
             result = media.use(root, site, args.image, args.into)
+        elif args.command == "font":
+            result = media.font(context, root, site, args.family, args.into)
         else:
             result = media.listing(root, site)
     except OSError as error:

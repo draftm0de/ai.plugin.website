@@ -3,7 +3,8 @@
     .drafts/<site-id>/images/<origin>-<label>-<hash12>.<ext>   the library, with a <file>.json note beside each image
     <draft folder>/assets/<the same file name>                 the copy a draft page shows
 
-The origin is `ki` (generated) or `foto` (the person's own). The name carries the start of the content hash, so a file can
+The origin is `ki` (generated) or `foto` (the person's own). The fonts shipped with the plugin are put beside a draft page
+the same way, as `font-<family>-<hash12>.ttf` with their licence. The name carries the start of the content hash, so a file can
 never change under its name; a registered revision stays what it was without further records.
 """
 import hashlib
@@ -22,7 +23,8 @@ from .project_layout import DRAFTS
 MAX_IMAGE = 20 * 1024 * 1024
 ORIGINS = {"ai": "ki", "own": "foto"}
 LABEL_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FILE_RE = re.compile(r"^(ki|foto)-[a-z0-9]+(-[a-z0-9]+)*-([0-9a-f]{12})\.(png|jpg|webp)$")
+FILE_RE = re.compile(r"^(ki|foto)-[a-z0-9]+(-[a-z0-9]+)*-([0-9a-f]{12})\.(png|jpg|webp)$|^font-[a-z]+-([0-9a-f]{12})\.ttf$")
+FONTS = {"archivo": ("Archivo", "100 900", "62% 125%"), "fraunces": ("Fraunces", "100 900", None), "manrope": ("Manrope", "200 800", None)}
 GENERATE_SECONDS = 600
 INSTRUCTION = ("Use your built-in image generation tool (no API key, no scripts that call an API) to create exactly one image. "
                "No text, no logos and no watermarks in the picture. Save it as image.png in the current working directory. "
@@ -56,7 +58,11 @@ def read_image(root: Path, path: Path):
 
 def matches_name(name: str, raw: bytes) -> bool:
     found = FILE_RE.match(name)
-    return bool(found) and raw is not None and hashlib.sha256(raw).hexdigest().startswith(found.group(3))
+    return bool(found) and raw is not None and hashlib.sha256(raw).hexdigest().startswith(found.group(3) or found.group(5))
+
+
+def licence_name(font_file: str) -> str:
+    return font_file.rsplit("-", 1)[0] + "-OFL.txt"
 
 
 def _words(label: str, alt: str):
@@ -123,8 +129,36 @@ def generate(root: Path, site: str, label: str, alt: str, description: str, stat
 def use(root: Path, site: str, image: str, into: str) -> dict:
     """Copy a library image beside the draft pages of `directions` or of an unregistered revision."""
     raw = read_image(root, library(root, site) / image) if FILE_RE.match(image or "") else None
-    if not matches_name(image or "", raw):
+    if not matches_name(image or "", raw) or image.startswith("font-"):
         raise Failure('IMAGE_UNKNOWN', value=image, detail="no such image in the library of this website")
+    path = _draft_assets(root, site, into) / image
+    if read_image(root, path) is None:
+        flowstate.write_atomic(root, path, raw)
+    return {"state": "copied", "reference": f"assets/{image}"}
+
+
+def font(context, root: Path, site: str, family: str, into: str) -> dict:
+    """Put one shipped font and its licence beside the draft pages and return the style rule that loads it."""
+    if family not in FONTS:
+        raise Failure('FONT_UNKNOWN', value=family, detail="shipped fonts: " + ", ".join(sorted(FONTS)))
+    source = context.fonts / f"{family}.ttf"
+    licence = context.fonts / f"{family}-OFL.txt"
+    if not source.is_file() or not licence.is_file():
+        raise Failure('PLUGIN_INCOMPLETE', path=str(source))
+    raw = source.read_bytes()
+    name = f"font-{family}-{hashlib.sha256(raw).hexdigest()[:12]}.ttf"
+    folder = _draft_assets(root, site, into)
+    for path, content in ((folder / name, raw), (folder / licence_name(name), licence.read_bytes())):
+        if read_image(root, path) is None:
+            flowstate.write_atomic(root, path, content)
+    shown, weights, widths = FONTS[family]
+    rule = (f"@font-face{{font-family:'{shown}';src:url('assets/{name}') format('truetype');font-weight:{weights};"
+            + (f"font-stretch:{widths};" if widths else "") + "font-display:swap}")
+    return {"state": "copied", "reference": f"assets/{name}", "family": shown, "style_rule": rule}
+
+
+def _draft_assets(root: Path, site: str, into: str) -> Path:
+    """The `assets` folder of `directions` or of an unregistered revision."""
     if into == "directions":
         folder = flowstate.designs_dir(root, site) / "directions"
     elif into.isdigit() and int(into) > 0:
@@ -136,17 +170,14 @@ def use(root: Path, site: str, image: str, into: str) -> dict:
         raise Failure('IMAGE_TARGET', value=into, detail="--into takes 'directions' or a revision number")
     if not folder.is_dir():
         raise Failure('DESIGN_REVISION_MISSING', path=str(folder), detail="the draft folder does not exist yet")
-    path = folder / "assets" / image
-    if read_image(root, path) is None:
-        flowstate.write_atomic(root, path, raw)
-    return {"state": "copied", "reference": f"assets/{image}"}
+    return folder / "assets"
 
 
 def listing(root: Path, site: str) -> dict:
     folder = library(root, site)
     images = []
     for path in sorted(folder.glob("*")) if folder.is_dir() else []:
-        if FILE_RE.match(path.name):
+        if FILE_RE.match(path.name) and not path.name.startswith("font-"):
             note = path.with_name(path.name + ".json")
             entry = {"image": path.name}
             if note.is_file() and not note.is_symlink():

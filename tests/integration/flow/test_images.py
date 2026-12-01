@@ -147,5 +147,42 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["images"], [f"/design/{image}"])
 
 
+class FontTests(unittest.TestCase):
+    def prepared(self):
+        root = f.confirmed_project()
+        flowstate.design_new(CONTEXT, root, SITE)
+        code, out, err, _ = run(root, "font", "--family", "archivo", "--into", "1")
+        self.assertEqual(code, 0, err)
+        return root, json.loads(out)
+
+    def test_a_shipped_font_comes_with_its_licence_and_a_style_rule(self):
+        root, result = self.prepared()
+        assets = root / ".drafts" / SITE / "designs/r001/assets"
+        self.assertRegex(result["reference"], r"^assets/font-archivo-[0-9a-f]{12}\.ttf$")
+        self.assertEqual((assets.parent / result["reference"]).read_bytes()[:4], b"\x00\x01\x00\x00")
+        self.assertIn("SIL Open Font License", (assets / "font-archivo-OFL.txt").read_text())
+        self.assertIn(result["reference"], result["style_rule"])
+
+    def test_every_offered_font_is_shipped_and_an_unknown_one_is_refused(self):
+        for family in ("archivo", "fraunces", "manrope"):
+            self.assertTrue((CONTEXT.fonts / f"{family}.ttf").is_file(), family)
+            self.assertIn("SIL Open Font License", (CONTEXT.fonts / f"{family}-OFL.txt").read_text(), family)
+        root, _ = self.prepared()
+        code, _, err, _ = run(root, "font", "--family", "comic", "--into", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("nicht mit dem Plugin geliefert", err)
+
+    def test_a_used_font_is_built_into_the_website_with_its_licence(self):
+        root, result = self.prepared()
+        page = f.page_a().replace("<style>", "<style>" + result["style_rule"])
+        f.write_variants(root, 1, a=page, names=("A",))
+        flowstate.design_register(root, SITE, 1)
+        flowstate.design_approve(CONTEXT, root, SITE, 1, "A", "Revision 1 A bauen")
+        name = result["reference"].split("/")[1]
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["images"], [f"/design/{name}"])
+        public = root / "sites" / SITE / "public/design"
+        self.assertEqual(sorted(p.name for p in public.iterdir()), sorted([name, "font-archivo-OFL.txt"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,10 @@ class Context:
     def schema(self) -> Path:
         return self.root / "skills" / "_shared" / "resources" / "website.schema.json"
 
+    @property
+    def fonts(self) -> Path:
+        return self.root / "skills" / "_shared" / "resources" / "fonts"
+
     def templates(self, skill: str) -> Path:
         return self.root / "skills" / skill / "templates"
 
