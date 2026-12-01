@@ -170,6 +170,7 @@ class DesignTests(unittest.TestCase):
             "script": f.page_a(extra="<script>1</script>"),
             "css url": f.page_a(extra='<div style="background:url(https://cdn.example/x.png)">x</div>'),
             "css import": f.page_a(extra='<style>@import "https://fonts.example/f.css";</style>'),
+            "css url in capitals": f.page_a(extra='<div style="background:URL(https://cdn.example/x.png)">x</div>'),
             "srcset": f.page_a(extra='<img srcset="https://cdn.example/x.png 2x" alt="">'),
             "handler": f.page_a(extra='<p onclick="go()">x</p>'),
             "stylesheet": f.page_a(extra='<link rel="stylesheet" href="other.css">'),

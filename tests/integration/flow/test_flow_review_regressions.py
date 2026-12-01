@@ -408,5 +408,47 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
         self.assertEqual(record["implementation"]["status"], "started")           # the record is kept
 
 
+class NewApprovalKeepsHandChangesTests(unittest.TestCase):
+    """R32, R33: a change the person made to the start page is never taken over silently by a newer approval."""
+
+    def second_approval(self, root):
+        flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
+        f.write_variants(root, 2, b=f.page_b(extra="<aside><p>heller</p></aside>"))
+        flowstate.design_register(root, SITE, 2)
+        flowstate.design_approve(CONTEXT, root, SITE, 2, "B", "Ja, Revision 2 Variante B setzen wir so um.")
+
+    def change_by_hand(self, root):
+        page = f.index_path(root)
+        page.write_text(page.read_text() + "\n<!-- by hand -->\n")
+        return page, page.read_bytes()
+
+    def assert_conflict_and_choice(self, root, page, mine):
+        with self.assertRaises(Failure) as stop:
+            flowstate.implement_start(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "PAGE_CHANGED")
+        self.assertEqual(page.read_bytes(), mine, "the page of the person is not overwritten")
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE, accept_current_page=True)["state"], "started")
+
+    def test_a_change_after_the_approval_is_still_a_conflict_after_a_newer_approval(self):
+        root = f.approved_project()
+        page, mine = self.change_by_hand(root)
+        self.second_approval(root)
+        self.assert_conflict_and_choice(root, page, mine)
+
+    def test_a_change_after_the_build_is_still_a_conflict_after_a_newer_approval(self):
+        root = f.approved_project()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root))
+        page, mine = self.change_by_hand(root)
+        self.second_approval(root)
+        self.assert_conflict_and_choice(root, page, mine)
+
+    def test_an_unchanged_page_starts_after_a_newer_approval_without_a_question(self):
+        root = f.approved_project()
+        self.second_approval(root)
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "started")
+
+
 if __name__ == "__main__":
     unittest.main()

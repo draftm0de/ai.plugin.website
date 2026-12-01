@@ -1134,7 +1134,7 @@ _RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding yea
                "a qualification, award or guarantee": "claim", "a phone number": "phone"}
 
 
-CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""")
+CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""", re.I)
 CSS_IMPORT_RE = re.compile(r"""@import\s+['"]([^'"]+)""", re.I)
 
 
@@ -1305,6 +1305,19 @@ def design_feedback(root: Path, site: str, text: str) -> dict:
     return {"state": "recorded", "revision": number}
 
 
+def _page_baseline(record: dict, current):
+    """The start page a new approval stands on. Without an earlier page of the flow it is the page as it is now. Otherwise it stays the
+    page the flow itself last knew (the result of a finished build, the start of a started one, else the earlier approval): a change
+    the person made in between is then still a change when the build starts, and is not taken over silently by the new approval (R32, R33)."""
+    impl = record.get("implementation")
+    if impl:
+        known = impl["result_sha256"] if impl["status"] == "done" else impl["base_sha256"]
+    else:
+        previous = record["design"]["approval"]
+        known = previous["index_sha256_at_approval"] if previous else None
+    return known if known is not None else current
+
+
 def design_approve(context, root: Path, site: str, revision: int, variant: str, statement: str) -> dict:
     if not statement or not statement.strip():
         raise Failure('STATEMENT_NEEDED', detail="an approval needs the person's explicit statement (--statement). 'Variant B pleases me more' is a preference, not an approval of a revision.")
@@ -1327,7 +1340,7 @@ def design_approve(context, root: Path, site: str, revision: int, variant: str, 
         raise Failure('BRIEF_NEWER_THAN_DESIGN', detail="the brief changed since these variants were made; make a new revision first.")
     approval = {"revision": revision, "variant": variant, "variant_sha256": latest["variants"][variant]["sha256"],
                 "brief_sha256": confirmed["sha256"], "statement": statement.strip(),
-                "index_sha256_at_approval": _index_sha(root, setup["component"])}
+                "index_sha256_at_approval": _page_baseline(record, _index_sha(root, setup["component"]))}
     current = record["design"]["approval"]
     if current and all(current.get(k) == approval[k] for k in ("revision", "variant", "variant_sha256", "brief_sha256")):
         return {"state": "unchanged", "revision": revision, "variant": variant}
