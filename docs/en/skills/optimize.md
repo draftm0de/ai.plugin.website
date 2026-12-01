@@ -39,9 +39,11 @@ A decision changes only at your explicit request. An approval covers exactly the
 ### Findings
 
 - Technical errors, warnings and editorial recommendations stay separate.
+- Every run, Claude reads your texts: tone, clarity, contradictions and spelling. What it notices is a suggestion you decide on. Whether a statement is true is not checked.
+- If your website still shows placeholders, the report lists each as open and asks for the details.
 - IDs stay stable, decisions are kept across runs.
 - Done findings are removed entirely once a complete run after a successful build no longer reports them. If the problem returns, it is a new finding.
-- With you remain: text on images and gradients, listening with a screen reader, how keyboard and zoom feel, truthfulness and legal texts. These points never count as passed.
+- With you remain: text on images and gradients, listening with a screen reader, how keyboard and zoom feel, and truthfulness. These points never count as passed.
 - Proposals invent no facts, ratings or structured data.
 - Search engine registration, DNS and redirects are up to you.
 

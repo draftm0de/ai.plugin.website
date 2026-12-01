@@ -3,6 +3,7 @@ import json
 import unittest
 
 from tests.support import optimize_helpers as h
+import audit
 import findings
 import run_report
 
@@ -72,6 +73,40 @@ class Report(h.AuditCase):
         self.assertNotIn("Shall we go through", run_report.render("en", state, [dict(run, rechecked=["ED-001"])], None, "website-manager"))
         self.decide([f["id"] for f in state["findings"]], "deferred")
         self.assertNotIn("Shall we go through", run_report.render("en", self.state(), [run], None, "website-manager"))
+
+    def test_the_report_says_the_texts_were_read_only_when_the_audit_got_the_list(self):
+        empty = self.tmp / "editorial.json"
+        empty.write_text("[]")
+        run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(empty))
+        text = self.cli("report", "--run", str(run), "--language", "de")[1]
+        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Mir ist nichts aufgefallen.", text)
+        self.assertNotRegex(text, "Impressum|Datenschutz")
+        run = self.save("plain.json", "audit", "--npm", str(self.npm))
+        text = self.cli("report", "--run", str(run), "--language", "de")[1]
+        self.assertIn("Deine Texte habe ich diesmal nicht gelesen.", text)
+        self.assertNotIn("Texte habe ich gelesen", text)
+        self.assertNotRegex(self.cli("report", "--run", str(run))[1], "(?i)legal|privacy")
+        done = run_report.render("de", self.state(), [dict(json.loads(run.read_text()), rechecked=["ED-001"])], None, "website-manager")
+        self.assertNotIn("nicht gelesen", done)
+
+    def test_placeholders_a_visitor_sees_are_open_and_the_facts_are_asked_for(self):
+        page = self.tmp / "dist"
+        page.mkdir()
+        (page / "index.html").write_text('<p><span class="open" data-open-fact data-x>E-Mail-Adresse:<br> <b>offene</b> Angabe</span> fertig</p>'
+                                         '<p data-open-fact>E-Mail-Adresse: offene Angabe</p><p data-open-fact> </p>')
+        self.assertEqual(audit.placeholders(self.tmp, "."), [{"page": "/", "text": "E-Mail-Adresse: offene Angabe"}])
+        self.audit()
+        state = dict(self.state(), findings=[])
+        run = {"site": "fx.test", "texts_read": True, "placeholders": audit.placeholders(self.tmp, ".")}
+        text = run_report.render("de", state, [run], None, "website-manager")
+        self.assertIn("Ein Punkt ist noch offen.", text)
+        self.assertIn("**Offen**\n- **Noch ein Platzhalter (Startseite).** Besucher sehen: \u201eE-Mail-Adresse: offene Angabe\u201c.", text)
+        self.assertNotIn("nichts aufgefallen", text)
+        self.assertTrue(text.endswith("Schreib einfach, was du hast; der Rest bleibt offen."), text[-200:])
+        other = {"id": "ED-900", "family": "editorial", "criterion": "editorial.tone", "status": "proposed", "title": "Einleitung", "location": "/", "proposal": {"summary": "K\u00fcrzen"}}
+        text = run_report.render("de", dict(state, findings=[other]), [run], None, "website-manager")
+        self.assertTrue(text.endswith("**Wollen wir den offenen Punkt durchgehen?**") or text.endswith("**Wollen wir die offenen Punkte durchgehen?**"), text[-200:])
+        self.assertNotIn("Welche dieser Angaben", run_report.render("de", state, [dict(run, rechecked=["ED-001"])], None, "website-manager"))
 
     def test_while_only_a_fact_is_missing_the_report_asks_for_it_and_only_once(self):
         run = self.audit()

@@ -84,7 +84,7 @@ Test: tests/contracts/test_documentation_contract.py
 ## R34: Auslieferung benötigter Punkt-Vorlagen
 
 Status: confirmed
-Acceptance: Das Plugin führt unter `skills/` die Skeleton-Vorlagen einschließlich `.gitignore.tpl` und `.gitkeep`. Punktnamen sind dort nur diese zwei Dateinamen und nur unterhalb eines `templates`-Ordners eines Skills. Unter `skills/` sind keine `.env*`-Dateien, Schlüsseldateien, Punktordner oder generierten Dateien committet. `setup` läuft aus den Dateien des Plugins in einem fremden Arbeitsprojekt, ohne Quellcheckout und ohne Marketplace, und erzeugt Skeleton, Ignore-Regeln und Manifest.
+Acceptance: Das Plugin führt unter `skills/` die Skeleton-Vorlagen einschließlich `.gitignore.tpl`. Punktnamen sind dort nur dieser eine Dateiname und nur unterhalb eines `templates`-Ordners eines Skills. Unter `skills/` sind keine `.env*`-Dateien, Schlüsseldateien, Punktordner oder generierten Dateien committet. `setup` läuft aus den Dateien des Plugins in einem fremden Arbeitsprojekt, ohne Quellcheckout und ohne Marketplace, und erzeugt Skeleton, Ignore-Regeln und Manifest.
 Source: skills/setup/scripts/static_setup.py
 Test: tests/integration/package/test_package_setup.py
 Test: tests/contracts/test_template_files.py
@@ -486,6 +486,16 @@ Source: skills/optimize/resources/focus.js
 Source: skills/_shared/scripts/website_messages.py
 Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_browser.py
+Test: tests/contracts/test_optimize_contract.py
+
+## R46: optimize – Textprüfung
+
+Status: confirmed
+Acceptance: Bei jedem Audit liest `optimize` alle Texte, die Besucher oder Suchergebnisse zeigen, und misst sie am Ton und an der Sprache aus dem Briefing und den Markenregeln, ohne diese an den anderen Seiten. Gesucht werden Brüche im Ton (auch „du“ neben „Sie“), unverständliche Sätze, Widersprüche und Schreib- oder Grammatikfehler. Vorgeschlagen wird nur, was klar falsch ist, nie eine Umformulierung nach Geschmack; Gelistetes und Abgelehntes wird nicht erneut vorgeschlagen. Was auffällt, ist eine redaktionelle Empfehlung, die die Person entscheidet; Fehlendes oder Widersprüchliches wird erfragt, nie erfunden. Ob Angaben wahr sind, wird nicht beurteilt. Impressum, Datenschutz und Rechtsfragen werden weder geprüft noch als Aufgabe genannt. Der Bericht sagt nur dann, dass die Texte gelesen wurden, wenn das Laufergebnis es trägt (`--editorial`, auch mit leerer Liste); sonst sagt er, dass sie diesmal nicht gelesen wurden. Platzhalter, die Besucher noch sehen (als offene Angabe markierte Stellen der gebauten Seiten), findet das Skript selbst; der Bericht nennt jeden unter dem Offenen, zählt ihn mit, behauptet dann nicht, dass nichts aufgefallen sei, und fragt nach den Angaben (zusammen mit anderen offenen Entscheidungen erst nach dem Ja). Eingetragen wird nur, was die Person nennt. Platzhalter werden bei jedem Lauf neu gelesen und nicht in der Arbeitsliste gespeichert.
+Source: skills/optimize/SKILL.md
+Source: skills/optimize/scripts/audit.py
+Source: skills/optimize/scripts/run_report.py
+Test: tests/integration/optimize/test_report_text.py
 Test: tests/contracts/test_optimize_contract.py
 
 ## R40: setup – Fehlendes ergänzen

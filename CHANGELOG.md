@@ -14,6 +14,7 @@ No release version and no publication date have been chosen. Host acceptance is 
 
 ### Changed
 
+- New sites no longer contain `public/.gitkeep`; the template folder `public/` already holds other files.
 - The guided entry `plugin-website` is now `start` (`/website-manager:start`, Codex `$website-manager:start`); no alias for the former name.
 - Failures and stops of the scripts come as two short paragraphs from one message catalogue in German and English; a bad script call ends with exit 1 (exit 2 is only a question).
 - All skills share one style reference and one failure flow; the answer language is the saved operator language only.

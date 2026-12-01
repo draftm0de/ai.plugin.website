@@ -48,7 +48,6 @@ class SetupFromCopyTests(unittest.TestCase):
             ignore = (site / ".gitignore").read_text()
             for entry in ("dist", "node_modules", ".astro"):
                 self.assertIn(entry, ignore)
-            self.assertTrue((site / "public/.gitkeep").is_file())
             manifest = json.loads((project / ".project/specs/website.json").read_text())
             self.assertEqual(manifest["version"], 2)
             self.assertEqual(manifest["components"][0]["domain"], "demo-a.com")

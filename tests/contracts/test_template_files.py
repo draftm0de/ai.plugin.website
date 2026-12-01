@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-DOT_TEMPLATE_NAMES = {".gitignore.tpl", ".gitkeep"}
+DOT_TEMPLATE_NAMES = {".gitignore.tpl"}
 IGNORED = {"__pycache__", ".DS_Store"}
 
 
@@ -13,7 +13,7 @@ def shipped():
 
 
 class DotFiles(unittest.TestCase):
-    def test_dot_names_are_only_the_two_template_files_below_a_templates_folder(self):
+    def test_dot_names_are_only_the_template_file_below_a_templates_folder(self):
         dotted = [p for p in shipped() if any(part.startswith(".") for part in p.parts)]
         for path in dotted:
             self.assertIn("templates", path.parts[1:-1], path.as_posix())
@@ -21,10 +21,9 @@ class DotFiles(unittest.TestCase):
             self.assertFalse([part for part in path.parts[:-1] if part.startswith(".")], path.as_posix())
             self.assertTrue((SKILLS / path).is_file(), path.as_posix())
 
-    def test_both_template_files_exist(self):
+    def test_the_template_file_exists(self):
         template = SKILLS / "setup" / "templates" / "astro-static"
         self.assertTrue((template / ".gitignore.tpl").is_file())
-        self.assertTrue((template / "public" / ".gitkeep").is_file())
 
     def test_no_key_or_environment_files_in_the_sources(self):
         for path in shipped():
