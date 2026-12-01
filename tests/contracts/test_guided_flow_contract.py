@@ -68,11 +68,37 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(part, skill)
         self.assertIn("never texts, pictures, logos", reference)
 
+    def test_navigation_gets_a_submenu_for_a_group_of_subpages_and_implement_keeps_it(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("**Submenu.**", "overview page", "`:focus-within`", "Escape or by click is not promised", "Phone:"):
+            self.assertIn(part, rules)
+        reference = (SKILLS / "implement/references/implement.md").read_text(encoding="utf-8")
+        for part in ("with its submenu", "kept_in_step", "never write `lang="):
+            self.assertIn(part, reference)
+
+    def test_design_says_before_the_approval_that_the_build_rewrites_all_pages(self):
+        skill = text("design")
+        self.assertIn("rewrites the start page and every page of the page plan", skill)
+        self.assertNotIn("replaces the content of the current start page", skill)
+
+    def test_design_gives_an_address_the_person_can_open(self):
+        reference = (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
+        for part in ("is not an address a person can open", "full `file://` address", "http://127.0.0.1:<port>/index.html"):
+            self.assertIn(part, reference)
+
     def test_design_measures_its_pages_with_the_layout_check(self):
         rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
         for part in ("layout-check.js", "headings of cards in one row stand on one line", "was not measured"):
             self.assertIn(part, rules)
         self.assertTrue((SKILLS / "design/resources/layout-check.js").is_file())
+
+    def test_implement_keeps_existing_content_and_writes_only_through_the_flow(self):
+        skill = text("implement")
+        reference = (SKILLS / "implement/references/implement.md").read_text(encoding="utf-8")
+        for part in ("implement-apply", "ask before leaving it out", "layout-check.js"):
+            self.assertIn(part, skill)
+        for part in ("Existing content comes first", "never fill them", "only through `implement-apply`"):
+            self.assertIn(part, reference)
 
     def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
         images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")

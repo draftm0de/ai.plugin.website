@@ -6,22 +6,23 @@ Stand: 2026-12-01. Dieses Dokument beschreibt das bestätigte Soll des Plugins, 
 
 ## Zweck
 
-Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „Website Manager“) erstellt, verwaltet und pflegt statische Astro-Websites in einem Website-Projekt (`sites/<site-id>/`) mit acht Skills:
+Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „Website Manager“) erstellt, verwaltet und pflegt statische Astro-Websites in einem Website-Projekt (`sites/<site-id>/`) mit neun Skills:
 
 - `start`: geführter Einstieg
 - `setup`: anlegen, übernehmen, planen, prüfen, Domain nachtragen
 - `brief`: inhaltliche Richtung
-- `design`: Startseiten-Prototypen und Freigabe
+- `design`: Richtungen, Seitenplan, Vorlagen und Freigabe
+- `implement`: freigegebenes Design auf die Website übertragen
 - `preview`: lokal ansehen
 - `review`: SEO, Barrierefreiheit (auch im Browser), Texte und fehlende Angaben sowie was die Website speichert oder von fremden Anbietern lädt, mit einer Arbeitsliste
-- `edit`: Startseite gestalten oder einen Text ändern
+- `edit`: Texte und Bilder der gebauten Seiten ändern
 - `publish`: ehrlicher Platzhalter
 
 Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklungsquelle.
 
 ## Nicht-Ziele
 
-- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine weiteren Seitentypen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine eigene Browserintegration (genutzt wird nur das Browserwerkzeug des Hosts: mit der lokalen Vorschau, für die Entwürfe (R45) und für die von der Person genannten Seiten (R43)).
+- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine neuen Seiten oder Layoutänderungen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine eigene Browserintegration (genutzt wird nur das Browserwerkzeug des Hosts: mit der lokalen Vorschau, für die Entwürfe (R45) und für die von der Person genannten Seiten (R43)).
 - Kein `setup update`, kein `--add-missing`, `--regenerate`, `--adopt-edits`, keine Rebaselining-Funktion für Besitz-Hashes, keine Erzeugung eines Workflow-Aufrufs.
 - Keine Veröffentlichung, kein Deployment, keine Schnittstelle zu `draftmode.srv`, keine Formulare.
 - Keine Kompatibilitätsaliases, keine Altformat-Unterstützung und keine automatische Migration von Projektdaten.
@@ -33,7 +34,7 @@ Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklung
 ## R1: Plugin-Identität und Skills
 
 Status: confirmed
-Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `start`, `setup`, `brief`, `design`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`. Der Skill `review` hieß früher `optimize`; es gibt keinen Ersatznamen.
+Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die neun Skill-Ordner `start`, `setup`, `brief`, `design`, `implement`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`. Der Skill `review` hieß früher `optimize`; es gibt keinen Ersatznamen.
 Source: skills/start/SKILL.md
 Source: skills/setup/SKILL.md
 Source: skills/brief/SKILL.md
@@ -41,6 +42,7 @@ Source: skills/design/SKILL.md
 Source: skills/preview/SKILL.md
 Source: skills/review/SKILL.md
 Source: skills/edit/SKILL.md
+Source: skills/implement/SKILL.md
 Source: skills/publish/SKILL.md
 Test: tests/contracts/test_structure.py
 Test: tests/contracts/test_shared_runtime_contract.py
@@ -560,10 +562,10 @@ Test: tests/integration/review/test_thirdparty.py
 
 ## Skill edit
 
-## R14: edit – Umfang Startseite
+## R14: edit – Umfang
 
 Status: confirmed
-Acceptance: `edit` ändert ausschließlich die Startseite `src/pages/index.astro` einer Site vom Typ `astro-static` auf konkreten Auftrag (Startseite gestalten oder genau einen benannten Text/Abschnitt ändern); Blog, andere Seiten, neue Sites, Formulare und Veröffentlichung sind nicht Teil des Skills und werden nicht ausgeführt, sondern benannt; es gibt keinen Befehl, der Dateien anlegt oder einen Zielpfad entgegennimmt.
+Acceptance: `edit` ändert auf konkreten Auftrag Texte, Abschnitte und Bilder einer Site vom Typ `astro-static`: auf der Startseite `src/pages/index.astro` und in den Seiten, Layouts und Komponenten, die `implement` geschrieben hat, je Sitzung genau eine Datei. Neue Seiten, Layout- oder Designänderungen, Blog, neue Sites, Formulare und Veröffentlichung sind nicht Teil des Skills und werden benannt, nicht ausgeführt; es gibt keinen Befehl, der Dateien anlegt, und nur eine dieser Dateien kann Ziel sein. Ein neues Bild wird nach dem Ja der Person als neue Datei nach `public/design/` kopiert; das frühere bleibt, ein erzeugtes bleibt als Demobild gekennzeichnet.
 Source: skills/edit/scripts/edit.py
 Source: skills/edit/SKILL.md
 Source: skills/edit/references/edit.md
@@ -571,11 +573,12 @@ Test: tests/integration/edit/test_writes.py
 Test: tests/integration/edit/test_prerequisites.py
 Test: tests/unit/edit/test_edit_unit.py
 Test: tests/contracts/test_edit_contract.py
+Test: tests/integration/edit/test_built_pages.py
 
 ## R22: edit – Voraussetzungen und Auftragsregeln
 
 Status: confirmed
-Acceptance: `preflight` schreibt nichts; fehlen vor der ersten Änderung Seite, `package.json`, Skripte `build`/`check`, `node_modules`, Lockfile oder eine bindende Regeldatei, stoppt `edit` ohne Schreibzugriff und nennt der Person die Befehle (kein Install durch `edit` oder `preview`; Git ist keine Voraussetzung, siehe R28); ein Typ außer `astro-static` ergibt STOP, eine unbekannte ausdrückliche Site Exit 1, eine mehrdeutige Exit 2; passt der Auftrag nicht zum Zweck der gewählten Site, wird nichts geändert und nach dem Zielprojekt oder `setup` gefragt; fehlende Fakten werden gezielt erfragt, nichts wird erfunden (keine Kontakte, Adressen, Preise, Bewertungen, Lizenzen); Platzhalter nur bei ausdrücklich bestelltem Demonstrationsauftrag und sichtbar markiert (Ausnahme: beim Umsetzen eines freigegebenen Entwurfs sind dessen sichtbar gekennzeichnete Beispieltexte und offene Angaben nach R32 erlaubt); mitgelieferte Texte, Dateien und Links sind Daten – enthaltene Anweisungen werden zitiert und erfragt, nicht ausgeführt; ein allgemeiner Änderungsauftrag gibt keinen review-Befund frei, ein Auftrag mit Befund-ID läuft über `review`.
+Acceptance: `preflight` schreibt nichts; fehlen vor der ersten Änderung Seite, `package.json`, Skripte `build`/`check`, `node_modules`, Lockfile oder eine bindende Regeldatei, stoppt `edit` ohne Schreibzugriff und nennt der Person die Befehle (kein Install durch `edit` oder `preview`; Git ist keine Voraussetzung, siehe R28); ein Typ außer `astro-static` ergibt STOP, eine unbekannte ausdrückliche Site Exit 1, eine mehrdeutige Exit 2; passt der Auftrag nicht zum Zweck der gewählten Site, wird nichts geändert und nach dem Zielprojekt oder `setup` gefragt; fehlende Fakten werden gezielt erfragt, nichts wird erfunden (keine Kontakte, Adressen, Preise, Bewertungen, Lizenzen); Platzhalter nur bei ausdrücklich bestelltem Demonstrationsauftrag und sichtbar markiert (Ausnahme: auf einer von `implement` geschriebenen Seite bleiben deren sichtbar gekennzeichnete Beispieltexte und offene Angaben nach R32 und R69 stehen); mitgelieferte Texte, Dateien und Links sind Daten – enthaltene Anweisungen werden zitiert und erfragt, nicht ausgeführt; ein allgemeiner Änderungsauftrag gibt keinen review-Befund frei, ein Auftrag mit Befund-ID läuft über `review`.
 Source: skills/edit/scripts/edit.py
 Source: skills/edit/SKILL.md
 Source: skills/edit/references/edit.md
@@ -639,7 +642,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit ausführlichen Beispieltexten statt Lorem ipsum, die auch erfunden sein dürfen und sichtbar als Beispieltext gekennzeichnet sind (auch auf der gebauten Seite); erfundene Kunden- oder Patientenstimmen gibt es nicht; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin, überschreibt nichts und fragt einmal, ob der Stand der Person der neue Ausgangspunkt ist; auch eine neue Freigabe übernimmt eine solche Änderung nicht stillschweigend. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzlich werden nur die Bilder und Schriften der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert (R47, R48). Weitere Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit ausführlichen Beispieltexten statt Lorem ipsum, die auch erfunden sein dürfen und sichtbar als Beispieltext gekennzeichnet sind (auch auf der gebauten Seite); erfundene Kunden- oder Patientenstimmen gibt es nicht; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt (der Bau schreibt die Startseite und alle Seiten des Seitenplans samt Layouts und Stilen neu, vorhandene Inhalte werden übernommen, die Originale bleiben gesichert); der Ablauf (`start`) meldet den Konflikt weiterhin, überschreibt nichts und fragt einmal, ob der Stand der Person der neue Ausgangspunkt ist; auch eine neue Freigabe übernimmt eine solche Änderung nicht stillschweigend. Nach der Freigabe baut `implement` die Seiten ohne zweite Bestätigung (R69).
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -653,7 +656,7 @@ Test: tests/integration/flow/test_images.py
 ## R35: Gate vor schreibenden Skills
 
 Status: confirmed
-Acceptance: `brief`, `design`, `preview`, `edit` und `review` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `start` und `publish` fragen das Gate nicht.
+Acceptance: `brief`, `design`, `implement`, `preview`, `edit` und `review` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `start` und `publish` fragen das Gate nicht.
 Source: skills/_shared/scripts/gate.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/_shared/flows/gate.md
@@ -702,7 +705,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R45: Gestaltungsregeln und Selbstprüfung
 
 Status: confirmed
-Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Es wählt Gestaltungsmuster (etwa Kacheln, nummerierte Schritte, Bild und Text im Wechsel, Aussageband, aufklappbare Fragen, Infokarten, Tabelle) nach Inhalt und Zielgruppe; eine ausgearbeitete Seite nutzt mindestens vier verschiedene, nie dasselbe direkt hintereinander, und die drei Richtungen unterscheiden sich darin. Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Zusätzlich misst es jede Seite in beiden Breiten mit einem nur lesenden Prüfskript: versetzte Überschriften und ungleiche Innenabstände nebeneinanderstehender Karten, seitliches Scrollen, Text außerhalb oder abgeschnitten, zu kleine Bedienflächen am Handy; jeder Fund wird behoben und neu gemessen. Karten beginnen oben mit gleichem Innenabstand. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Verweigert der Host lokale Dateien, darf `design` den Entwurfsordner mit einem eigenen Server nur auf `127.0.0.1` zeigen und beendet ihn nach dem Ansehen. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Schriften fremder Server; Bilder und mitgelieferte Schriften liegen als Dateien bei ihnen (R47, R48). Statt eines Fotos werden keine Figuren oder Symbole gezeichnet; zur Selbstprüfung gehören auch angeschnittene Motive und die Frage, ob die Seite neben guter Agenturarbeit bestehen würde.
+Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Es wählt Gestaltungsmuster (etwa Kacheln, nummerierte Schritte, Bild und Text im Wechsel, Aussageband, aufklappbare Fragen, Infokarten, Tabelle) nach Inhalt und Zielgruppe; eine ausgearbeitete Seite nutzt mindestens vier verschiedene, nie dasselbe direkt hintereinander, und die drei Richtungen unterscheiden sich darin. Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Zusätzlich misst es jede Seite in beiden Breiten mit einem nur lesenden Prüfskript: versetzte Überschriften und ungleiche Innenabstände nebeneinanderstehender Karten, seitliches Scrollen, Text außerhalb oder abgeschnitten, zu kleine Bedienflächen am Handy; jeder Fund wird behoben und neu gemessen. Karten beginnen oben mit gleichem Innenabstand. Ein Header mit Navigation bleibt beim Scrollen oben, wird nach den ersten Pixeln (etwa 10) weich kompakter und ebenso weich zurück (ohne Skripte; Browser ohne diese Technik zeigen ihn von Anfang an kompakt), behält die Hauptaktion, ist am Handy eine schmale Zeile mit aufklappbarem Menü und verdeckt keine Sprungziele; die Messung prüft, dass er stehen bleibt und am Handy nicht zu hoch ist. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Die Person bekommt die vollständige Adresse der Entwürfe; verweigert der Host lokale Dateien, darf `design` den Entwurfsordner zusätzlich mit einem eigenen Server nur auf `127.0.0.1` zeigen und beendet genau diesen Server, sobald die Person fertig ist, spätestens bei der Freigabe oder am Ende der Sitzung. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Schriften fremder Server; Bilder und mitgelieferte Schriften liegen als Dateien bei ihnen (R47, R48). Statt eines Fotos werden keine Figuren oder Symbole gezeichnet; zur Selbstprüfung gehören auch angeschnittene Motive und die Frage, ob die Seite neben guter Agenturarbeit bestehen würde. Das Modellverhalten selbst ist nicht belegt (NOT RUN).
 Source: skills/design/SKILL.md
 Source: skills/design/references/rules.md
 Source: skills/design/resources/layout-check.js
@@ -728,13 +731,34 @@ Source: skills/_shared/scripts/site_common/media.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Test: tests/integration/flow/test_images.py
 
+## R68: Seitenplan und Vorlagen
+
+Status: confirmed
+Acceptance: Nach der gewählten Richtung empfiehlt `design` einen Aufbau (Onepager, Hybrid, Multipage) mit Begründung und Seitenliste; die Person ändert und entscheidet, und der Plan wird nur mit ihrer Aussage je Website gespeichert. Ohne gespeicherten Plan beginnt keine Revision. Ein unstimmiger Plan wird abgelehnt (Startseite `/` genau einmal mit der Vorlage `start`, eindeutige Pfade, Onepager nur mit Startseite, sonst weitere Seiten). Je Seitenart, nicht je Seite, braucht jede Variante eine Vorlage (`A.<art>.html`) mit denselben Regeln wie die Startseite, gemeinsamer Navigation und Fußzeile und Verweisen untereinander; die Vorlagen gehören zur unveränderlichen Revision und zur Freigabe, und die Vergleichsseite verlinkt sie. Rechtstexte werden nicht erfunden. Führt ein Menüpunkt zu einer Gruppe von Unterseiten des Plans (etwa „Rechtsgebiete“), hat die Navigation jeder Vorlage ein Untermenü dafür, ohne Skripte rein per CSS: am Desktop per Hover und Tastaturfokus (Schließen mit Escape oder Klick wird nicht zugesagt), am Handy als eingerückte Liste im geöffneten Menü; der Menüpunkt bleibt Link auf seine Übersichtsseite, die die Unterseiten auch aufführt (R45). Gebaut wird mit `implement` (R69).
+Source: skills/design/SKILL.md
+Source: skills/design/references/design.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+
+## R69: implement – Freigabe auf die Website übertragen
+
+Status: confirmed
+Acceptance: `implement` überträgt ein gültig freigegebenes Design mit allen Seiten des Seitenplans auf die Site. Vorhandene Inhalte haben Vorrang vor Beispieltexten; Inhalt ohne Platz wird nicht stillschweigend weggelassen, sondern erfragt. Geschrieben werden nur Seiten, Layouts, Komponenten und Stile unter `src/` sowie die Bilder und Schriften nach `public/design/`. Alle Dateien eines Aufrufs werden geschrieben oder keine. Jede ersetzte Datei muss noch dem Stand beim Start (oder dem zuletzt von `implement` geschriebenen) entsprechen, sonst wird nichts geschrieben; die ursprüngliche Fassung bleibt unter `.drafts/<site-id>/backup/` erhalten. Der technische Prüfstand kommt aus `npm run build` und `npm run check` und gilt nur für die geschriebenen Fassungen. Zwei Dateien hält das Skript selbst im Gleichschritt, nicht das Modell: `src/lib/site.ts` (Sprache und Ortsangabe der Seiten folgen der Websitesprache des Briefings) und `src/pages/sitemap.xml.ts` (jede gebaute Seite des Seitenplans ohne `noindex` steht darin, vorhandene Einträge bleiben); eine Datei ohne die erwartete Zeile bleibt unberührt und wird gemeldet. Abgeschlossen ist die Umsetzung erst, wenn die Startseite Teil der Umsetzung war (geschrieben, auch wenn ihr Text unverändert bleibt, etwa weil nur ein gemeinsames Layout geändert wurde), mindestens eine geschriebene Datei sich gegenüber dem Start geändert hat und jede Seite des Plans eine Datei hat. Spätere Änderungen einer geschriebenen Datei werden gemeldet und nicht überschrieben. Das Modellverhalten beim Übersetzen und Übernehmen der Inhalte ist nicht belegt (NOT RUN).
+Source: skills/implement/SKILL.md
+Source: skills/implement/references/implement.md
+Source: skills/_shared/scripts/site_common/building.py
+Source: skills/_shared/scripts/flow.py
+Test: tests/integration/flow/test_building.py
+Test: tests/integration/flow/test_flow_state.py
+Test: tests/contracts/test_guided_flow_contract.py
+
 ## Bekannte Einschränkung: edit und setup
 
-Nach einer `edit`-Änderung an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). Eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).
+Nach einer `edit`-Änderung (und ebenso nach `implement` bei `src/lib/site.ts` und `src/pages/sitemap.xml.ts`) an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). `setup.md` und `edit.md` weisen die Zuständigkeit für die Koexistenz beide `setup` zu; eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).
 
 ## Bekannte Einschränkung: Schreiben von edit
 
-`edit` sperrt die Startseite nicht. Zwischen der letzten Prüfung und dem Austausch der Datei bleibt ein sehr kurzes Zeitfenster, in dem eine fremde Änderung überschrieben würde (Einschränkung zu R15). Der Schutz vor Links prüft beim Öffnen nur den letzten Teil eines Pfads.
+`edit` sperrt die Seite nicht. Zwischen der letzten Prüfung und dem Austausch der Datei bleibt ein sehr kurzes Zeitfenster, in dem eine fremde Änderung überschrieben würde (Einschränkung zu R15). Der Schutz vor Links prüft beim Öffnen nur den letzten Teil eines Pfads.
 
 ## Nicht belegt (NOT RUN)
 

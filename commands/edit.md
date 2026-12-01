@@ -1,5 +1,5 @@
 ---
-description: 'Change the start page of a set-up static website on a concrete order. Other pages, blog, new sites and publishing are not available.'
+description: 'Change texts and pictures of a set-up static website on a concrete order, on the start page and on the pages built by implement. New pages, blog, new sites and publishing are not available.'
 argument-hint: order
 ---
 

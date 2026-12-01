@@ -83,9 +83,7 @@ class DraftsPlaceTests(unittest.TestCase):
 
     def test_a_built_design_stays_finished_without_its_drafts(self):
         root = f.approved_project()
-        flowstate.implement_start(CONTEXT, root, SITE)
-        folder = f.edit_session(self, root)
-        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        f.build(root)
         shutil.rmtree(root / ".drafts")
         derived = status(root)
         self.assertEqual((derived["design"]["state"], derived["implementation"]["state"]), ("approved", "done"))
@@ -134,6 +132,7 @@ class DirectionTests(unittest.TestCase):
         with self.assertRaises(Failure):
             flowstate.direction_choose(root, SITE, "Layout von A", "")
         flowstate.direction_choose(root, SITE, "Layout von A, Schrift von C", "Nimm das Layout von A mit der Schrift von C.")
+        flowstate.plan_set(root, SITE, f.ONE_PAGE, "Eine Seite.")
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["direction"], "Layout von A, Schrift von C")
 
 
@@ -162,9 +161,7 @@ class ComparisonPageTests(unittest.TestCase):
 class ChangedPageTests(unittest.TestCase):
     def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
         root = f.approved_project()
-        flowstate.implement_start(CONTEXT, root, SITE)
-        folder = f.edit_session(self, root)
-        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        f.build(root)
         page = f.index_path(root)
         page.write_text(page.read_text() + "\n<!-- changed later -->\n")
         changed = page.read_bytes()
@@ -183,6 +180,61 @@ class ChangedPageTests(unittest.TestCase):
 
 
 OWN = {"name": "Nacht", "colors": {"primary": "#1a2b4c", "background": "#faf7f0"}, "rationale": "ruhig und seriös"}
+
+
+HYBRID = {"structure": "hybrid", "pages": [{"path": "/", "title": "Start", "template": "start"},
+                                           {"path": "/ruecken/", "title": "Rücken", "template": "detail"},
+                                           {"path": "/reha/", "title": "Reha", "template": "detail"}]}
+
+
+class PagePlanTests(unittest.TestCase):
+    def hybrid(self):
+        root = f.confirmed_project()
+        flowstate.plan_set(root, SITE, HYBRID, "Hybrid mit zwei Unterseiten.")
+        flowstate.design_new(CONTEXT, root, SITE)
+        folder = f.write_variants(root, 1, names=("A",))
+        return root, folder
+
+    def test_no_design_before_the_pages_are_decided(self):
+        root = undecided_project()
+        flowstate.direction_choose(root, SITE, "Richtung A", "A bitte.")
+        with self.assertRaises(Failure) as stop:
+            flowstate.design_new(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "PLAN_NEEDED")
+
+    def test_a_plan_must_hold_together_and_needs_the_persons_words(self):
+        root = f.confirmed_project()
+        start = f.ONE_PAGE["pages"][0]
+        for plan in ({"structure": "onepage", "pages": HYBRID["pages"]}, {"structure": "hybrid", "pages": [start]},
+                     {"structure": "multipage", "pages": [start, {"path": "x", "title": "X", "template": "detail"}]},
+                     {"structure": "multipage", "pages": [start, {"path": "/x/", "title": "X", "template": "start"}]},
+                     {"structure": "tree", "pages": [start]}):
+            with self.subTest(plan=plan["structure"]), self.assertRaises(Failure) as stop:
+                flowstate.plan_set(root, SITE, plan, "ja")
+            self.assertEqual(stop.exception.code, "PLAN_INVALID")
+        with self.assertRaises(Failure):
+            flowstate.plan_set(root, SITE, HYBRID, " ")
+
+    def test_each_kind_of_page_needs_one_template_with_the_same_rules(self):
+        root, folder = self.hybrid()
+        with self.assertRaises(Failure) as missing:
+            flowstate.design_register(root, SITE, 1)
+        self.assertIn("A.detail.html is missing", missing.exception.facts["detail"])
+        (folder / "A.detail.html").write_text(f.page_a(extra="<script></script>"))
+        with self.assertRaises(Failure) as broken:
+            flowstate.design_register(root, SITE, 1)
+        self.assertIn("<script>", broken.exception.facts["detail"])
+        (folder / "A.detail.html").write_text(f.page_b())
+        flowstate.design_register(root, SITE, 1)
+        self.assertIn('href="A.detail.html"', (folder / "index.html").read_text())
+
+    def test_a_template_is_part_of_the_registered_revision(self):
+        root, folder = self.hybrid()
+        (folder / "A.detail.html").write_text(f.page_b())
+        flowstate.design_register(root, SITE, 1)
+        self.assertEqual(status(root)["design"]["state"], "variants")
+        (folder / "A.detail.html").write_text(f.page_b(extra="<p>neu</p>"))
+        self.assertEqual(status(root)["design"]["state"], "damaged")
 
 
 class ColourTests(unittest.TestCase):
@@ -214,6 +266,7 @@ class ColourTests(unittest.TestCase):
         brief = json.loads((root / ".project/sites" / SITE / "brief.json").read_text())
         self.assertEqual(brief["fields"]["palette"]["value"], OWN)
         self.assertEqual(status(root)["brief"]["state"], "confirmed")
+        flowstate.plan_set(root, SITE, f.ONE_PAGE, "Eine Seite.")
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["palette"], OWN)
 
     def test_a_colour_answer_needs_the_persons_words(self):

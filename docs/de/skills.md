@@ -32,9 +32,17 @@ Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst d
 
 `/website-manager:edit` · Codex: `$website-manager:edit`
 
-Ändert die Startseite einer eingerichteten Website auf einen konkreten Auftrag: die erste Fassung gestalten oder einen benannten Text oder Abschnitt ändern. Nur `src/pages/index.astro` wird geschrieben. Andere Seiten, Blog, neue Sites und Veröffentlichung sind nicht verfügbar.
+Ändert Texte, Abschnitte und Bilder auf der Startseite und den gebauten Seiten. Neue Seiten, Blog, neue Sites und Veröffentlichung sind nicht verfügbar.
 
 📖 [/website-manager:edit – Mehr dazu](skills/edit.md)
+
+### implement
+
+`/website-manager:implement` · Codex: `$website-manager:implement`
+
+Überträgt ein freigegebenes Design mit allen Seiten auf deine echte Website und übernimmt dabei vorhandene Inhalte. Veröffentlicht wird nichts.
+
+📖 [/website-manager:implement – Mehr dazu](skills/implement.md)
 
 ### preview
 

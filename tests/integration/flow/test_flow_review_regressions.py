@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.support import flow_helpers as f
 from tests.support import setup_helpers as h
-from site_common import flowstate
+from site_common import building, flowstate
 from messages_base import Failure
 from tests.support.context import CONTEXT
 
@@ -206,6 +206,7 @@ class BriefAndHistoryTests(unittest.TestCase):
     def test_orphan_design_manifest_blocks_registration_without_overwriting(self):
         flowstate.brief_confirm(self.root, SITE, "ja")
         flowstate.direction_choose(self.root, SITE, "Richtung A", "A")
+        flowstate.plan_set(self.root, SITE, f.ONE_PAGE, "eine Seite")
         flowstate.design_new(CONTEXT, self.root, SITE)
         folder = f.write_variants(self.root, 1)
         (folder / "manifest.json").write_text("orphan\n")
@@ -260,109 +261,6 @@ class NewVersusIncompleteProjectTests(unittest.TestCase):
         self.assertEqual((derived["setup"]["state"], derived["next_step"]), ("contradictory", "resolve-setup"))
 
 
-class ImplementationResumptionTests(unittest.TestCase):
-    def setUp(self):
-        self.root = f.approved_project()
-        self.page = f.index_path(self.root)
-        self.started = flowstate.implement_start(CONTEXT, self.root, SITE)
-
-    def test_nothing_written_yet_resumes_cleanly(self):
-        self.assertEqual(flowstate.implement_start(CONTEXT, self.root, SITE)["state"], "resumed")
-        self.assertEqual(status(self.root)["next_step"], "implement")
-
-    def test_manual_change_then_a_new_edit_session_with_only_a_check_is_no_proof(self):
-        self.page.write_text(self.page.read_text() + "\n<!-- written by the person -->\n")
-        mine = self.page.read_bytes()
-        derived = status(self.root)
-        self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("started", "resolve-implementation-conflict"))
-        check_only = f.edit_session(self, self.root, write=False, check=True)        # begin + check, no write
-        with self.assertRaises(Failure) as error:
-            flowstate.implement_finish(CONTEXT, self.root, SITE, check_only)
-        self.assertIn("no write of its own", error.exception.facts["detail"])
-        self.assertIn("not started from the recorded start state", error.exception.facts["detail"])
-        self.assertEqual(status(self.root)["implementation"]["state"], "started")
-        self.assertEqual(self.page.read_bytes(), mine)
-        self.assertEqual(flowstate.implement_start(CONTEXT, self.root, SITE)["state"], "resumed-changed")
-        self.assertEqual(self.page.read_bytes(), mine)
-        self.assertEqual(status(self.root)["design"]["state"], "approved")           # the design approval is not asked again
-
-    def test_a_new_session_that_writes_over_the_persons_change_still_does_not_prove_the_original_start(self):
-        self.page.write_text(self.page.read_text() + "\n<!-- mine -->\n")
-        later = f.edit_session(self, self.root, "\n<!-- B -->\n")                   # a complete session, but started from the person's page
-        with self.assertRaises(Failure) as error:
-            flowstate.implement_finish(CONTEXT, self.root, SITE, later)
-        self.assertIn("recorded start state", error.exception.facts["detail"])
-
-    def test_evidence_of_another_project_site_or_a_foreign_folder_is_rejected(self):
-        folder = f.edit_session(self, self.root, "\n<!-- B -->\n")
-        other = f.approved_project()                      # a second project with its own approval and implementation
-        flowstate.implement_start(CONTEXT, other, SITE)
-        f.index_path(other).write_text(f.index_path(other).read_text() + "\n<!-- changed -->\n")
-        with self.assertRaises(Failure) as error:
-            flowstate.implement_finish(CONTEXT, other, SITE, folder)
-        self.assertEqual(error.exception.code, "EDIT_SESSION_FOREIGN")
-        for bad in (str(Path(f.tempfile.mkdtemp())), "relative/path", str(self.root)):
-            with self.assertRaises(Failure):
-                flowstate.implement_finish(CONTEXT, self.root, SITE, bad)
-        with self.assertRaises(Failure):
-            flowstate.implement_finish(CONTEXT, self.root, SITE, None)
-        self.assertEqual(status(self.root)["implementation"]["state"], "started")
-
-    def test_a_tampered_session_record_is_rejected(self):
-        folder = f.edit_session(self, self.root, "\n<!-- B -->\n")
-        index = Path(folder) / "index.json"
-        original = index.read_bytes()
-        for label, change in (("other site", lambda d: d.update(site="other")), ("other file", lambda d: d.update(file="src/pages/404.astro")),
-                              ("no writes", lambda d: d.update(writes=[])), ("other start", lambda d: d.update(original_sha="0" * 64)),
-                              ("last write differs", lambda d: d.update(expected_sha="0" * 64, writes=["0" * 64]))):
-            with self.subTest(label):
-                data = json.loads(original)
-                change(data)
-                index.write_text(json.dumps(data))
-                with self.assertRaises(Failure):
-                    flowstate.implement_finish(CONTEXT, self.root, SITE, folder)
-        index.write_bytes(original)
-        self.assertEqual(flowstate.implement_finish(CONTEXT, self.root, SITE, folder)["state"], "implemented")
-
-    def test_real_edit_write_then_resumption_after_an_interruption(self):
-        folder = f.edit_session(self, self.root, "\n<!-- design B -->\n")           # edit wrote the page, the flow was interrupted before finishing
-        self.assertNotEqual(flowstate.sha256(self.page.read_bytes()), self.started["base_sha256"])
-        derived = status(self.root)                                                  # a later call: the change is not yet attributed
-        self.assertEqual(derived["next_step"], "resolve-implementation-conflict")
-        resumed = flowstate.implement_start(CONTEXT, self.root, SITE)
-        self.assertEqual(resumed["state"], "resumed-changed")
-        self.assertIn("edit session", resumed["detail"])
-        done = flowstate.implement_finish(CONTEXT, self.root, SITE, folder)                    # fresh call with the surviving edit session
-        self.assertEqual(done["state"], "implemented")
-        self.assertEqual(done["edit_session"]["writes"], 1)
-        self.assertEqual(done["edit_session"]["original_sha256"], self.started["base_sha256"])
-        self.assertEqual(flowstate.implement_finish(CONTEXT, self.root, SITE, folder)["state"], "unchanged")      # idempotent
-        record = json.loads(record_path(self.root).read_text())
-        self.assertEqual(record["implementation"]["edit_session"]["folder"], Path(folder).name)
-        self.assertEqual((status(self.root)["implementation"]["state"], status(self.root)["next_step"]), ("done", "checks"))
-
-    def test_the_person_can_accept_the_current_page_as_the_new_starting_point(self):
-        self.page.write_text(self.page.read_text() + "\n<!-- mine -->\n")
-        result = flowstate.implement_start(CONTEXT, self.root, SITE, accept_current_page=True)
-        self.assertEqual((result["state"], result["rebased"]), ("started", True))
-        self.assertEqual(status(self.root)["design"]["state"], "approved")
-        folder = f.edit_session(self, self.root, "\n<!-- design B -->\n")           # a session started after the rebase is valid
-        self.assertEqual(flowstate.implement_finish(CONTEXT, self.root, SITE, folder)["state"], "implemented")
-
-    def test_an_unchanged_page_is_never_recorded_as_done(self):
-        with self.assertRaises(Failure):
-            flowstate.implement_finish(CONTEXT, self.root, SITE, f.edit_session(self, self.root, write=False))
-
-    def test_cli_requires_the_edit_session(self):
-        code, out = f.cli(self.root, "implement-finish", "--site", SITE)
-        self.assertEqual(code, 1)            # --edit-state is required; a bad call is a stop, exit 2 means a question (R7)
-        code, out = f.cli(self.root, "implement-finish", "--site", SITE, "--edit-state", str(f.tempfile.mkdtemp()))
-        self.assertEqual(code, 1, out)
-        folder = f.edit_session(self, self.root, "\n<!-- B -->\n")
-        code, out = f.cli(self.root, "implement-finish", "--site", SITE, "--edit-state", folder, tmp=f.use_edit_tmp(self))
-        self.assertEqual(code, 0, out)
-
-
 class RegisteredArtifactIntegrityTests(unittest.TestCase):
     def folder(self, root):
         return root / ".drafts" / SITE / "designs/r001"
@@ -403,7 +301,7 @@ class RegisteredArtifactIntegrityTests(unittest.TestCase):
         derived = status(root)
         self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("blocked", "report-damaged-state"))
         with self.assertRaises(Failure):
-            flowstate.implement_finish(CONTEXT, root, SITE, None)
+            building.finish(CONTEXT, root, SITE)
         record = json.loads(record_path(root).read_text())
         self.assertEqual(record["implementation"]["status"], "started")           # the record is kept
 
@@ -438,9 +336,17 @@ class NewApprovalKeepsHandChangesTests(unittest.TestCase):
 
     def test_a_change_after_the_build_is_still_a_conflict_after_a_newer_approval(self):
         root = f.approved_project()
-        flowstate.implement_start(CONTEXT, root, SITE)
-        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root))
+        f.build(root)
         page, mine = self.change_by_hand(root)
+        self.second_approval(root)
+        self.assert_conflict_and_choice(root, page, mine)
+
+    def test_a_change_to_another_built_page_is_still_a_conflict_after_a_newer_approval(self):
+        root = f.approved_project()
+        f.build(root, **{"src/pages/extra.astro": "---\n---\n<h1>Extra</h1>\n"})
+        page = root / "sites" / SITE / "src/pages/extra.astro"
+        page.write_text(page.read_text() + "<!-- by hand -->\n")
+        mine = page.read_bytes()
         self.second_approval(root)
         self.assert_conflict_and_choice(root, page, mine)
 
