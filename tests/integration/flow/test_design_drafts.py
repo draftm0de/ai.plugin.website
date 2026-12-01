@@ -167,6 +167,9 @@ class ChangedPageTests(unittest.TestCase):
         flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.")
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
         self.assertEqual(page.read_bytes(), changed)
+        # the earlier approval no longer holds: the change by hand is still reported to design (R32)
+        code, out = f.cli(root, "status", "--site", SITE, "--skill", "design")
+        self.assertTrue(json.loads(out).get("page_changed"), out)
 
 
 OWN = {"name": "Nacht", "colors": {"primary": "#1a2b4c", "background": "#faf7f0"}, "rationale": "ruhig und seriös"}

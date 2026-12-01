@@ -28,6 +28,7 @@ import validate
 from clone import TPL, render, unresolved
 from errors import Ask
 from site_common import consistency
+from site_common import redact
 from site_common import manifest as shared_manifest
 from site_common import schema as schemalib  # noqa: F401  (shared validator; used via manifest)
 from site_common.context import Context
@@ -851,7 +852,7 @@ def run_steps(site_dir: Path, cfg: dict, runner=None) -> dict:
         ran, code, output = runner(shlex.split(steps[name]["command"]), site_dir)
         steps[name]["ran"], steps[name]["exit"] = ran, code
         if not ran or code != 0:
-            failed, tail = name, output.strip().splitlines()[-TAIL_LINES:]
+            failed, tail = name, redact.tail(output.strip()).splitlines()[-TAIL_LINES:]
         elif name == "build" and not (site_dir / cfg["output"]).is_dir():
             failed, tail = "build", [f"build exited 0 but the output folder {cfg['output']}/ does not exist"]
     lock_after = sha_file(lock)

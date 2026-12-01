@@ -1,6 +1,7 @@
 """Fictional projects and documents for the guided-flow tests."""
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -156,5 +157,6 @@ def edit_session(case, root, append=None, write=True, check=False):
         npm.write_text(FAKE_NPM)
         npm.chmod(0o755)
         env["FAKE_NPM_LOG"] = str(tmp / "npm.log")
-        call("check", "--state", folder, "--npm", str(npm))
+        env["PATH"] = f"{npm.parent}{os.pathsep}{env['PATH']}"
+        call("check", "--state", folder)
     return folder

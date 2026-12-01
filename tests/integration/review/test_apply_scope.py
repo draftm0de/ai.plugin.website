@@ -191,7 +191,7 @@ class EditTarget(h.AuditCase):
         h.sh(self.root, "git", "commit", "-qm", "bin")
         self.propose_edit("sites/fx.test/src/bin.dat")
         self.refused("APPLY_FILE_NOT_TEXT")
-        code, out = self.cli("apply", "SEO-001", "--npm", str(self.npm))
+        code, out = self.cli("apply", "SEO-001")
         self.assertEqual(code, 1)
         self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
@@ -227,7 +227,7 @@ class EditTarget(h.AuditCase):
         self.addCleanup(os.chmod, folder, 0o700)
         if os.access(folder, os.W_OK):
             self.skipTest("directory permissions are not enforced for this user")
-        code, out = self.cli("audit", "--npm", str(self.npm))
+        code, out = self.cli("audit")
         self.assertEqual(code, 1)
         self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)

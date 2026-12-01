@@ -123,6 +123,9 @@ class Sandbox:
         npm = self.bin / "npm"
         npm.write_text('#!/bin/sh\necho "$@" >> "%s"\ncase "$*" in *build*) mkdir -p dist ;; esac\nexit 0\n' % self.log)
         npm.chmod(0o755)
+        node = self.bin / "node"
+        node.write_text("#!/bin/sh\necho v22.23.4\n")
+        node.chmod(0o755)
         self.state = self.dir / "state"
         self.state.mkdir()
         self.env = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "WEBSITE_MANAGER_STATE_DIR": str(self.state)}

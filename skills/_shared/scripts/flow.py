@@ -106,6 +106,8 @@ def with_blocker(context, root: Path, report: dict, language, skill) -> dict:
     if skill == "design" and report["next_step"] in ("resolve-implementation-conflict", "resolve-user-change"):
         report.update(next_step="design", page_changed=True)
         return report
+    if skill == "design" and report.get("implementation", {}).get("page_changed"):
+        report["page_changed"] = True
     failure = flowstate.blocker(context, root, report["site"], report)
     if failure:
         report.update(code=failure.code, message=website_messages.message(failure, language, context.plugin, skill))

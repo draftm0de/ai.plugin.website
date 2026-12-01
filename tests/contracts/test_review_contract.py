@@ -130,8 +130,9 @@ class SkillTextTests(unittest.TestCase):
         self.assertEqual(listed, {"<audit|show>", "propose", "decide", "apply", "browser", "report"})
         driver = (SKILL / "scripts/audit.py").read_text()
         self.assertIn('choices=["audit", "propose", "decide", "apply", "show", "browser", "report"]', driver)
-        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--run", "--browser-run", "--npm"):
+        for flag in ("--site", "--cwd", "--last", "--root", "--status", "--reason", "--change", "--proposals", "--editorial", "--applied", "--results", "--screenreader", "--run", "--browser-run"):
             self.assertIn(f'"{flag}"', driver, flag)
+        self.assertNotIn("--npm", driver + TEXT)
 
     def test_claude_and_codex_path_handling_are_separated(self):
         self.assertIn("Claude:", TEXT)

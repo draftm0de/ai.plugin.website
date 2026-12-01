@@ -10,6 +10,7 @@ import json
 import os
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[2] / "_shared" / "scripts"):
@@ -66,6 +67,27 @@ def _checked_launch_file(root: Path) -> Path:
     return file
 
 
+def replace_file(file: Path, text: str) -> None:
+    """Write the whole file beside it and swap it in: a failed write leaves the entries of others as they were."""
+    temp = None
+    try:
+        if os.path.lexists(file):
+            mode = os.lstat(file).st_mode & 0o7777
+        else:
+            mask = os.umask(0)
+            os.umask(mask)
+            mode = 0o666 & ~mask
+        fd, temp = tempfile.mkstemp(prefix=".launch-", dir=file.parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(temp, mode)
+        os.replace(temp, file)
+    except OSError as error:
+        if temp:
+            Path(temp).unlink(missing_ok=True)
+        raise Failure('LAUNCH_UNUSABLE', path=str(file), more=str(error)) from error
+
+
 def write_launch(context, root: Path, component: dict, written: list = None) -> str:
     """Write the own entry; `written` receives True when the file was actually written."""
     entry = launch_entry(context, component)
@@ -90,12 +112,7 @@ def write_launch(context, root: Path, component: dict, written: list = None) -> 
     data["configurations"] = [c for c in configs if c.get("name") != name] + [entry]
     file.parent.mkdir(parents=True, exist_ok=True)
     _checked_launch_file(root)                      # again right before the write (the directory may just have been created)
-    try:
-        fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o666)
-    except OSError as error:
-        raise Failure('LAUNCH_UNUSABLE', path=str(file), more=str(error)) from error
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(data, indent=2) + "\n")
+    replace_file(file, json.dumps(data, indent=2) + "\n")
     if written is not None:
         written.append(True)
     return name

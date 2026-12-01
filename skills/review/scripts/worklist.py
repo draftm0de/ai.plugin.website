@@ -88,6 +88,24 @@ def current_text(f: dict):
     return f["proposal"].get("current") if "proposal" in f else f.get("current")
 
 
+def editorial_raw(item: dict) -> dict:
+    return {"family": "editorial", "class": fx.EDITORIAL, "criterion": item["criterion"], "location": item.get("location", fx.GLOBAL),
+            "detail": item.get("detail", ""), "message": item.get("evidence", item.get("title", "editorial suggestion")), "occurrences": 1}
+
+
+def find_editorial(state: dict, raw: dict, text):
+    """The listed suggestion this one is: the same source text at the same place, else the same name. Two different source
+    texts without a name of their own are two suggestions (R12)."""
+    same_text = next((f for f in state["findings"]
+                      if text and f["family"] == "editorial" and f["location"] == raw["location"] and current_text(f) == text), None)
+    if same_text:
+        return same_text
+    named = _find(state, fx.identity_key(raw))
+    if named and text and not raw["detail"] and current_text(named) not in (None, text):
+        return None
+    return named
+
+
 def _generic(criterion: str) -> str:
     return fx.catalog_entry(criterion)[5]
 
@@ -230,12 +248,12 @@ def reconcile(state: dict, run: dict, *, now, proposals=None, editorial=None, ap
             changes["kept"].append(f["id"])
     # editorial suggestions: never closed by absence
     for item in editorial or []:
-        raw = {"family": "editorial", "class": fx.EDITORIAL, "criterion": item["criterion"], "location": item.get("location", fx.GLOBAL),
-               "detail": item.get("detail", ""), "message": item.get("evidence", item.get("title", "editorial suggestion")), "occurrences": 1}
+        raw = editorial_raw(item)
         proposal_raw = item.get("proposal")
         text = (proposal_raw or {}).get("current")
-        existing = _find(state, fx.identity_key(raw)) or next(
-            (f for f in state["findings"] if text and f["family"] == "editorial" and f["location"] == raw["location"] and current_text(f) == text), None)
+        existing = find_editorial(state, raw, text)
+        if existing is None and _find(state, fx.identity_key(raw)):      # the name is taken by another text: an own one
+            raw["detail"] = sha(text)[:12]
         if existing is None:
             f = _new_finding(state, raw, now, proposal_raw, root, site_path)
             f["title"] = item.get("title", f["title"])

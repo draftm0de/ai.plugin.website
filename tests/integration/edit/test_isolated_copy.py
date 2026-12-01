@@ -43,7 +43,7 @@ class IsolatedCopy(EditCase):
         content.write_text(NEW)
         self.assertEqual(out("write", "--state", st, "--content-file", str(content))[1]["state"], "written")
         self.assertEqual(out("replace", "--state", st, "--find", "Sundays", "--replace", "Fridays")[1]["state"], "written")
-        self.assertEqual(out("check", "--state", st, "--npm", str(self.npm))[1]["state"], "checked")
+        self.assertEqual(out("check", "--state", st)[1]["state"], "checked")
         self.assertIn("Fridays", out("diff", "--state", st)[1]["diff"])
         code, f = out("finish", "--state", st, "--visual-done")
         self.assertEqual((code, f["outcome"]), (0, "complete"))

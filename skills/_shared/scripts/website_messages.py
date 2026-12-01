@@ -369,6 +369,11 @@ CATALOGUE = {
         "{path}, which the preview uses to remember its server, is a link, a foreign entry or open to other users; it was left untouched",
         "{path}, womit sich die Vorschau ihren Server merkt, ein Link, ein fremder Eintrag oder für andere offen ist; es wurde nicht angefasst",
         "Please move that entry away yourself", "Bitte verschiebe diesen Eintrag selbst"),
+    'PREVIEW_STATE_INSIDE': _entry(
+        "{path}, where the preview would remember its server, lies inside the website project or the installed plugin",
+        "{path}, wo sich die Vorschau ihren Server merken würde, im Website-Projekt oder im installierten Plugin liegt",
+        "Please set TMPDIR and WEBSITE_MANAGER_STATE_DIR to a folder outside of both",
+        "Bitte setze TMPDIR und WEBSITE_MANAGER_STATE_DIR auf einen Ordner außerhalb davon"),
     'PREVIEW_NOT_STARTED': _entry(
         "the command '{command}' could not be started", "der Befehl '{command}' nicht gestartet werden konnte",
         "Please install Node.js and npm", "Bitte installiere Node.js und npm"),
@@ -619,6 +624,10 @@ CATALOGUE = {
         "{value} was rejected and its proposal was not kept", "{value} abgelehnt wurde und sein Vorschlag nicht aufbewahrt ist",
         "Please reopen it first and approve the new proposal after you have seen it",
         "Bitte öffne den Befund zuerst wieder und gib den neuen Vorschlag frei, nachdem du ihn gesehen hast"),
+    'EDITORIAL_TEXT_NOT_FOUND': _entry(
+        "the text “{value}” of a suggestion does not stand in {path} like that",
+        "der Text „{value}“ eines Vorschlags so nicht in {path} steht",
+        "Please take the text exactly as it stands in the file", "Bitte übernimm den Text genau so, wie er in der Datei steht"),
     'APPLIED_NOT_APPROVED': _entry(
         "{value} is not an approved finding", "{value} kein freigegebener Befund ist",
         "Please approve the proposal first", "Bitte gib zuerst den Vorschlag frei"),

@@ -382,6 +382,44 @@ class Editorial(h.AuditCase):
                 "evidence": "reviewer reading of the page", "proposal": {"summary": "Name the audience in the first sentence", "kind": "opinion",
                 "verify": {"file": "sites/fx.test/src/content.json", "present": "for operators"}}}
 
+    def spelling(self, current):
+        return {"criterion": "editorial.spelling", "location": "/", "title": f"Mistake: {current}", "evidence": "read",
+                "proposal": {"summary": "Correct it", "kind": "draft", "current": current, "proposed": current + "!",
+                             "verify": {"file": "sites/fx.test/src/content.json", "absent": current}}}
+
+    def test_two_mistakes_of_one_kind_on_a_page_stay_two_suggestions(self):
+        both = [self.spelling(h.LONG[:20]), self.spelling(h.SHORT_A)]
+        self.audit(editorial=both)
+        listed = [f for f in self.state()["findings"] if f["family"] == "editorial"]
+        self.assertEqual(sorted(wl.current_text(f) for f in listed), sorted([h.LONG[:20], h.SHORT_A]))
+        self.decide(["ED-001"], "wont-do")
+        r = self.audit(minutes=1, editorial=both + [self.spelling(h.SHORT_B)])
+        self.assertEqual((r["changes"]["rejected"], len([f for f in self.state()["findings"] if f["family"] == "editorial"])), (["ED-001"], 3))
+
+    def test_a_suggestion_whose_text_is_not_in_the_file_is_refused_before_the_build(self):
+        with self.assertRaises(Failure) as stop:
+            self.audit(editorial=[self.spelling("a text that stands nowhere")])
+        self.assertEqual((stop.exception.code, self.npm_calls(), self.stored()), ("EDITORIAL_TEXT_NOT_FOUND", [], None))
+
+    def spelling(self, current):
+        return {"criterion": "editorial.spelling", "location": "/", "title": f"Mistake: {current}", "evidence": "read",
+                "proposal": {"summary": "Correct it", "kind": "draft", "current": current, "proposed": current + "!",
+                             "verify": {"file": "sites/fx.test/src/content.json", "absent": current}}}
+
+    def test_two_mistakes_of_one_kind_on_a_page_stay_two_suggestions(self):
+        both = [self.spelling(h.LONG[:20]), self.spelling(h.SHORT_A)]
+        self.audit(editorial=both)
+        listed = [f for f in self.state()["findings"] if f["family"] == "editorial"]
+        self.assertEqual(sorted(wl.current_text(f) for f in listed), sorted([h.LONG[:20], h.SHORT_A]))
+        self.decide(["ED-001"], "wont-do")
+        r = self.audit(minutes=1, editorial=both + [self.spelling(h.SHORT_B)])
+        self.assertEqual((r["changes"]["rejected"], len([f for f in self.state()["findings"] if f["family"] == "editorial"])), (["ED-001"], 3))
+
+    def test_a_suggestion_whose_text_is_not_in_the_file_is_refused_before_the_build(self):
+        with self.assertRaises(Failure) as stop:
+            self.audit(editorial=[self.spelling("a text that stands nowhere")])
+        self.assertEqual((stop.exception.code, self.npm_calls(), self.stored()), ("EDITORIAL_TEXT_NOT_FOUND", [], None))
+
     def test_editorial_is_separate_not_closed_by_absence_and_verifiable_by_source_text(self):
         self.audit(editorial=[self.item()])
         f = self.finding("ED-001")
@@ -473,7 +511,7 @@ class CliTests(h.AuditCase):
         return code, out
 
     def test_audit_decide_show_via_cli(self):
-        code, out = self.run_cli("audit", "--npm", str(self.npm))
+        code, out = self.run_cli("audit")
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["counts"], {"open": 2, "deferred": 0, "rejected": 0})
         code, out = self.run_cli("decide", "SEO-001", "--status", "approved", "--reason", "go")
@@ -483,12 +521,12 @@ class CliTests(h.AuditCase):
         self.assertTrue(out.startswith("The review action could not be completed, because "), out)
         code, out = self.run_cli("show")
         self.assertEqual(json.loads(out)["open"][0]["status"], "approved")
-        code, out = self.run_cli("apply", "SEO-002", "--npm", str(self.npm))
+        code, out = self.run_cli("apply", "SEO-002")
         self.assertEqual(code, 1)
 
     def test_errors_exit_one(self):
         self.set_content([{"url": "/", "description": ""}], commit=True)
-        code, out = self.run_cli("audit", "--npm", str(self.npm))
+        code, out = self.run_cli("audit")
         self.assertEqual((code, json.loads(out)["status"]), (1, "errors"))
 
 

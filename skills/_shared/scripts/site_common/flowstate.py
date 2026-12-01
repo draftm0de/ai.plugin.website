@@ -709,6 +709,9 @@ def _derive_implementation(root, site, record, design_state, result) -> dict:
         and impl["variant_sha256"] == record["design"]["approval"]["variant_sha256"]
     state = {"approval_revision": impl["approval_revision"], "variant": impl["variant"]}
     if not approval_ok or not same_approval:
+        written = impl["result_sha256"] if impl["status"] == "done" else impl["base_sha256"]
+        if component and current != written:
+            state["page_changed"] = True      # changed by someone else; a later design has to say so (R32)
         state["state"] = "stale"
         state["reason"] = "the approved design or the brief changed after the implementation was started; the written page is kept"
         result["stale"].append("implementation")
@@ -1046,6 +1049,9 @@ def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
             "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
 
 
+_ELSEWHERE = ("http:", "https:", "//", "ftp:")     # an address on another server
+
+
 class _Scan(HTMLParser):
     STRUCT = {"header", "nav", "main", "section", "article", "aside", "footer", "h1", "h2", "h3", "ul", "ol", "figure", "form", "blockquote", "table"}
 
@@ -1064,10 +1070,17 @@ class _Scan(HTMLParser):
             self.scripts += 1
         if tag == "style":
             self._in_style = True
-        for key in ("src", "href", "action", "poster", "data"):
+        for key in ("src", "href", "xlink:href", "action", "formaction", "poster", "data", "background"):
             value = (attrs.get(key) or "").strip().lower()
-            if value.startswith(("http:", "https:", "//", "ftp:", "data:text/html")) or value.startswith("javascript:"):
+            if value.startswith(_ELSEWHERE) or value.startswith(("javascript:", "data:text/html")):
                 self.external.append(f"<{tag} {key}=...>")
+        if any(part.strip().lower().startswith(_ELSEWHERE) for part in (attrs.get("srcset") or "").split(",")):
+            self.external.append(f"<{tag} srcset=...>")
+        self.external += [f"<{tag} {key}=...>" for key in attrs if key.startswith("on")]
+        if tag == "meta" and (attrs.get("http-equiv") or "").strip().lower() == "refresh":
+            self.external.append("<meta http-equiv=refresh>")
+        if tag == "link" and attrs.get("href"):
+            self.files.append(attrs["href"].strip())
         if "style" in attrs:
             self.css.append(attrs["style"])
         for key in ("src", "poster"):
@@ -1122,11 +1135,17 @@ _RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding yea
 
 
 CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""")
+CSS_IMPORT_RE = re.compile(r"""@import\s+['"]([^'"]+)""", re.I)
+
+
+def _css_addresses(scan) -> list:
+    css = re.sub(r"/\*.*?\*/", " ", " ".join(scan.css), flags=re.S)
+    return [value.strip() for pattern in (CSS_URL_RE, CSS_IMPORT_RE) for value in pattern.findall(css)]
 
 
 def _references(scan) -> list:
     """Every file a page loads: sources of its elements and of its styles. Inline data and fragments are no files."""
-    found = scan.files + [value.strip() for value in CSS_URL_RE.findall(" ".join(scan.css))]
+    found = scan.files + _css_addresses(scan)
     return sorted({value for value in found if not value.lower().startswith(("data:", "#", "http:", "https:", "//"))})
 
 
@@ -1174,6 +1193,7 @@ def validate_variant(text: str, brief: dict, free_colours: bool = False) -> dict
     scan.close()
     if scan.scripts:
         problems.append(_point("contains <script>; prototypes are static", "VARIANT_PROGRAM"))
+    scan.external += ["a style" for value in _css_addresses(scan) if value.lower().startswith(_ELSEWHERE)]
     if scan.external:
         problems.append(_point("references external or script resources (" + ", ".join(sorted(set(scan.external))) + "); prototypes are self-contained", "VARIANT_EXTERNAL"))
     language = brief["fields"]["site_language"]["value"].split("-")[0].lower()

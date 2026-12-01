@@ -30,6 +30,13 @@ No release version and no publication date have been chosen. Host acceptance is 
 
 ### Fixed
 
+- `edit` no longer writes over a change made to the page while its own write runs.
+- Secrets in the output of `setup`, `preview` and `review` are redacted like in `edit`, before the text is cut.
+- `review` keeps two text mistakes of one kind on a page apart and refuses a suggestion whose old text is not in the file.
+- `design` refuses drafts that load from other servers or run script through styles, `srcset` or event attributes, and still reports a page changed by hand after the approval no longer holds.
+- `preview` writes the launch file as a whole or not at all and refuses a state folder inside the project or the plugin.
+- `edit` and `review` take no program path on the command line any more; `npm` is the one on `PATH`.
+- `start` and `design` name the current state folder.
 - `setup` skill text and reference now describe the manifest as it is written: `version` 2, `name` = site ID, `domain` only when given, title defaulting to the site ID.
 - `edit` accepts its own state folder when the temp folder is reached through a link (macOS `/var` → `/private/var`), including backup folders created earlier.
 - The SEO check of newly created sites no longer requires `og:url` and `og:image` while no domain is configured. Existing sites keep their copy of the script.

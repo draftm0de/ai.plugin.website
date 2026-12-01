@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Website plugin, skill `review`: audit, decisions, bounded apply. Driver; prints JSON.
 
-  audit.py audit  [--site S] [--proposals FILE] [--editorial FILE] [--applied ID ...] [--npm PATH]
+  audit.py audit  [--site S] [--proposals FILE] [--editorial FILE] [--applied ID ...]
   audit.py propose --proposals FILE      (store drafts for existing findings; no audit run)
   audit.py decide ID [ID ...] --status proposed|approved|deferred|wont-do [--reason TEXT] [--change]
   audit.py apply  ID [ID ...]            (only approved findings whose proposal carries a mechanical edit)
@@ -40,6 +40,7 @@ import run_report  # noqa: E402
 import store  # noqa: E402
 import worklist as wl  # noqa: E402
 from site_common import manifest, sites, project_files, project_layout  # noqa: E402
+from site_common import redact as redaction  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
@@ -47,7 +48,6 @@ from site_common.errors import EXIT_OK, Ask  # noqa: E402
 
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
-SECRET_RE = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_]*)\s*[=:]\s*\S+")
 MANUAL = ("contrast of text on images and gradients", "whether keyboard use and zoom also feel right to a person (their automatic checks are done by review, not by the person)", "a screen reader reading the page aloud",
           "whether your texts are correct (read them once)", "hero-image alt decisions",
           "redirects, HTTPS/HSTS, headers and the 404 status at the live server (not tested here; the site's requirement note is <site>/rules/serving.md where present)", "Search Console / Bing Webmaster registration, DNS")
@@ -58,13 +58,8 @@ NOT_COVERED = ("No Lighthouse run, no live crawling, no ranking or traffic measu
 
 # ------------------------------------------------------------------ helpers
 
-def redact(text: str) -> str:
-    return SECRET_RE.sub(lambda m: f"{m.group(1)}=<redacted>", text)
-
-
-def tail(text: str, lines: int = 40, chars: int = 4000) -> str:
-    out = "\n".join(text.strip().splitlines()[-lines:])
-    return redact(out[-chars:])
+def tail(text: str, lines: int = 40) -> str:
+    return redaction.tail("\n".join(text.strip().splitlines()[-lines:]))
 
 
 def own_files(site: str) -> tuple:
@@ -295,6 +290,20 @@ def make_verify(root: Path):
     return verify
 
 
+def require_texts_found(root: Path, state: dict, editorial) -> None:
+    """A new suggestion that ends when a text is gone must find that text now, else it would count as done at once."""
+    verify = make_verify(root)
+    for item in editorial or []:
+        proposal = item.get("proposal") or {}
+        spec = proposal.get("verify") or {}
+        if "absent" not in spec or wl.find_editorial(state, wl.editorial_raw(item), proposal.get("current")):
+            continue
+        held, _ = verify(spec)
+        path = root / spec["file"]
+        if held or not path.is_file():
+            raise Failure('EDITORIAL_TEXT_NOT_FOUND', path=str(path), value=spec["absent"])
+
+
 def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None, editorial=None, applied=(), mode="audit",
              applied_info=None, hooks=None) -> dict:
     root = root.resolve()
@@ -308,6 +317,7 @@ def do_audit(root: Path, component: dict, *, npm=None, now=None, proposals=None,
             break                                          # do_apply already checked under the lock; re-validated at commit
         if not f or f["status"] != "approved":
             raise Failure('APPLIED_NOT_APPROVED', value=fid)
+    require_texts_found(root, state0, editorial)
     run = execute(root, component, npm, hooks)
     try:
         return _commit(root, component, run, sha0, now=now, proposals=proposals, editorial=editorial, applied=applied,
@@ -646,7 +656,6 @@ def configure(p):
     p.add_argument("--screenreader", action="store_true", help="browser: the person asked for the screen reader check")
     p.add_argument("--run", action="append", help="report: file with the output of an audit or apply of this call (repeatable)")
     p.add_argument("--browser-run", help="report: file with the output of `browser` of this call")
-    p.add_argument("--npm", help="path of the npm executable (default: PATH)")
 
 
 def read_json(path):
@@ -661,7 +670,7 @@ def run(context, args, language="en") -> dict:
     component = sites.resolve(sites.load(context, root), root, args.site, args.cwd, args.last)["component"]
     manifest.require_consistent(root, component)     # contradictions stop before build, report or worklist
     if args.command == "audit":
-        return do_audit(root, component, npm=args.npm, applied=tuple(args.applied),
+        return do_audit(root, component, applied=tuple(args.applied),
                         proposals=read_json(args.proposals) if args.proposals else None,
                         editorial=read_json(args.editorial) if args.editorial else None)
     if args.command == "propose":
@@ -684,7 +693,7 @@ def run(context, args, language="en") -> dict:
     if args.command == "apply":
         if not args.ids:
             raise Failure('ARGS_INVALID')
-        return do_apply(root, component, args.ids, npm=args.npm)
+        return do_apply(root, component, args.ids)
     return summarize(root, component)
 
 

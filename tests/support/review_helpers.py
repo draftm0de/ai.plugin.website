@@ -126,7 +126,10 @@ class AuditCase(unittest.TestCase):
         self.npm.write_text('#!/bin/sh\n[ "$1" = run ] || { echo "fake npm: refused $*" >> "$FAKE_NPM_LOG"; echo "fake npm: refused $*" >&2; exit 64; }\n'
                             'echo "$*" >> "$FAKE_NPM_LOG"\ns=$(echo "$2" | tr : -)\nexec sh "./fx/$s.sh"\n')
         self.npm.chmod(0o755)
-        patcher = mock.patch.dict(os.environ, {"FAKE_NPM_LOG": str(self.log)})
+        node = bin_dir / "node"
+        node.write_text("#!/bin/sh\necho v22.23.4\n")
+        node.chmod(0o755)
+        patcher = mock.patch.dict(os.environ, {"FAKE_NPM_LOG": str(self.log), "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.site = site

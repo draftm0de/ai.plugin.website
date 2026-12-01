@@ -101,6 +101,7 @@ class EditCase(unittest.TestCase):
         self.tmpdir = Path(tempfile.mkdtemp()).resolve()      # TMPDIR of the helper: the backup area lives here
         self.addCleanup(shutil.rmtree, self.tmpdir, True)
         self.env = clean_env(TMPDIR=str(self.tmpdir), FAKE_NPM_LOG=str(self.tmpdir / "npm.log"))
+        self.env["PATH"] = f"{self.tmpdir / 'bin'}{os.pathsep}{self.env['PATH']}"
         bin_dir = self.tmpdir / "bin"
         bin_dir.mkdir()
         self.npm = bin_dir / "npm"
@@ -153,8 +154,16 @@ class EditCase(unittest.TestCase):
     def replace(self, state, find, new):
         return self.edit("replace", "--state", state, "--find", find, "--replace", new)
 
+    def env_with_npm(self, npm):
+        """The environment in which `npm` on PATH is the given script; a missing one means no npm anywhere on PATH."""
+        folder = Path(tempfile.mkdtemp(dir=self.tmpdir, prefix="npm-"))
+        if not Path(npm).exists():
+            return {**self.env, "PATH": str(folder)}
+        os.symlink(npm, folder / "npm")
+        return {**self.env, "PATH": f"{folder}{os.pathsep}{self.env['PATH']}"}
+
     def check(self, state, npm=None):
-        return self.edit("check", "--state", state, "--npm", str(npm or self.npm))
+        return self.edit("check", "--state", state, env=self.env_with_npm(npm) if npm else None)
 
     def finish(self, state, visual=False):
         return self.edit("finish", "--state", state, *(["--visual-done"] if visual else []))

@@ -140,7 +140,9 @@ Status: confirmed
 Acceptance: Exit 0 bedeutet Erfolg, 1 STOP (Meldung im Standard-Layout nach `docs/standards/messages.md`: auf stderr oder als Feld `message` eines Ergebnisses), 2 ASK; „bestanden“, „gebaut“ oder „bereit“ wird nur gemeldet, wenn die Prüfung in diesem Aufruf lief und mit 0 endete (nicht gelaufene Schritte erscheinen als nicht gelaufen, nie als bestanden); Dateisystem- und Prozessfehler enden als Meldung im Standard-Layout statt Traceback; keine Geheimnisse in Dateien, Kommandozeilen, Berichten oder Ausgaben: Prüfausgaben werden als Textende (2000 Zeichen) wiedergegeben, bekannte Geheimnisfelder (Namen mit TOKEN, SECRET, PASSWORD, PASSWD, API_KEY, AUTH, auch `Authorization`/`Proxy-Authorization`) werden vor der Kürzung geschwärzt (quotierte Werte vollständig, andere Werte samt Schema bis Zeilenende); das ist eine Musterliste, keine vollständige Erkennung.
 Source: skills/_shared/scripts/site_common/errors.py
 Source: skills/_shared/scripts/website_messages.py
+Source: skills/_shared/scripts/site_common/redact.py
 Test: tests/contracts/test_messages.py
+Test: tests/integration/shared/test_redaction.py
 Test: tests/integration/shared/test_shared_messages.py
 Test: tests/unit/shared/test_sites.py
 Test: tests/integration/shared/test_which_site_entry.py
@@ -331,6 +333,7 @@ Test: tests/integration/preview/test_side_effects_and_copy.py
 Test: tests/unit/preview/test_launch.py
 Test: tests/unit/preview/test_launch_links.py
 Test: tests/integration/preview/test_state_area_and_launch_links.py
+Test: tests/integration/preview/test_state_inside.py
 Test: tests/native/website/test_real_tools.py
 
 ## R11: preview – Seitenprüfung und Zuständigkeit

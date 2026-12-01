@@ -1,11 +1,15 @@
 """edit: begin, write and replace. Only the start page changes; hash-guarded atomic writes; conflicts never overwrite; foreign
 work survives; line endings are not normalised. Temporary projects, throw-away git repositories."""
+import io
+import io
 import json
 import os
 import shutil
 import stat
 import subprocess
 import sys
+from contextlib import redirect_stdout
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -15,6 +19,82 @@ from tests.support.edit_helpers import EditCase, GOOD, delta, git, sha, tree
 import edit as edit_mod  # noqa: E402
 
 NEW = GOOD.replace("Training twice a week.", "Training three times a week.")
+
+
+class ChangeWhileWriting(EditCase):
+    """K1/R15: a change made while `write` runs, after its first look at the page, is never written over."""
+
+    FOREIGN = GOOD.replace("Sundays", "Mondays")
+
+    def write_in_process(self, state):
+        content = self.tmpdir / "content.astro"
+        content.write_text(NEW)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(edit_mod.tempfile, "tempdir", str(self.tmpdir)), redirect_stdout(out):
+            code = edit_mod.main(["write", "--state", state, "--content-file", str(content)])
+        return code, out.getvalue()
+
+    def test_a_change_after_the_first_check_is_kept(self):
+        state = self.begin()
+        real = edit_mod.assert_base
+
+        def then_changed(*args, **kwargs):
+            real(*args, **kwargs)
+            self.index.write_text(self.FOREIGN)
+        with mock.patch.object(edit_mod, "assert_base", then_changed):
+            code, out = self.write_in_process(state)
+        self.assertEqual((code, json.loads(out)["state"], self.index.read_text()), (1, "conflict", self.FOREIGN), out)
+
+    def test_a_change_right_before_the_swap_is_kept(self):
+        state = self.begin()
+        real = edit_mod.os.chmod
+
+        def then_changed(path, mode):
+            real(path, mode)
+            if Path(path).name.startswith(".edit-"):
+                self.index.write_text(self.FOREIGN)
+        with mock.patch.object(edit_mod.os, "chmod", then_changed):
+            code, out = self.write_in_process(state)
+        self.assertEqual((code, json.loads(out)["state"], self.index.read_text()), (1, "conflict", self.FOREIGN), out)
+        self.assertEqual(list(self.index.parent.glob(".edit-*")), [])
+
+
+class ChangeWhileWriting(EditCase):
+    """K1/R15: a change made while `write` runs, after its first look at the page, is never written over."""
+
+    FOREIGN = GOOD.replace("Sundays", "Mondays")
+
+    def write_in_process(self, state):
+        content = self.tmpdir / "content.astro"
+        content.write_text(NEW)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, self.env), mock.patch.object(edit_mod.tempfile, "tempdir", str(self.tmpdir)), redirect_stdout(out):
+            code = edit_mod.main(["write", "--state", state, "--content-file", str(content)])
+        return code, out.getvalue()
+
+    def test_a_change_after_the_first_check_is_kept(self):
+        state = self.begin()
+        real = edit_mod.assert_base
+
+        def then_changed(*args, **kwargs):
+            real(*args, **kwargs)
+            self.index.write_text(self.FOREIGN)
+        with mock.patch.object(edit_mod, "assert_base", then_changed):
+            code, out = self.write_in_process(state)
+        self.assertEqual((code, json.loads(out)["state"], self.index.read_text()), (1, "conflict", self.FOREIGN), out)
+
+    def test_a_change_right_before_the_swap_is_kept(self):
+        state = self.begin()
+        real = edit_mod.os.chmod
+
+        def then_changed(path, mode):
+            real(path, mode)
+            if Path(path).name.startswith(".edit-"):
+                self.index.write_text(self.FOREIGN)
+        with mock.patch.object(edit_mod.os, "chmod", then_changed):
+            code, out = self.write_in_process(state)
+        self.assertEqual((code, json.loads(out)["state"], self.index.read_text()), (1, "conflict", self.FOREIGN), out)
+        self.assertEqual(list(self.index.parent.glob(".edit-*")), [])
 
 
 class AllowedChange(EditCase):

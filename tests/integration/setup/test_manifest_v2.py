@@ -34,8 +34,10 @@ def manifest(root):
     return h.manifest_of(root)["components"][0]
 
 
-def run(script, *args, state=None):
+def run(script, *args, state=None, path=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    if path:
+        env["PATH"] = path                       # no real tool can be started
     if state:
         env["WEBSITE_MANAGER_STATE_DIR"] = str(state)
     done = subprocess.run([sys.executable, "-I", "-B", str(script), *args], capture_output=True, text=True, env=env, timeout=60)
@@ -46,7 +48,7 @@ ENTRIES = {
     "resolver": lambda root, state: run(RESOLVER, "--root", str(root)),
     "preview": lambda root, state: run(PREVIEW, "--root", str(root)),
     "control-start": lambda root, state: run(CONTROL, "start", "--root", str(root), "--timeout", "3", state=state),
-    "review": lambda root, state: run(AUDIT, "audit", "--root", str(root), "--npm", "/nonexistent/npm"),
+    "review": lambda root, state: run(AUDIT, "audit", "--root", str(root), path="/nonexistent"),
     "edit": lambda root, state: run(EDIT, "preflight", "--root", str(root)),
     "setup-verify": lambda root, state: run(SETUP, "verify", "physio-wien", "--root", str(root)),
 }

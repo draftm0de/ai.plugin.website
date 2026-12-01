@@ -41,13 +41,13 @@ class IsolatedCopy(h.AuditCase):
         copy_before = tree_snapshot(self.copy)
         proposals = self.elsewhere / "proposals.json"
         proposals.write_text(json.dumps({"seo.description-too-short|/a.html|": self.proposal_for(h.GOOD_A)}))
-        code, first = self.call("audit", "--root", str(self.root), "--npm", str(self.npm), "--proposals", str(proposals))
+        code, first = self.call("audit", "--root", str(self.root), "--proposals", str(proposals))
         self.assertEqual((code, first["status"]), (0, "clean-with-warnings"), first)
         code, out = self.call("decide", "SEO-001", "--status", "approved", "--root", str(self.root))
         self.assertEqual(code, 0, out)
         code, shown = self.call("show", "--root", str(self.root))
         self.assertEqual((code, [f["status"] for f in shown["open"]]), (0, ["approved", "proposed"]), shown)
-        code, applied = self.call("apply", "SEO-001", "--root", str(self.root), "--npm", str(self.npm))
+        code, applied = self.call("apply", "SEO-001", "--root", str(self.root))
         self.assertEqual((code, applied["status"], applied["changes"]["resolved"]), (0, "clean-with-warnings", ["SEO-001"]), applied)
         self.assertEqual([p["description"] for p in json.loads((self.site / "src" / "content.json").read_text())], [h.LONG, h.GOOD_A, h.SHORT_B])
         self.assertEqual(self.npm_calls(), ["run build", "run seo:check", "run a11y:check"] * 2)
@@ -58,7 +58,7 @@ class IsolatedCopy(h.AuditCase):
     def test_the_website_project_as_working_directory_works_without_root_argument(self):
         code, out = self.call("show", cwd=self.root)
         self.assertEqual((code, out["worklist"]), (0, None), out)
-        code, out = self.call("audit", "--npm", str(self.npm), cwd=self.root)
+        code, out = self.call("audit", cwd=self.root)
         self.assertEqual(code, 0, out)
 
     def test_the_shared_resolver_is_called_from_the_copy_too(self):
@@ -79,7 +79,7 @@ class IsolatedCopy(h.AuditCase):
     def test_the_plugin_schema_comes_from_the_copy_and_a_missing_one_stops_before_any_side_effect(self):
         (self.copy / "skills" / "_shared" / "resources" / "website.schema.json").unlink()
         before = tree_snapshot(self.root)
-        for argv in (("audit", "--root", str(self.root), "--npm", str(self.npm)), ("show", "--root", str(self.root))):
+        for argv in (("audit", "--root", str(self.root)), ("show", "--root", str(self.root))):
             code, out = self.call(*argv)
             self.assertEqual(code, 1, out)
             self.assertTrue(out.startswith("The review action could not be completed, because the plugin installation is incomplete: "), out)

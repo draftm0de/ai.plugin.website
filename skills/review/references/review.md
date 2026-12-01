@@ -25,10 +25,10 @@ Finding statuses are exactly `proposed`, `approved`, `deferred`, `wont-do`.
 
 ## 3. Inputs, prerequisites
 
-- `audit.py audit|propose|decide|apply|show [IDs] [--site] [--cwd] [--last] [--root] [--status] [--reason] [--change] [--proposals FILE] [--editorial FILE] [--applied IDs] [--npm PATH]`. The working directory (or `--root`) is the website project; the project is never searched for elsewhere.
+- `audit.py audit|propose|decide|apply|show [IDs] [--site] [--cwd] [--last] [--root] [--status] [--reason] [--change] [--proposals FILE] [--editorial FILE] [--applied IDs]`. The working directory (or `--root`) is the website project; the project is never searched for elsewhere.
 - Site: the shared resolver (named > working directory > only site > last used with confirmation > ask). The skill additionally runs `_shared/scripts/which_site.py` first with `--require-rules`: it stops with the finished message when `rules/seo.md` or `rules/accessibility.md` is missing. **The driver `audit.py` itself does not check them**, so the resolver call stays first.
 - The manifest `.project/specs/website.json` is validated against the plugin's own schema before anything else: an invalid manifest or a removed type or field is a stop with the cause before a build, work list or lock exists.
-- Prerequisites of an audit and of `apply`: `npm` and Node 22.23.4 or newer (unless `--npm` names a tool); in the site folder `package.json` with a `build` script, `node_modules/` and `package-lock.json`; `dist/`, `node_modules/` and `.astro/` are git-ignored. A gap is reported (`incomplete`, a stop for `apply`) with the step for the person (for example `npm ci` in the site folder). **Nothing is ever installed**, not in the project and not in a copy; this holds for `apply` too.
+- Prerequisites of an audit and of `apply`: `npm` and Node 22.23.4 or newer; in the site folder `package.json` with a `build` script, `node_modules/` and `package-lock.json`; `dist/`, `node_modules/` and `.astro/` are git-ignored. A gap is reported (`incomplete`, a stop for `apply`) with the step for the person (for example `npm ci` in the site folder). **Nothing is ever installed**, not in the project and not in a copy; this holds for `apply` too.
 - Brand rules (`.project/brand/`) and the site's rules (`<site>/rules/seo.md`, `accessibility.md`) are read before writing any proposed text.
 
 ## 4. Side effects

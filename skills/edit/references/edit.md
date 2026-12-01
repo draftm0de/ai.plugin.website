@@ -30,7 +30,7 @@ Vocabulary: **available** = present in this plugin's runtime; **not available** 
 | `begin --root R --site S` | Resolves the site (`S` must be its exact name), repeats the prerequisite check, then opens a session (section 5). |
 | `write --state F --content-file C` | Replaces the target with the bytes of `C`. |
 | `replace --state F --find T --replace N` | Replaces the one occurrence of `T`; other occurrence counts, an empty `T` or a non-UTF-8 argument stop without writing. Works on bytes: only the named bytes change, line endings and everything else stay. |
-| `check --state F [--npm P]` | Section 7. `--npm` exists for the tests; the skill never passes it. |
+| `check --state F` | Section 7. |
 | `diff --state F` | Original against the current file, only while the file is what this run wrote. |
 | `finish --state F [--visual-done] [--visual-substitute T]... [--visual-not-done T]...` | Section 8. |
 
