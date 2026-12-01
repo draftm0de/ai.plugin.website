@@ -146,7 +146,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_reports_before_it_asks_and_writes_the_browser_summary(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        for needle in ("Report first:", "never ask in the turn that produced the report", "is your answer of this run: write it as your final answer and end your turn there", "Only after the person says yes", "never a full address"):
+        for needle in ("Report first:", "never ask in the turn that produced the report", "is your answer of this run: write it as your final answer and end your turn there", "Only after the person says yes", "Answer buttons:", "A question for a fact gets no buttons", "(`set-domain`)", "never a full address"):
             self.assertIn(needle, text)
 
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):

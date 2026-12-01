@@ -1090,7 +1090,7 @@ BROWSER_SUMMARY = {
                     "zoom": "The pages stay usable when enlarged a lot", "screenreader": "Buttons and links have names a reading program can say"},
            "bad": {"contrast": "Some text is hard to read", "keyboard": "Not everything works well without a mouse",
                    "zoom": "Something breaks when the page is enlarged a lot", "screenreader": "A reading program cannot name everything"},
-           "see": "see above", "unmeasured": "I could not measure everywhere how easy the text is to read: {pages}.",
+           "see": "see above", "unmeasured": "I could not measure for all text how easy it is to read. Please look at this yourself: {pages}.",
            "open": "Not checked: {items}.", "what": {"contrast": "readability", "keyboard": "use without a mouse",
                                                   "zoom": "enlarging", "screenreader": "reading program"},
            "only": "only {scheme} seen"},
@@ -1100,7 +1100,7 @@ BROWSER_SUMMARY = {
                     "zoom": "Die Seiten bleiben auch stark vergr\u00f6\u00dfert benutzbar", "screenreader": "Kn\u00f6pfe und Links haben Namen, die ein Vorleseprogramm sagen kann"},
            "bad": {"contrast": "Manche Schrift ist schwer lesbar", "keyboard": "Ohne Maus klappt nicht alles",
                    "zoom": "Stark vergr\u00f6\u00dfert passt etwas nicht", "screenreader": "Ein Vorleseprogramm kann nicht alles benennen"},
-           "see": "siehe oben", "unmeasured": "Nicht \u00fcberall konnte ich messen, wie gut die Schrift lesbar ist: {pages}.",
+           "see": "siehe oben", "unmeasured": "Nicht bei jeder Schrift konnte ich messen, ob sie gut lesbar ist. Schau dir das bitte selbst an: {pages}.",
            "open": "Nicht gepr\u00fcft: {items}.", "what": {"contrast": "Lesbarkeit", "keyboard": "Bedienung ohne Maus",
                                                       "zoom": "Vergr\u00f6\u00dfern", "screenreader": "Vorleseprogramm"},
            "only": "nur {scheme} gesehen"},
@@ -1115,13 +1115,15 @@ def page_name(language, url) -> str:
 def browser_summary(language, checked, not_checked, half, found, unmeasured) -> str:
     t = BROWSER_SUMMARY[pick_language(language)]
     names = lambda pages: ", ".join(page_name(language, p) for p in pages)
+    blind = list(dict.fromkeys(item.split(" ", 1)[0] for item in unmeasured))
     lines = []
     for check, pages in checked.items():
+        if check == "contrast" and not found.get(check):       # "easy to read" only where every text was measured
+            pages = [page for page in pages if page not in blind]
         if pages:
             word = f"{t['bad'][check]}, {t['see']}" if found.get(check) else t["good"][check]
             lines.append(f"- {word} ({names(pages)}).")
-    lines = [t["head"], *lines] if lines else [t["none"]]
-    blind = list(dict.fromkeys(item.split(" ", 1)[0] for item in unmeasured))
+    lines = [t["head"], *lines] if any(checked.values()) else [t["none"]]
     if blind:
         lines.append(t["unmeasured"].format(pages=names(blind)))
     missing = []
