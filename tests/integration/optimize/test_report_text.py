@@ -41,7 +41,7 @@ class Report(h.AuditCase):
         code, text = self.cli("report", "--run", str(run), "--browser-run", str(seen), "--language", "de")
         self.assertEqual((code, self.stored()), (0, before), text)
         for needle in ("**Deine Website wurde geprüft.", "**Offen**", "**Einleitung | doppelt (Startseite)** (neu). Kürzen.", "**Im Browser angesehen, hell und dunkel**",
-                       "- Die Schrift ist gut lesbar (Startseite).", "**Was ich nicht geprüft habe**", "- ob deine Texte stimmen", "- ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert", "Soll ich das Vorleseprogramm prüfen"):
+                       "- Die Schrift ist gut lesbar (Startseite).", "**Was ich nicht geprüft habe**", "- ob deine Angaben wahr sind", "- ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert", "Soll ich das Vorleseprogramm prüfen"):
             self.assertIn(needle, text)
         for finding in self.state()["findings"]:
             self.assertNotIn(finding["id"], text)
@@ -102,6 +102,10 @@ class Report(h.AuditCase):
         self.assertEqual(sorted(editorial), [(False, "proposed"), (True, "wont-do")])
         text = run_report.render("de", self.state(), [{"site": "fx.test"}], None, "website-manager")
         self.assertIn("- **Telefonnummer fehlt**", text)
+        self.assertIn("**Vorschl\u00e4ge \u2013 du entscheidest**\n- **Telefonnummer fehlt**", text)
+        seen = {"summary": "", "unchecked": ["ob jede Schrift gut lesbar ist (nicht messbar auf: Startseite)"]}
+        self.assertIn("**Was ich nicht gepr\u00fcft habe**\n- ob deine Angaben wahr sind\n- ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt\n- ob jede Schrift gut lesbar ist (nicht messbar auf: Startseite)\n\n",
+                      run_report.render("de", self.state(), [{"site": "fx.test"}], seen, "website-manager"))
         read = [{"site": "fx.test", "texts_read": True}]
         self.assertIn("Fehler habe ich keine gefunden.", run_report.render("de", self.state(), read, None, "website-manager"))
         spelling = {"id": "ED-902", "family": "editorial", "criterion": "editorial.spelling", "status": "wont-do", "title": "Tippfehler", "location": "/", "proposal": {}}

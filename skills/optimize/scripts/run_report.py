@@ -83,6 +83,7 @@ FACT = {
 MISSING = ("Auf der {page} fehlen noch:", "Still missing on the {page}:")
 MARK_RE = re.compile(r"[\s:\u2013-]*\b(offene Angabe|open fact)\W*$", re.I)
 ALSO = ("Au\u00dferdem:", "Also:")
+SUGGESTIONS = ("**Vorschl\u00e4ge \u2013 du entscheidest**", "**Suggestions \u2013 you decide**")
 ASK_FACTS = ("**Welche dieser Angaben kannst du mir nennen?** Schreib einfach, was du hast; der Rest bleibt offen.",
              "**Which of these details can you tell me?** Just write what you have; the rest stays open.")
 
@@ -116,7 +117,7 @@ TEXT = {
         "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
         "no_browser": "I did not look at your pages in the browser this time.",
         "go_one": "**Shall we go through the open point?**", "go_many": "**Shall we go through the open points?**",
-        "manual": ("**What I have not checked**", "whether your texts are correct",
+        "manual": ("**What I have not checked**", "whether what you state is true",
                    "whether text on pictures is readable, picture descriptions fit and the site feels good to use"),
         "unheard": "whether your site works with a reading program (screen reader)",
     },
@@ -131,7 +132,7 @@ TEXT = {
         "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
         "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
         "go_one": "**Wollen wir den offenen Punkt durchgehen?**", "go_many": "**Wollen wir die offenen Punkte durchgehen?**",
-        "manual": ("**Was ich nicht gepr\u00fcft habe**", "ob deine Texte stimmen",
+        "manual": ("**Was ich nicht gepr\u00fcft habe**", "ob deine Angaben wahr sind",
                    "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt"),
         "unheard": "ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert",
     },
@@ -211,13 +212,16 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     verdict = t[status] if status in ("errors", "incomplete", "readonly-violated") else \
         t["fine"] if not count else t["one"] if count == 1 else t["many"].format(n=count)
     blocks = [t["head"].format(verdict=verdict)]
-    points = [_item(f, code, new) for f in now]
+    ideas = [f for f in now if f["criterion"] == "editorial.missing"]      # judgement the person may simply turn down
+    points = [_item(f, code, new) for f in now if f not in ideas]
     if open_facts:
         blocks += [t["open"], *open_facts]
         if points:
             blocks.append("\n".join([ALSO[nth], *points]))
     elif points:
         blocks.append("\n".join([t["open"], *points]))
+    if ideas:
+        blocks.append("\n".join([SUGGESTIONS[nth], *(_item(f, code, new) for f in ideas)]))
     if later:
         blocks.append("\n".join([t["later"], *(_item(f, code, new) for f in later)]))
     still = {f["id"] for f in findings}
@@ -237,10 +241,13 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     found = next((run["external"] for run in reversed(runs) if "external" in run), None)
     if found is not None:                                      # only what a built page was read for (R49)
         blocks.append(external_block(found, code))
-    blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
+    seen = browser_run["summary"] if browser_run else t["no_browser"]
+    if seen:
+        blocks.append(seen)
     head, *unchecked = t["manual"]
     unheard = not browser_run or "on_request" in browser_run
-    blocks.append("\n".join([head, *(f"- {p}" for p in [*unchecked, *([t["unheard"]] if unheard else [])])]))
+    unchecked = [*unchecked, *(browser_run.get("unchecked", []) if browser_run else []), *([t["unheard"]] if unheard else [])]
+    blocks.append("\n".join([head, *(f"- {p}" for p in unchecked)]))
     if unheard:
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     # the answer ends here and the choice comes in the next one; not again right after implementing
