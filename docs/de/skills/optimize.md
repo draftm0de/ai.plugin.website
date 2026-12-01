@@ -39,7 +39,7 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 ### Befunde
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
-- Bei jedem Lauf liest Claude deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft.
+- Bei jedem Lauf liest Claude deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Claude schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir.
 - Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an.
 - Zeigt deine Website noch Platzhalter, nennt der Bericht jeden als offen und fragt nach den Angaben.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.

@@ -90,6 +90,20 @@ class Report(h.AuditCase):
         done = run_report.render("de", self.state(), [dict(json.loads(run.read_text()), rechecked=["ED-001"])], None, "website-manager")
         self.assertNotIn("nicht gelesen", done)
 
+    def test_a_rejected_missing_detail_stays_rejected_whatever_it_is_called_next_time(self):
+        entry = {"criterion": "editorial.missing", "location": "(site)", "detail": "opening-hours", "title": "\u00d6ffnungszeiten fehlen",
+                 "evidence": "read", "proposal": {"summary": "Besucher wollen wissen, wann jemand da ist"}}
+        self.audit(editorial=[entry])
+        first = next(f for f in self.state()["findings"] if f["family"] == "editorial")
+        self.decide([first["id"]], "wont-do")
+        again = dict(entry, title="Wann ist ge\u00f6ffnet?", proposal={"summary": "Anders gesagt"})
+        self.audit(minutes=2, editorial=[again, dict(entry, detail="phone", title="Telefonnummer fehlt")])
+        editorial = [(f["id"] == first["id"], f["status"]) for f in self.state()["findings"] if f["family"] == "editorial"]
+        self.assertEqual(sorted(editorial), [(False, "proposed"), (True, "wont-do")])
+        text = run_report.render("de", self.state(), [{"site": "fx.test"}], None, "website-manager")
+        self.assertIn("- **Telefonnummer fehlt**", text)
+        self.assertNotIn("\u00d6ffnungszeiten", text)
+
     def test_placeholders_a_visitor_sees_are_open_and_the_facts_are_asked_for(self):
         page = self.tmp / "dist"
         page.mkdir()

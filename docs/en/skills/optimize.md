@@ -39,7 +39,7 @@ A decision changes only at your explicit request. An approval covers exactly the
 ### Findings
 
 - Technical errors, warnings and editorial recommendations stay separate.
-- Every run, Claude reads your texts: tone, clarity, contradictions and spelling. What it notices is a suggestion you decide on. Whether a statement is true is not checked.
+- Every run, Claude reads your texts: tone, clarity, contradictions and spelling. What it notices is a suggestion you decide on. Whether a statement is true is not checked. Claude also suggests details visitors usually expect and do not find, such as opening hours; the details themselves come from you.
 - The report names what your website loads from other providers and whether it stores something in the browser. It does not decide whether you need a cookie banner and creates none.
 - If your website still shows placeholders, the report lists each as open and asks for the details.
 - IDs stay stable, decisions are kept across runs.
