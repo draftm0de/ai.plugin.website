@@ -1,20 +1,20 @@
-# :optimize
+# :review
 
-**Deutsch** | [English](../../en/skills/optimize.md)
+**Deutsch** | [English](../../en/skills/review.md)
 
 [Start](../../../README.md) · [Installation](../installation.md) · [Skills](../skills.md) · [Begriffe](../concepts.md) · [Entwicklung](../development.md) · [Gemeinsame Dateien](../files.md)
 
 ## Beschreibung
 
-Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit einer Website auf Basis von Prüfbefunden. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
+Prüft eine Website: Auffindbarkeit in Suchmaschinen (SEO), Barrierefreiheit, Texte, fehlende Angaben und was sie speichert oder von fremden Anbietern lädt. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
 
 ## Ablauf
 
-Aufruf: `/website-manager:optimize` (Codex: `$website-manager:optimize`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
+Aufruf: `/website-manager:review` (Codex: `$website-manager:review`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
 
-1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „optimiere“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
+1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Ein Aufruf nur mit „prüfe“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
 2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung und 200 % Zoom. Gefundenes sind normale Befunde. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
-   Die Screenreader-Prüfung läuft nur, wenn du sie verlangst: `/website-manager:optimize <site> screenreader`. Selbst anhören: Seite mit [`preview`](preview.md) öffnen, dann VoiceOver (macOS `Cmd+F5`) oder die Windows-Sprachausgabe (`Strg+Windows+Eingabe`) starten.
+   Die Screenreader-Prüfung läuft nur, wenn du sie verlangst: `/website-manager:review <site> screenreader`. Selbst anhören: Seite mit [`preview`](preview.md) öffnen, dann VoiceOver (macOS `Cmd+F5`) oder die Windows-Sprachausgabe (`Strg+Windows+Eingabe`) starten.
 3. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Der Bericht endet mit der Frage, ob ihr die offenen Punkte durchgehen wollt (zum Anklicken, wo die Oberfläche das kann; fehlt nur deine Internetadresse, fragt er direkt danach). Nach deinem Ja fragt er je Befund einmal, ob er ihn umsetzen, offen lassen oder nie umsetzen soll, zum Anklicken, wo die Oberfläche das kann. Ohne Antwort bleibt der Befund offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
 4. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
 
@@ -64,7 +64,7 @@ GEO, Lighthouse, Linkgraph-Prüfung, getrennte Abhängigkeitskopie, Live-Crawlin
 
 Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
-> **Du:** `/website-manager:optimize` demo.example
+> **Du:** `/website-manager:review` demo.example
 >
 > **Assistent:** Es gibt keine Fehler, aber Warnungen. SEO-001: Die Beschreibung der Startseite ist zu kurz; ein Vorschlag liegt vor. Gibst du SEO-001 frei?
 

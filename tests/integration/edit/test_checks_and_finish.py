@@ -236,7 +236,7 @@ class EvidenceBinding(EditCase):
 
 class JudgementIsNotEvidencedHere(EditCase):
     def test_only_the_helper_level_guarantee_for_judgement_cases_is_tested(self):
-        """Fit, missing facts, supplied instructions, optimize routing, demonstration placeholders and every real visual inspection
+        """Fit, missing facts, supplied instructions, review routing, demonstration placeholders and every real visual inspection
         need a model or a host. Here exists only the helper-level guarantee that preflight alone writes nothing."""
         before = self.snap()
         self.preflight()

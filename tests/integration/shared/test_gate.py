@@ -11,7 +11,7 @@ from pathlib import Path
 from tests.support import projects as P
 
 GATE = P.SHARED / "scripts" / "gate.py"
-WRITING = ("brief", "design", "preview", "edit", "optimize")
+WRITING = ("brief", "design", "preview", "edit", "review")
 
 
 class GateCase(unittest.TestCase):
@@ -122,7 +122,7 @@ class UnsupportedState(GateCase):
         root = self.project({"version": 2, "components": [P.component("alpha.example", domain="alpha.example")]})
         (root / "sites" / "alpha.example" / "astro.config.mjs").write_text(
             "export default defineConfig({ site: 'https://other.example' });\n")
-        self.assertIn("contradicts the website list", self.stopped(root, skill="optimize"))
+        self.assertIn("contradicts the website list", self.stopped(root, skill="review"))
 
     def test_a_call_without_the_skill_is_rejected(self):
         root = self.project()

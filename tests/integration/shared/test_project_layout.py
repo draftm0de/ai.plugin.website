@@ -37,7 +37,7 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual([p.name for p in folder.iterdir()], ["optimize.json"])
         document = json.loads((folder / "optimize.json").read_text())
         self.assertEqual((document["site"], document["findings"], document["last_run"]), (SITE, [], None))
-        code, out = self.run_script("optimize/scripts/audit.py", "show", "--site", SITE)
+        code, out = self.run_script("review/scripts/audit.py", "show", "--site", SITE)
         self.assertEqual(code, 0, out)                                    # the created file is the current format
         self.assertNotIn("optimize.json", (self.root / ".project" / "specs" / "website.managed.json").read_text())
         code, out = self.create()
@@ -59,7 +59,7 @@ class LayoutTests(unittest.TestCase):
         (earlier / "brief.json").write_text("{}")
         before = self.tree()
         calls = (("_shared/scripts/gate.py", SITE, "--skill", "brief"), ("_shared/scripts/which_site.py", SITE),
-                 ("_shared/scripts/flow.py", "status", "--site", SITE), ("optimize/scripts/audit.py", "show", "--site", SITE),
+                 ("_shared/scripts/flow.py", "status", "--site", SITE), ("review/scripts/audit.py", "show", "--site", SITE),
                  ("preview/scripts/control.py", "status", SITE), ("setup/scripts/site_setup.py", "create", SITE, "--type", "astro-static", "--json"),
                  ("setup/scripts/site_setup.py", "verify", SITE, "--json"))
         for call in calls:
@@ -71,12 +71,12 @@ class LayoutTests(unittest.TestCase):
     def test_earlier_reports_stop_nothing(self):
         reports = self.root / ".project" / "reports" / SITE
         reports.mkdir(parents=True)
-        (reports / "optimize.md").write_text("old")
+        (reports / "review.md").write_text("old")
         code, out = self.create()
         self.assertEqual(code, 0, out)
-        code, out = self.run_script("_shared/scripts/gate.py", SITE, "--skill", "optimize")
+        code, out = self.run_script("_shared/scripts/gate.py", SITE, "--skill", "review")
         self.assertEqual(code, 0, out)
-        self.assertEqual((reports / "optimize.md").read_text(), "old")
+        self.assertEqual((reports / "review.md").read_text(), "old")
 
 
 if __name__ == "__main__":

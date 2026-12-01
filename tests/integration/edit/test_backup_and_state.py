@@ -165,7 +165,7 @@ class ProtectedProjectFiles(EditCase):
     def test_e15_e18_reports_ownership_record_and_protected_files_stay_untouched(self):
         rep = self.root / ".project" / "reports" / self.DOMAIN
         rep.mkdir(parents=True)
-        (rep / "optimize.md").write_text("<!-- SEO-001 proposed -->\nSEO-002 proposed\n")
+        (rep / "review.md").write_text("<!-- SEO-001 proposed -->\nSEO-002 proposed\n")
         git(self.root, "add", "-A")
         git(self.root, "commit", "-qm", "reports")
         before = self.snap()
@@ -179,7 +179,7 @@ class ProtectedProjectFiles(EditCase):
         self.finish(st, visual=True)
         self.assertEqual(delta(before, self.snap()), {f"{self.rel}/src/pages/index.astro"})
         self.assertEqual((sha(managed), sha(schema), sha(manifest)), (h_managed, h_schema, h_manifest))
-        self.assertIn("SEO-001 proposed", (rep / "optimize.md").read_text())
+        self.assertIn("SEO-001 proposed", (rep / "review.md").read_text())
         for rel in PROTECTED:
             self.assertEqual(sha(self.site / rel), before[f"{self.rel}/{rel}"], rel)
         self.assertFalse((self.root / ".claude").exists())

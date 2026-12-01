@@ -33,7 +33,7 @@ class IsolatedCopyTests(unittest.TestCase):
         (self.shared / "resources" / "website.schema.json").unlink()
         code, out = run(self.entry, "first", "--root", str(self.project))
         self.assertEqual(code, 1, out)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because the plugin installation is incomplete: "), out)
+        self.assertTrue(out.startswith("The review action could not be completed, because the plugin installation is incomplete: "), out)
         self.assertIn(str(self.shared / "resources"), out)
         self.assertIn("incomplete", out)
 
@@ -62,7 +62,7 @@ class IsolatedCopyTests(unittest.TestCase):
         self.assertEqual(len(json.loads(out)["options"]), 2)
         code, out = run(self.entry, "nope", "--root", str(self.project))
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because no website matches nope;"), out)
+        self.assertTrue(out.startswith("The review action could not be completed, because no website matches nope;"), out)
         (self.project / "sites" / "alpha.example").rmdir()
         code, out = run(self.entry, "alpha", "--root", str(self.project))
         self.assertEqual((code, "the website folder" in out and "does not exist" in out), (1, True))
@@ -80,7 +80,7 @@ class IsolatedCopyTests(unittest.TestCase):
         both = f"{rules / 'accessibility.md'}, {rules / 'seo.md'}"
         code, out = run(self.entry, "first", "--root", str(self.project), "--require-rules", "--language", "de")
         self.assertEqual(code, 1, out)
-        self.assertTrue(out.startswith("Die Aktion optimize konnte nicht abgeschlossen werden, weil verbindliche Regeln der Website fehlen: "), out)
+        self.assertTrue(out.startswith("Die Aktion review konnte nicht abgeschlossen werden, weil verbindliche Regeln der Website fehlen: "), out)
         self.assertIn(both, out)
         self.assertIn("Bitte stelle sie entweder", out)
         self.assertNotIn(":setup", out)                       # setup does not write them again

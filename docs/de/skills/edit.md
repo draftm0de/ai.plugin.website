@@ -31,7 +31,7 @@ Ein Temp-Ordner (`TMPDIR`) innerhalb von Projekt oder Plugin und symbolische Lin
 
 ### Nicht verfügbar
 
-Blog, weitere Seiten, Formulare, neue Sites (das ist [`setup`](setup.md)), Änderungen an Regeln, Manifest, `package.json` oder Lockfile, Installation, Commit, Veröffentlichung. Ein Auftrag mit einer Befund-ID (zum Beispiel SEO-001) läuft über [`optimize`](optimize.md).
+Blog, weitere Seiten, Formulare, neue Sites (das ist [`setup`](setup.md)), Änderungen an Regeln, Manifest, `package.json` oder Lockfile, Installation, Commit, Veröffentlichung. Ein Auftrag mit einer Befund-ID (zum Beispiel SEO-001) läuft über [`review`](review.md).
 
 ### Grenzen
 

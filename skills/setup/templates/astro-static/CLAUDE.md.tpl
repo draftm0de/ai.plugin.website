@@ -15,7 +15,7 @@ Run inside this folder:
 ## Binding rules
 - **Brand:** if the repository has `.project/brand/` (voice, colors, image style for all channels), read it before writing any text; the rules below apply on top.
 - **Accessibility:** `rules/accessibility.md` applies to every page, section, component and image, whoever creates it. Exceptions only with the owner's explicit approval, recorded in that file.
-- **SEO:** `rules/seo.md` (audit with the `optimize` skill of the Website plugin). Every page passes a unique `title` and `description` to `BaseLayout`.
+- **SEO:** `rules/seo.md` (audit with the `review` skill of the Website plugin). Every page passes a unique `title` and `description` to `BaseLayout`.
 - **Style:** `src/styles/STYLEGUIDE.md`. Use foundation classes and tokens only; brand values live in `src/styles/theme.css`, site-only styles in `src/styles/site.css`. Do not edit `src/styles/foundation/` for site-specific needs.
 
 ## Working agreement

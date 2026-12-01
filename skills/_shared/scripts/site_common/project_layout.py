@@ -1,4 +1,4 @@
-"""Where the website project keeps its working state per website, shared by setup, the flow and optimize (R36).
+"""Where the website project keeps its working state per website, shared by setup, the flow and review (R36).
 
     .project/sites/<site-id>/        what is known about a website: brief, knowledge, flow state, the one optimize file
     .drafts/<site-id>/designs/       drafts (R42), kept out of Git

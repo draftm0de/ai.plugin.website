@@ -1,6 +1,6 @@
 # Gate (writing skills)
 
-`brief`, `design`, `preview`, `edit` and `optimize` ask the gate before they run any other script of this plugin or change
+`brief`, `design`, `preview`, `edit` and `review` ask the gate before they run any other script of this plugin or change
 anything in the website project. Saving the operator language comes before it. The call stands in the skill; the script is
 `_shared/scripts/gate.py`. It only reads. Pass the site the person named, if any, and check first that the script exists.
 

@@ -38,8 +38,8 @@ class PublishPlaceholder(unittest.TestCase):
         for part in ("central reusable workflow", "server-side deployment protocol", "workflow call"):
             self.assertIn(part, low, part)
 
-    def test_it_points_to_optimize_for_local_quality_checks_and_says_that_is_no_publishing_check(self):
-        self.assertIn("`optimize` skill", TEXT)
+    def test_it_points_to_review_for_local_quality_checks_and_says_that_is_no_publishing_check(self):
+        self.assertIn("`review` skill", TEXT)
         self.assertIn("That is not a publishing check", TEXT)
 
     def test_it_refers_to_nothing_planned_or_unavailable_and_invents_nothing(self):
@@ -65,7 +65,7 @@ class PublishPlaceholder(unittest.TestCase):
         self.assertIn('except the explicitly selected operator preference', TEXT)
 
     def test_no_other_skill_offers_publishing(self):
-        for name in ("setup", "preview", "optimize", "edit"):
+        for name in ("setup", "preview", "review", "edit"):
             text = (ROOT / "skills" / name / "SKILL.md").read_text()
             self.assertNotRegex(text, r"(?i)(can|will|to) (be )?publish(ed)? (a|the|your) (site|website)")
             self.assertNotIn("scripts/publish", text)

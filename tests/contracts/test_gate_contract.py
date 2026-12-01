@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
 FLOW = (SKILLS / "_shared" / "flows" / "gate.md").read_text(encoding="utf-8")
-WRITING = ("brief", "design", "preview", "edit", "optimize")
+WRITING = ("brief", "design", "preview", "edit", "review")
 WITHOUT = ("setup", "start", "publish")
 SCRIPT = "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"
 

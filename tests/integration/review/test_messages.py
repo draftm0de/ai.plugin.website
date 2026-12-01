@@ -1,11 +1,11 @@
-"""optimize refusals and incomplete runs: exit code and result state (R12, R13) and the finished message of each (R7)."""
+"""review refusals and incomplete runs: exit code and result state (R12, R13) and the finished message of each (R7)."""
 import json
 import shutil
 import subprocess
 import sys
 from unittest import mock
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 from tests.support.message_output import without_detail
 
 
@@ -33,11 +33,11 @@ class MessageTests(h.AuditCase):
     """R7: the finished message in the operator language; findings stay data."""
 
     def assert_message(self, text, language="en"):
-        start = ("The optimize action could not be completed, because " if language == "en"
-                 else "Die Aktion optimize konnte nicht abgeschlossen werden, weil ")
+        start = ("The review action could not be completed, because " if language == "en"
+                 else "Die Aktion review konnte nicht abgeschlossen werden, weil ")
         self.assertTrue(text.startswith(start), text)
-        self.assertIn("/website-manager:optimize", text)
-        self.assertIn("$website-manager:optimize", text)
+        self.assertIn("/website-manager:review", text)
+        self.assertIn("$website-manager:review", text)
 
     def test_a_refusal_goes_to_stderr_and_nothing_to_stdout(self):
         self.audit()
@@ -68,7 +68,7 @@ class MessageTests(h.AuditCase):
         (self.site / "src" / "MUTATE").write_text("")
         result = json.loads(self.cli("audit", "--npm", str(self.npm))[1])
         self.assertEqual(result["code"], "AUDIT_CHANGED_FILES", result)
-        self.assertTrue(result["message"].startswith("The optimize action was stopped, because "), result["message"])
+        self.assertTrue(result["message"].startswith("The review action was stopped, because "), result["message"])
         self.assertIn("src/touched.txt", result["message"])
 
     def test_decision_words_are_worded_in_the_operator_language(self):

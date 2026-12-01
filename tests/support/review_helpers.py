@@ -1,11 +1,11 @@
-"""Paths, imports and deterministic fixtures for the tests of the `optimize` skill.
+"""Paths, imports and deterministic fixtures for the tests of the `review` skill.
 
 Importing this module makes the skill's flat script modules (`audit`, `findings`, `store`, `worklist`) and the shared package
 `site_common` importable in-process (the same sys.path layout `audit.py` builds for itself).
 
 `AuditCase` creates a throw-away git repository with a fictional site whose `build`, `seo:check` and `a11y:check` are tiny shell
 scripts. They mimic the *output format* of the check scripts that `setup` ships (`skills/setup/templates/astro-static/scripts/`;
-see `tests/contracts/test_optimize_contract.py` for the comparison with those templates) and read `src/content.json`, so defects and
+see `tests/contracts/test_review_contract.py` for the comparison with those templates) and read `src/content.json`, so defects and
 fixes are injected by editing that file. A fake `npm` (outside the repository) runs `fx/<script>.sh` and logs every call; it refuses
 `install`, `ci` and everything else but `run`. No real website, no real npm, no network.
 """
@@ -22,7 +22,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT                                          # the repository root is the plugin root
-SKILL = ROOT / "skills" / "optimize"
+SKILL = ROOT / "skills" / "review"
 PY = SKILL / "scripts"
 AUDIT = PY / "audit.py"
 SHARED = ROOT / "skills" / "_shared"

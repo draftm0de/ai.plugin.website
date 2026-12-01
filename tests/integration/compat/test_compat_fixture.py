@@ -68,7 +68,7 @@ class CompatFixtureTests(unittest.TestCase):
 
         self.assertEqual(self.read("_shared/scripts/operator_language.py"), {"operator_language": "de", "needs_choice": False})
 
-        for skill in ("brief", "design", "preview", "edit", "optimize"):      # R35: the gate stays open for such a project
+        for skill in ("brief", "design", "preview", "edit", "review"):      # R35: the gate stays open for such a project
             self.assertEqual(self.read("_shared/scripts/gate.py", "atelier", "--skill", skill)["state"], "open", skill)
 
         resolved = self.read("_shared/scripts/which_site.py", "atelier")
@@ -85,7 +85,7 @@ class CompatFixtureTests(unittest.TestCase):
         self.assertEqual((status["implementation"]["state"], status["next_step"]), ("missing", "implement"))
 
         # parsing the work list includes the byte comparison that rejects a list that "was edited by hand"
-        worklist = self.read("optimize/scripts/audit.py", "show", "--site", SITE)
+        worklist = self.read("review/scripts/audit.py", "show", "--site", SITE)
         self.assertEqual(worklist["last_run"]["status"], "errors")
         decisions = {f["id"]: f["status"] for section in ("open", "deferred", "rejected") for f in worklist[section]}
         self.assertEqual(decisions, {"SEO-001": "approved", "SEO-002": "wont-do", "A11Y-001": "proposed", "ED-001": "deferred"})

@@ -77,11 +77,11 @@ Shows your site locally: start, query and stop the server and check the served p
 
 📖 [:preview – More](docs/en/skills/preview.md)
 
-### :optimize
+### :review
 
 Checks SEO and accessibility, keeps a work list and implements only what you approve.
 
-📖 [:optimize – More](docs/en/skills/optimize.md)
+📖 [:review – More](docs/en/skills/review.md)
 
 ### :edit
 

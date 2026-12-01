@@ -1,4 +1,4 @@
-"""Fixtures for the manifest-contract tests of the skill entry points (setup now; preview/optimize/edit in later stages).
+"""Fixtures for the manifest-contract tests of the skill entry points (setup now; preview/review/edit in later stages).
 
 The plugin's own schema (skills/_shared/resources/website.schema.json) is the binding contract. These helpers
 build temporary projects whose manifest and *project schema copy* try to relax it, and run the real entry points on them.

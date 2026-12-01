@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 import audit
 import store
 import worklist as wl
@@ -480,7 +480,7 @@ class CliTests(h.AuditCase):
         self.assertEqual(code, 0, out)
         code, out = self.run_cli("decide", "SEO-001", "--status", "wont-do")
         self.assertEqual(code, 1)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because "), out)
+        self.assertTrue(out.startswith("The review action could not be completed, because "), out)
         code, out = self.run_cli("show")
         self.assertEqual(json.loads(out)["open"][0]["status"], "approved")
         code, out = self.run_cli("apply", "SEO-002", "--npm", str(self.npm))

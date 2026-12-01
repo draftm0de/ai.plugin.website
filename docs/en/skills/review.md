@@ -1,20 +1,20 @@
-# :optimize
+# :review
 
-[Deutsch](../../de/skills/optimize.md) | **English**
+[Deutsch](../../de/skills/review.md) | **English**
 
 [Home](../../../README.en.md) · [Installation](../installation.md) · [Skills](../skills.md) · [Concepts](../concepts.md) · [Development](../development.md) · [Shared files](../files.md)
 
 ## Description
 
-Improves search visibility (SEO) and accessibility of one website based on audit findings. You see every finding, and only what you approve changes your site. There is no ranking promise; GEO (optimisation for AI answers) is not available.
+Reviews one website: search visibility (SEO), accessibility, texts, missing details and what it stores or loads from other providers. You see every finding, and only what you approve changes your site. There is no ranking promise; GEO (optimisation for AI answers) is not available.
 
 ## Workflow
 
-Call: `/website-manager:optimize` (Codex: `$website-manager:optimize`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
+Call: `/website-manager:review` (Codex: `$website-manager:review`). It needs: a set-up site with `rules/seo.md` and `rules/accessibility.md`, installed dependencies, a lockfile and Node 22.23.4 or newer with npm. The skill never installs, not even when implementing.
 
-1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “optimize” audits, writes proposals and updates the work list, but repairs nothing.
+1. **Audit:** build into the ignored `dist/`, then the SEO and accessibility checks independently of each other. A call that only says “review” audits, writes proposals and updates the work list, but repairs nothing.
 2. **Check in the browser:** with every audit it opens the local preview and checks colour contrast, keyboard use and 200 % zoom. What it finds are normal findings. Without a browser or preview it names these checks as open.
-   The screen reader check runs only when you ask for it: `/website-manager:optimize <site> screenreader`. To listen yourself: open the page with [`preview`](preview.md), then start VoiceOver (macOS `Cmd+F5`) or Windows Narrator (`Ctrl+Windows+Enter`).
+   The screen reader check runs only when you ask for it: `/website-manager:review <site> screenreader`. To listen yourself: open the page with [`preview`](preview.md), then start VoiceOver (macOS `Cmd+F5`) or Windows Narrator (`Ctrl+Windows+Enter`).
 3. **Decide:** it shows new and still open findings, rejected ones only as a number. The report ends by asking whether to go through the open points (to click where the interface offers it; when only your web address is missing, it asks for it directly). After your yes it asks once per finding whether to implement it, keep it open or never implement it, as choices to click where the interface offers them. Without an answer the finding stays open. You can also say directly per finding ID what applies (for example “approve SEO-001”).
 4. **Implement:** approved proposals only, then it checks again itself.
 
@@ -64,7 +64,7 @@ GEO, Lighthouse, link-graph checks, a separate dependency copy, live crawling, m
 
 Invented example, not a recorded run:
 
-> **You:** `/website-manager:optimize` demo.example
+> **You:** `/website-manager:review` demo.example
 >
 > **Assistant:** There are no errors, but warnings. SEO-001: the description of the start page is too short; there is a proposal. Do you approve SEO-001?
 

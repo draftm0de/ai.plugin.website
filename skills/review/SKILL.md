@@ -1,6 +1,6 @@
 ---
-name: optimize
-description: Improve search visibility (SEO) and accessibility of one website, based on audit findings; only approved proposals change the site. Use for questions about SEO, meta tags, sitemap, social cards or accessibility. GEO is not available.
+name: review
+description: Review one website: search visibility (SEO), accessibility, texts, missing details and what it stores or loads from others; only approved proposals change the site. Use for questions about checking a website, SEO, meta tags, sitemap, social cards or accessibility. GEO is not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
@@ -13,7 +13,7 @@ allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'
 ---
 
-# optimize (Website plugin)
+# review (Website plugin)
 
 > **Status (local development).** Available: audit with one work list per site, accessibility checks in the host's browser (contrast, keyboard, 200 % zoom; the screen reader check on request), decisions, bounded `apply` of approved mechanical proposals with an automatic recheck, and the site resolver. **Not available (do not offer, do not work around):** GEO, Lighthouse, link-graph checks, an isolated dependency copy with `npm ci`. This skill never installs dependencies, not even for `apply`.
 
@@ -33,7 +33,7 @@ Before any question or action, read and follow `../_shared/references/operator-l
 Before any other step, read and follow `../_shared/flows/gate.md` (Codex: the same call with the absolute script path):
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill optimize --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" [site] [--cwd <dir>] [--last <site-id>] [--root <dir>] --skill review --language <operator language>
 ```
 
 Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
@@ -42,7 +42,7 @@ Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 Before the first call read, relative to the folder of this loaded `SKILL.md`:
 
-1. `references/optimize.md`: the full behaviour (modes, result states, finding classes, decisions, apply, reports, work list, errors, limits). Report only what it and the command output say.
+1. `references/review.md`: the full behaviour (modes, result states, finding classes, decisions, apply, reports, work list, errors, limits). Report only what it and the command output say.
 2. `../_shared/references/interfaces.md`: rules shared by all Website skills (site selection, exit codes, evidence, secrets, manifest contract, write inventory).
 
 If one of these files cannot be read, say so and do not reconstruct its content from memory or search other folders; the command output stays authoritative.
@@ -66,7 +66,7 @@ Works on one site of `.project/specs/website.json`. Brand rules (tone, colors, i
 
 ## What the default call does
 
-A bare "optimize" is **audit, write proposals, reconcile the work list. No repair.** An audit never edits site content, never installs dependencies, never commits. It writes only one file:
+A bare "review" is **audit, write proposals, reconcile the work list. No repair.** An audit never edits site content, never installs dependencies, never commits. It writes only one file:
 
 - `.project/sites/<site>/optimize.json`: the **one work list** of the site. It holds only what is not done, each finding with its status and the date it was first recorded. It is replaced on every run and must not be edited by hand (a hand edit makes the next run stop). No run report and no history are stored.
 
@@ -95,7 +95,7 @@ Run `audit.py show` first and do not suggest anything again that is already list
 
 ## Storing and other providers (part of every audit)
 
-The script reads the built pages for what they load from other providers and where they write cookies or browser storage; the report names it. optimize neither judges whether consent is needed nor creates a banner, and you add no judgement of your own.
+The script reads the built pages for what they load from other providers and where they write cookies or browser storage; the report names it. review neither judges whether consent is needed nor creates a banner, and you add no judgement of your own.
 
 ## Browser checks (part of every audit)
 
@@ -110,7 +110,7 @@ Without a browser tool, a script tool or a Tab key, or when the page cannot be s
 
 ### Screen reader (only on request)
 
-Never run or judge it on your own, and never report it as passed or as a failed part of the run. The report of a run without it ends with how to ask optimize for it and how to listen oneself with the computer's screen reader.
+Never run or judge it on your own, and never report it as passed or as a failed part of the run. The report of a run without it ends with how to ask review for it and how to listen oneself with the computer's screen reader.
 
 When the person asks (an order that names the screen reader): do the browser checks above for each page (a `view` is enough for it) and pass `--screenreader`.
 
@@ -147,7 +147,7 @@ An order to implement a finding makes the file of its documented proposal eviden
 
 ## Repeated audits
 
-Findings are matched by site + criterion + location (never by message text or line number); an editorial suggestion also by its current text at the same location. IDs and decisions are preserved, nothing is duplicated, `wont-do` stays, `deferred` stays, and an ID is never used twice. Nothing about a done finding is kept: a problem that returns is a new finding and is decided again. A fix made outside optimize is accepted only when a complete run proves it. Confirmed means only what a check can confirm locally: never better rankings, traffic or snippets. Technical errors, warnings and editorial recommendations stay separate classes; what the browser did not check and the manual check points (screen reader reading aloud, whether the texts are correct) are never reported as passed.
+Findings are matched by site + criterion + location (never by message text or line number); an editorial suggestion also by its current text at the same location. IDs and decisions are preserved, nothing is duplicated, `wont-do` stays, `deferred` stays, and an ID is never used twice. Nothing about a done finding is kept: a problem that returns is a new finding and is decided again. A fix made outside review is accepted only when a complete run proves it. Confirmed means only what a check can confirm locally: never better rankings, traffic or snippets. Technical errors, warnings and editorial recommendations stay separate classes; what the browser did not check and the manual check points (screen reader reading aloud, whether the texts are correct) are never reported as passed.
 
 Things only the person can do (list them, do not attempt): Search Console and Bing Webmaster registration, DNS and server redirects, contrast on images and gradients, listening with a screen reader, reading the texts once to see that they are correct.
 
@@ -163,5 +163,5 @@ Things only the person can do (list them, do not attempt): Search Console and Bi
 Read and follow `../_shared/flows/failure.md` (Codex: the same call with the absolute script path). Without a message from a script:
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" --skill optimize --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" --skill review --language <operator language>
 ```

@@ -36,14 +36,6 @@ Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst d
 
 📖 [/website-manager:edit – Mehr dazu](skills/edit.md)
 
-### optimize
-
-`/website-manager:optimize` · Codex: `$website-manager:optimize`
-
-Verbessert die Auffindbarkeit in Suchmaschinen (SEO) und die Barrierefreiheit einer Website auf Basis von Prüfbefunden. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
-
-📖 [/website-manager:optimize – Mehr dazu](skills/optimize.md)
-
 ### preview
 
 `/website-manager:preview` · Codex: `$website-manager:preview`
@@ -59,6 +51,14 @@ Zeigt eine Website deines Projekts lokal im Browser. Der Skill startet den Entwi
 Sagt dir ehrlich, dass Veröffentlichen **nicht verfügbar** ist. Der Skill veröffentlicht nichts und behauptet nie, eine Veröffentlichung sei möglich, vorbereitet oder erledigt. `publish` ist ein Platzhalter.
 
 📖 [/website-manager:publish – Mehr dazu](skills/publish.md)
+
+### review
+
+`/website-manager:review` · Codex: `$website-manager:review`
+
+Prüft eine Website: Auffindbarkeit in Suchmaschinen (SEO), Barrierefreiheit, Texte, fehlende Angaben und was sie speichert oder von fremden Anbietern lädt. Du siehst jeden Befund, und nur was du freigibst, ändert deine Site. Es gibt kein Ranking-Versprechen; GEO (Optimierung für KI-Antworten) ist nicht verfügbar.
+
+📖 [/website-manager:review – Mehr dazu](skills/review.md)
 
 ### setup
 

@@ -57,7 +57,7 @@ Runtime of the skills, in addition to `docs/prerequisites.md` (managed by the pl
 - Python 3.10 or newer, standard library only.
 - Node 22.23.4 or newer and npm for the build and checks of a site (macOS: `brew install node`; Windows:
   `winget install OpenJS.NodeJS.LTS`; otherwise https://nodejs.org). `setup` checks this before installing. The person installs the dependencies in the site
-  folder (`npm install` or `npm ci`). `preview`, `optimize` and `edit` never install; `setup verify` and `--build` run the
+  folder (`npm install` or `npm ci`). `preview`, `review` and `edit` never install; `setup verify` and `--build` run the
   install the site declares only on explicit order. No skill installs tools.
 - `ps` and `lsof` for `preview` (proof of ownership); without them `preview` starts and signals nothing.
 - No Git for local website work: no repository, commit or remote.
@@ -68,7 +68,7 @@ Laufzeit der Skills, zusätzlich zu `docs/prerequisites.md`:
 - Python 3.10 oder neuer, nur Standardbibliothek.
 - Node 22.23.4 oder neuer und npm für Build und Prüfungen einer Site (macOS: `brew install node`; Windows:
   `winget install OpenJS.NodeJS.LTS`; sonst https://nodejs.org). `setup` prüft das vor dem Installieren. Die Abhängigkeiten installiert die Person im
-  Site-Ordner selbst (`npm install` bzw. `npm ci`). `preview`, `optimize` und `edit` installieren nie; `setup verify` und
+  Site-Ordner selbst (`npm install` bzw. `npm ci`). `preview`, `review` und `edit` installieren nie; `setup verify` und
   `--build` führen die in der Site deklarierte Installation nur auf ausdrücklichen Auftrag aus. Kein Skill installiert Werkzeuge.
 - `ps` und `lsof` für `preview` (Besitznachweis); fehlen sie, startet und signalisiert `preview` nichts.
 - Kein Git für lokale Website-Arbeit: weder Repository noch Commit oder Remote.

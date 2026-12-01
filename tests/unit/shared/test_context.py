@@ -11,7 +11,7 @@ from messages_base import Failure  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 
 ENTRIES = ("_shared/scripts/which_site.py", "_shared/scripts/flow.py", "_shared/scripts/gate.py", "setup/scripts/site_setup.py", "preview/scripts/preview.py",
-           "preview/scripts/control.py", "optimize/scripts/audit.py", "edit/scripts/edit.py")
+           "preview/scripts/control.py", "review/scripts/audit.py", "edit/scripts/edit.py")
 
 
 def fictional_plugin(manifest):

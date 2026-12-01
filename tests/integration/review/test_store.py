@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 import audit
 import store
 import worklist as wl
@@ -71,13 +71,13 @@ class Protection(h.AuditCase):
         self.state_dir().mkdir(parents=True)
         (self.state_dir() / "brief.json").write_text("foreign")
         earlier = self.root / ".project" / "reports" / "fx.test"
-        (earlier / "optimize").mkdir(parents=True)
-        (earlier / "optimize.md").write_text("not a work list")
-        (earlier / "optimize" / "20260101-000000.md").write_text("old")
+        (earlier / "review").mkdir(parents=True)
+        (earlier / "review.md").write_text("not a work list")
+        (earlier / "review" / "20260101-000000.md").write_text("old")
         self.audit()
         self.assertEqual((self.state_dir() / "brief.json").read_text(), "foreign")
-        self.assertEqual((earlier / "optimize.md").read_text(), "not a work list")
-        self.assertEqual((earlier / "optimize" / "20260101-000000.md").read_text(), "old")
+        self.assertEqual((earlier / "review.md").read_text(), "not a work list")
+        self.assertEqual((earlier / "review" / "20260101-000000.md").read_text(), "old")
 
     def test_interrupted_replace_keeps_old_worklist_and_leaves_no_temp(self):
         self.audit()

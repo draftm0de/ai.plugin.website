@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 from messages_base import Failure
 import worklist as wl
 from tests.support.message_output import without_detail
@@ -217,7 +217,7 @@ class DamagedWorklistStopsEveryCommandBeforeBuilding(h.AuditCase):
                              ("apply", "SEO-001", "--npm", str(self.npm))):
                     code, out = self.cli(*args)
                     self.assertEqual(code, 1, (how, args, out))
-                    self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), (how, args, out))
+                    self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), (how, args, out))
                     self.assertNotIn("Traceback", out, (how, args))
                 self.assertEqual(len(self.npm_calls()), calls, f"{how}: a build ran although the work list is damaged")
                 self.assertEqual(self.tracked_hashes(), site_before, how)

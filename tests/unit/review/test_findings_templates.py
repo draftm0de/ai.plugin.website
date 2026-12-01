@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.support import optimize_helpers as helpers
+from tests.support import review_helpers as helpers
 import findings as fx
 
 TEMPLATES = helpers.ROOT / "skills" / "setup" / "templates" / "astro-static" / "scripts"

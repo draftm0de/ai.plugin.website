@@ -31,7 +31,7 @@ A temp folder (`TMPDIR`) inside the project or plugin and symbolic links in the 
 
 ### Not available
 
-Blog, further pages, forms, new sites (that is [`setup`](setup.md)), changes to rules, manifest, `package.json` or lockfile, install, commit, publishing. An order with a finding ID (for example SEO-001) goes through [`optimize`](optimize.md).
+Blog, further pages, forms, new sites (that is [`setup`](setup.md)), changes to rules, manifest, `package.json` or lockfile, install, commit, publishing. An order with a finding ID (for example SEO-001) goes through [`review`](review.md).
 
 ### Limits
 

@@ -111,8 +111,8 @@ class CatalogueTests(unittest.TestCase):
 
     def test_values_of_the_plugin_are_worded_in_the_language_of_the_message(self):
         failure = website_messages.Failure("APPLY_NOT_APPROVED", value="SEO-001", status=website_messages.term("deferred"))
-        self.assertIn("zurückgestellt ist", website_messages.message(failure, "de", "p", "optimize"))
-        self.assertIn("is deferred", website_messages.message(failure, "en", "p", "optimize"))
+        self.assertIn("zurückgestellt ist", website_messages.message(failure, "de", "p", "review"))
+        self.assertIn("is deferred", website_messages.message(failure, "en", "p", "review"))
         failure = website_messages.Failure("BRIEF_OPEN_FIELDS", value=website_messages.terms(["site_language", "visitor_action"]))
         self.assertIn("Sprache der Website, gewünschte Aktion der Besucher", website_messages.message(failure, "de", "p", "brief"))
         self.assertNotIn("_", website_messages.cause(failure, "en"))

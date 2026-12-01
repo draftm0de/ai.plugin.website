@@ -1,8 +1,8 @@
-"""R38: what the browser showed becomes findings only through fixed rules, a check counts only with its data. Fictional snapshots and pages; the fake npm of the other optimize tests. No browser is run."""
+"""R38: what the browser showed becomes findings only through fixed rules, a check counts only with its data. Fictional snapshots and pages; the fake npm of the other review tests. No browser is run."""
 import json
 import unittest
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 import audit
 import browser
 import website_messages
@@ -223,7 +223,7 @@ class Stored(h.AuditCase):
         code, out = self.cli("browser", "--results", str(results), "--screenreader")
         self.assertEqual((code, json.loads(out)["checked"]["screenreader"]), (0, ["/"]), out)
         data = json.loads(self.cli("browser", "--results", str(results), "--language", "de")[1])
-        for needle in ("/website-manager:optimize fx.test screenreader", "$website-manager:optimize fx.test screenreader", "Cmd+F5", "Strg+Windows+Eingabe"):
+        for needle in ("/website-manager:review fx.test screenreader", "$website-manager:review fx.test screenreader", "Cmd+F5", "Strg+Windows+Eingabe"):
             self.assertIn(needle, data["hint"])
         self.assertNotIn("hint", json.loads(self.cli("browser", "--results", str(results), "--screenreader")[1]))
         self.assertIn("hint", json.loads(self.cli("audit", "--npm", str(self.npm))[1]))
