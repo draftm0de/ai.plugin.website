@@ -520,8 +520,12 @@ CATALOGUE = {
         "Bitte verschiebe seinen Inhalt selbst nach {new} und entferne den früheren Ordner"),
     # ---- pictures
     'FONT_UNKNOWN': _entry(
-        "the font {value} is not shipped with the plugin", "die Schrift {value} nicht mit dem Plugin geliefert wird",
-        "Please choose Archivo, Fraunces or Manrope", "Bitte wähle Archivo, Fraunces oder Manrope"),
+        "{value} cannot be the name of a font", "{value} kein Schriftname sein kann",
+        "Please name the font as Google Fonts writes it", "Bitte nenne die Schrift so, wie Google Fonts sie schreibt"),
+    'FONT_NOT_LOADED': _entry(
+        "the font {value} could not be loaded from the free font collection", "die Schrift {value} nicht aus der freien Schriftensammlung geladen werden konnte",
+        "Please either check your internet connection and the name of the font, or use Archivo, Fraunces or Manrope",
+        "Bitte prüfe entweder deine Internetverbindung und den Namen der Schrift, oder nimm Archivo, Fraunces oder Manrope"),
     'IMAGE_TOOL_MISSING': _entry(
         "Codex, which creates the pictures, is not installed on this computer", "Codex, das die Bilder erzeugt, auf diesem Rechner nicht installiert ist",
         "Please either install Codex and sign in there, or give me your own photos", "Bitte installiere entweder Codex und melde dich dort an, oder gib mir eigene Fotos"),

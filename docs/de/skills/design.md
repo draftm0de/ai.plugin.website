@@ -32,7 +32,7 @@ Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Cod
 
 ### Ansehen
 
-Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte und laden nichts von fremden Servern; Bilder und Schriften liegen bei ihnen. Mitgeliefert sind die frei lizenzierten Schriften Archivo, Fraunces und Manrope.
+Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte und laden nichts von fremden Servern; Bilder und Schriften liegen bei ihnen. Mitgeliefert sind die frei lizenzierten Schriften Archivo, Fraunces und Manrope. Weitere frei lizenzierte Schriften von Google Fonts lädt der Assistent bei Bedarf als Datei in dein Projekt und sagt dir, welche.
 
 ## Beispiel
 

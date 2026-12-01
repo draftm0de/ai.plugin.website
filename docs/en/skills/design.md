@@ -32,7 +32,7 @@ Pictures: your own photos come first. Otherwise the assistant creates fitting de
 
 ### Viewing
 
-Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts and load nothing from other servers; pictures and fonts lie beside them. The freely licensed fonts Archivo, Fraunces and Manrope are shipped.
+Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts and load nothing from other servers; pictures and fonts lie beside them. The freely licensed fonts Archivo, Fraunces and Manrope are shipped. When needed, the assistant downloads further freely licensed Google Fonts as files into your project and tells you which.
 
 ## Example
 

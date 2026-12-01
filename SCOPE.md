@@ -568,7 +568,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R48: Mitgelieferte Schriften
 
 Status: confirmed
-Acceptance: Das Plugin liefert die frei lizenzierten Schriften Archivo, Fraunces und Manrope (SIL Open Font License 1.1) mit Lizenztext mit. Entwürfe können sie nutzen: Das Skript legt Schrift und Lizenz in den `assets/`-Ordner des Entwurfs und nennt die Stilregel; eine Datei, die ein anderer Server liefern würde, wird nicht geladen. Beim Umsetzen werden verwendete Schriften mit ihrer Lizenz als neue Dateien nach `public/design/` der Site kopiert, ohne etwas zu überschreiben.
+Acceptance: Das Plugin liefert die frei lizenzierten Schriften Archivo, Fraunces und Manrope (SIL Open Font License 1.1) mit Lizenztext mit. `design` darf ohne eigene Rückfrage weitere Schriften nachladen, ausschließlich aus dem OFL-Teil der Google-Fonts-Sammlung (`github.com/google/fonts`), und nennt der Person jede geladene Schrift; übertragen wird dabei nur der Schriftname. Schlägt das Laden fehl, wird nichts gespeichert. Entwürfe können diese Schriften nutzen: Das Skript legt Schrift und Lizenz in den `assets/`-Ordner des Entwurfs und nennt die Stilregel; eine Datei, die ein anderer Server liefern würde, wird nicht geladen. Beim Umsetzen werden verwendete Schriften mit ihrer Lizenz als neue Dateien nach `public/design/` der Site kopiert, ohne etwas zu überschreiben.
 Source: skills/_shared/resources/fonts
 Source: skills/_shared/scripts/site_common/media.py
 Source: skills/_shared/scripts/site_common/flowstate.py

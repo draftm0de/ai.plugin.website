@@ -11,7 +11,8 @@ from pathlib import Path
 from tests.support import flow_helpers as f
 from tests.support import setup_paths as sp
 from tests.support.context import CONTEXT
-from site_common import flowstate
+from site_common import flowstate, media
+from site_common.context import Context
 from messages_base import Failure
 
 SITE = f.SITE
@@ -168,9 +169,9 @@ class FontTests(unittest.TestCase):
             self.assertTrue((CONTEXT.fonts / f"{family}.ttf").is_file(), family)
             self.assertIn("SIL Open Font License", (CONTEXT.fonts / f"{family}-OFL.txt").read_text(), family)
         root, _ = self.prepared()
-        code, _, err, _ = run(root, "font", "--family", "comic", "--into", "1")
+        code, _, err, _ = run(root, "font", "--family", "../x", "--into", "1")
         self.assertEqual(code, 1)
-        self.assertIn("nicht mit dem Plugin geliefert", err)
+        self.assertIn("kein Schriftname", err)
 
     def test_a_used_font_is_built_into_the_website_with_its_licence(self):
         root, result = self.prepared()
@@ -182,6 +183,68 @@ class FontTests(unittest.TestCase):
         self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["images"], [f"/design/{name}"])
         public = root / "sites" / SITE / "public/design"
         self.assertEqual(sorted(p.name for p in public.iterdir()), sorted([name, "font-archivo-OFL.txt"]))
+
+
+METADATA = '''name: "Demo Serif"
+fonts {
+  name: "Demo Serif"
+  style: "italic"
+  weight: 400
+  filename: "DemoSerif-Italic.ttf"
+}
+fonts {
+  name: "Demo Serif"
+  style: "normal"
+  weight: 400
+  filename: "DemoSerif[wght].ttf"
+}
+axes {
+  tag: "wght"
+  min_value: 300.0
+  max_value: 800.0
+}
+'''
+FONT = b"\x00\x01\x00\x00 fictional font"
+
+
+class DownloadTests(unittest.TestCase):
+    """The real function with a local folder as the font collection (context), so nothing goes over the network."""
+
+    def source(self, **files):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        (folder / "demoserif").mkdir()
+        content = {"METADATA.pb": METADATA.encode(), "DemoSerif[wght].ttf": FONT, "OFL.txt": b"SIL Open Font License"}
+        content.update(files)
+        for name, raw in content.items():
+            if raw is not None:
+                (folder / "demoserif" / name).write_bytes(raw)
+        return Context(CONTEXT.root, CONTEXT.plugin, folder.as_uri())
+
+    def prepared(self):
+        root = f.confirmed_project()
+        flowstate.design_new(CONTEXT, root, SITE)
+        return root, root / ".drafts" / SITE / "designs/r001/assets"
+
+    def test_another_free_font_is_saved_with_its_licence_and_named(self):
+        root, assets = self.prepared()
+        result = media.font(self.source(), root, SITE, "Demo Serif", "1")
+        self.assertEqual((result["family"], result["downloaded"], result["size"]), ("Demo Serif", True, len(FONT)))
+        self.assertEqual((assets.parent / result["reference"]).read_bytes(), FONT)
+        self.assertEqual((assets / "font-demoserif-OFL.txt").read_bytes(), b"SIL Open Font License")
+        self.assertIn("font-weight:300 800", result["style_rule"])
+        self.assertNotIn("://", result["style_rule"])
+
+    def test_a_failed_or_incomplete_download_saves_nothing(self):
+        for broken in ({"METADATA.pb": None}, {"OFL.txt": None}, {"DemoSerif[wght].ttf": b"<html>"},
+                       {"METADATA.pb": METADATA.replace("DemoSerif[wght].ttf", "../../x.ttf").encode()}):
+            root, assets = self.prepared()
+            with self.subTest(broken=list(broken)), self.assertRaises(Failure) as stop:
+                media.font(self.source(**broken), root, SITE, "Demo Serif", "1")
+            self.assertEqual(stop.exception.code, "FONT_NOT_LOADED")
+            self.assertFalse(assets.exists())
+
+    def test_the_default_collection_is_the_free_part_of_google_fonts(self):
+        self.assertEqual(Context(CONTEXT.root).font_source, "https://raw.githubusercontent.com/google/fonts/main/ofl")
 
 
 if __name__ == "__main__":

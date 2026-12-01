@@ -60,7 +60,7 @@ python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" generate --s
 python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" add --site <site> --file <path> --name <label> --alt "<what it shows>" [--origin ai] --skill design --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" use --site <site> --image <file name> --into directions|<revision> --skill design --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" list --site <site> --skill design --language <operator language>
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" font --site <site> --family archivo|fraunces|manrope --into directions|<revision> --skill design --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" font --site <site> --family "<font name>" --into directions|<revision> --skill design --language <operator language>
 ```
 
 ## Steps

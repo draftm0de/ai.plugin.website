@@ -4,7 +4,8 @@
     <draft folder>/assets/<the same file name>                 the copy a draft page shows
 
 The origin is `ki` (generated) or `foto` (the person's own). The fonts shipped with the plugin are put beside a draft page
-the same way, as `font-<family>-<hash12>.ttf` with their licence. The name carries the start of the content hash, so a file can
+the same way, as `font-<family>-<hash12>.ttf` with their licence. Another family is fetched once from the OFL part of the
+Google Fonts collection and stored as such a file; a page never loads from that server. The name carries the start of the content hash, so a file can
 never change under its name; a registered revision stays what it was without further records.
 """
 import hashlib
@@ -13,6 +14,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from messages_base import Failure
@@ -23,7 +26,7 @@ from .project_layout import DRAFTS
 MAX_IMAGE = 20 * 1024 * 1024
 ORIGINS = {"ai": "ki", "own": "foto"}
 LABEL_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FILE_RE = re.compile(r"^(ki|foto)-[a-z0-9]+(-[a-z0-9]+)*-([0-9a-f]{12})\.(png|jpg|webp)$|^font-[a-z]+-([0-9a-f]{12})\.ttf$")
+FILE_RE = re.compile(r"^(ki|foto)-[a-z0-9]+(-[a-z0-9]+)*-([0-9a-f]{12})\.(png|jpg|webp)$|^font-[a-z0-9]+-([0-9a-f]{12})\.ttf$")
 FONTS = {"archivo": ("Archivo", "100 900", "62% 125%"), "fraunces": ("Fraunces", "100 900", None), "manrope": ("Manrope", "200 800", None)}
 GENERATE_SECONDS = 600
 INSTRUCTION = ("Use your built-in image generation tool (no API key, no scripts that call an API) to create exactly one image. "
@@ -137,24 +140,69 @@ def use(root: Path, site: str, image: str, into: str) -> dict:
     return {"state": "copied", "reference": f"assets/{image}"}
 
 
-def font(context, root: Path, site: str, family: str, into: str) -> dict:
-    """Put one shipped font and its licence beside the draft pages and return the style rule that loads it."""
-    if family not in FONTS:
-        raise Failure('FONT_UNKNOWN', value=family, detail="shipped fonts: " + ", ".join(sorted(FONTS)))
-    source = context.fonts / f"{family}.ttf"
-    licence = context.fonts / f"{family}-OFL.txt"
-    if not source.is_file() or not licence.is_file():
-        raise Failure('PLUGIN_INCOMPLETE', path=str(source))
-    raw = source.read_bytes()
-    name = f"font-{family}-{hashlib.sha256(raw).hexdigest()[:12]}.ttf"
-    folder = _draft_assets(root, site, into)
-    for path, content in ((folder / name, raw), (folder / licence_name(name), licence.read_bytes())):
+MAX_FONT = 5 * 1024 * 1024
+SLUG_RE = re.compile(r"^[a-z0-9]{2,60}$")
+FONT_FILE_RE = re.compile(r"^[A-Za-z0-9_,\[\]-]+\.ttf$")
+
+
+def _fetch(context, relative: str, limit: int = MAX_FONT) -> bytes:
+    address = f"{context.font_source}/{urllib.parse.quote(relative)}"
+    try:
+        with urllib.request.urlopen(address, timeout=60) as answer:
+            if not answer.geturl().startswith(context.font_source + "/"):
+                raise Failure('FONT_NOT_LOADED', value=relative, detail=f"{address} redirected elsewhere")
+            raw = answer.read(limit + 1)
+    except OSError as error:      # URLError included
+        raise Failure('FONT_NOT_LOADED', value=relative.split("/")[0], detail=f"{address}: {error}") from error
+    if not raw or len(raw) > limit:
+        raise Failure('FONT_NOT_LOADED', value=relative.split("/")[0], detail=f"{address}: empty or larger than {limit} bytes")
+    return raw
+
+
+def _fetched_font(context, slug: str, weight: int):
+    """(shown name, font bytes, licence bytes, weights) of one family that is not shipped."""
+    about = _fetch(context, f"{slug}/METADATA.pb", 200 * 1024).decode("utf-8", "replace")
+    name = re.search(r'^name: "([A-Za-z0-9 ]+)"$', about, re.M)
+    faces = []
+    for block in re.findall(r"^fonts \{(.*?)^\}", about, re.M | re.S):
+        style, heavy, file = (re.search(p, block) for p in (r'style: "(\w+)"', r"weight: (\d+)", r'filename: "([^"]+)"'))
+        if style and heavy and file and style.group(1) == "normal" and FONT_FILE_RE.match(file.group(1)):
+            faces.append((abs(int(heavy.group(1)) - weight), int(heavy.group(1)), file.group(1)))
+    if not name or not faces:
+        raise Failure('FONT_NOT_LOADED', value=slug, detail="the collection names no usable font file for this family")
+    _, heavy, file = min(faces)
+    span = re.search(r'tag: "wght"\s+min_value: ([\d.]+)\s+max_value: ([\d.]+)', about)
+    weights = f"{int(float(span.group(1)))} {int(float(span.group(2)))}" if span and "[" in file else str(heavy)
+    raw = _fetch(context, f"{slug}/{file}")
+    if raw[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+        raise Failure('FONT_NOT_LOADED', value=slug, detail="the file is not a font")
+    return name.group(1), raw, _fetch(context, f"{slug}/OFL.txt", 100 * 1024), weights
+
+
+def font(context, root: Path, site: str, family: str, into: str, weight: int = 400) -> dict:
+    """Put one font and its licence beside the draft pages and return the style rule that loads it. A shipped family comes
+    from the plugin; any other OFL family of Google Fonts is fetched, saved here and named in the result."""
+    slug = re.sub(r"[ -]", "", (family or "")).lower()
+    if not SLUG_RE.match(slug):
+        raise Failure('FONT_UNKNOWN', value=family, detail="a family name uses letters, digits and spaces")
+    folder = _draft_assets(root, site, into)      # before anything is fetched
+    widths = None
+    if slug in FONTS:
+        source, licence_file = context.fonts / f"{slug}.ttf", context.fonts / f"{slug}-OFL.txt"
+        if not source.is_file() or not licence_file.is_file():
+            raise Failure('PLUGIN_INCOMPLETE', path=str(source))
+        shown, weights, widths = FONTS[slug]
+        raw, licence = source.read_bytes(), licence_file.read_bytes()
+    else:
+        shown, raw, licence, weights = _fetched_font(context, slug, weight)
+    name = f"font-{slug}-{hashlib.sha256(raw).hexdigest()[:12]}.ttf"
+    for path, content in ((folder / name, raw), (folder / licence_name(name), licence)):
         if read_image(root, path) is None:
             flowstate.write_atomic(root, path, content)
-    shown, weights, widths = FONTS[family]
     rule = (f"@font-face{{font-family:'{shown}';src:url('assets/{name}') format('truetype');font-weight:{weights};"
             + (f"font-stretch:{widths};" if widths else "") + "font-display:swap}")
-    return {"state": "copied", "reference": f"assets/{name}", "family": shown, "style_rule": rule}
+    return {"state": "copied", "reference": f"assets/{name}", "family": shown, "style_rule": rule,
+            "downloaded": slug not in FONTS, "size": len(raw)}
 
 
 def _draft_assets(root: Path, site: str, into: str) -> Path:

@@ -17,6 +17,7 @@ STATE_VARIABLE = "WEBSITE_MANAGER_STATE_DIR"     # overrides the state folder of
 class Context:
     root: Path             # the plugin root, where plugin.json lies; never a place for state or backups
     plugin: str = None     # its name from plugin.json; None when the installation names none
+    font_source: str = "https://raw.githubusercontent.com/google/fonts/main/ofl"      # the OFL fonts of Google Fonts (R48)
 
     @property
     def schema(self) -> Path:

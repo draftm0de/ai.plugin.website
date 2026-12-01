@@ -5,7 +5,7 @@
     image_assets.py add      --site S --file F --name N --alt A [--origin own|ai]       take an existing picture
     image_assets.py use      --site S --image FILE --into directions|<revision>
     image_assets.py list     --site S
-    image_assets.py font     --site S --family archivo|fraunces|manrope --into directions|<revision>
+    image_assets.py font     --site S --family "<name>" --into directions|<revision> [--weight 700]
 
 Every command takes `--skill`, `--root` and `--language`. Output: one JSON object; a stop writes its finished message to
 stderr. `generate` uses the person's quota and sends the description to OpenAI; it needs their explicit yes.
@@ -47,6 +47,7 @@ def configure(p):
             s.add_argument("--image", required=True)
         if name == "font":
             s.add_argument("--family", required=True)
+            s.add_argument("--weight", type=int, default=400)
         if name in ("use", "font"):
             s.add_argument("--into", required=True)
 
@@ -62,7 +63,7 @@ def body(context, args, language, out):
         elif args.command == "use":
             result = media.use(root, site, args.image, args.into)
         elif args.command == "font":
-            result = media.font(context, root, site, args.family, args.into)
+            result = media.font(context, root, site, args.family, args.into, args.weight)
         else:
             result = media.listing(root, site)
     except OSError as error:
