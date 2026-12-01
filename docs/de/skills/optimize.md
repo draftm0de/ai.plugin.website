@@ -40,6 +40,7 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
 - Bei jedem Lauf liest Claude deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft.
+- Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an.
 - Zeigt deine Website noch Platzhalter, nennt der Bericht jeden als offen und fragt nach den Angaben.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
 - Erledigtes wird ganz entfernt, sobald ein vollständiger Lauf nach erfolgreichem Build es nicht mehr meldet. Kommt das Problem wieder, ist es ein neuer Befund.

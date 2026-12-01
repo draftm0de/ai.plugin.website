@@ -496,6 +496,16 @@ Source: skills/optimize/scripts/run_report.py
 Test: tests/integration/optimize/test_report_text.py
 Test: tests/contracts/test_optimize_contract.py
 
+## R49: optimize – Speichern und fremde Anbieter
+
+Status: confirmed
+Acceptance: Nach jedem erfolgreichen Bau liest ein Skript aus den fertigen Seitendateien, was die Seiten von fremden Anbietern laden (nicht bloß verlinken; die eigene Domain zählt nicht) und wo eigene Programme Cookies oder Browserspeicher beschreiben. Der Bericht nennt beides in einfachen Worten, weist darauf hin, dass dafür eine Zustimmung (Cookie-Banner) nötig sein kann, und dass er das nicht beurteilt hat; findet sich nichts, sagt er das. Er sagt auch, dass erst beim Benutzen Hinzukommendes nicht sichtbar ist. Ob ein Banner Pflicht ist, wird nie entschieden und keiner angelegt. Ohne Bau steht dazu nichts im Bericht. Gespeichert wird davon nichts.
+Source: skills/optimize/scripts/thirdparty.py
+Source: skills/optimize/scripts/audit.py
+Source: skills/optimize/scripts/run_report.py
+Source: skills/optimize/SKILL.md
+Test: tests/integration/optimize/test_thirdparty.py
+
 ## R40: setup – Fehlendes ergänzen
 
 Status: confirmed

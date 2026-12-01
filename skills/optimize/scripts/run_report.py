@@ -86,6 +86,24 @@ ALSO = ("Au\u00dferdem:", "Also:")
 ASK_FACTS = ("**Welche dieser Angaben kannst du mir nennen?** Schreib einfach, was du hast; der Rest bleibt offen.",
              "**Which of these details can you tell me?** Just write what you have; the rest stays open.")
 
+# What the pages load from others and store (R49): (German, English). Facts only, no statement that a banner is required.
+KINDS = {"font": ("Schriften", "fonts"), "map": ("eine Karte", "a map"), "video": ("Videos", "videos"),
+         "statistics": ("Besucherstatistik", "visitor statistics"), "program": ("ein Programm", "a program"),
+         "image": ("Bilder", "pictures"), "frame": ("eine eingebettete Seite", "an embedded page"),
+         "style": ("eine Gestaltungsvorlage", "a design template"), "other": ("etwas", "something")}
+EXTERNAL = {
+    "head": ("**Speichern und fremde Anbieter**", "**Storing and other providers**"),
+    "loads": ("Deine Seite l\u00e4dt von fremden Anbietern:", "Your site loads from other providers:"),
+    "item": ("{what} von {who}", "{what} from {who}"),
+    "cookies": ("Deine Seite legt Cookies im Browser deiner Besucher ab.", "Your site puts cookies into your visitors' browsers."),
+    "storage": ("Deine Seite speichert etwas im Browser deiner Besucher.", "Your site stores something in your visitors' browsers."),
+    "consent": ("Daf\u00fcr kann die Zustimmung deiner Besucher n\u00f6tig sein (Cookie-Banner). Ob das so ist, habe ich nicht beurteilt.",
+                "This may need your visitors' consent (cookie banner). I have not judged whether it does."),
+    "none": ("Ich habe nichts gefunden, was deine Seite im Browser speichert oder von fremden Anbietern l\u00e4dt.",
+             "I found nothing your site stores in the browser or loads from other providers."),
+    "limit": ("Was erst beim Benutzen dazukommt, kann ich nicht sehen.", "I cannot see what is only added while the site is used."),
+}
+
 TEXT = {
     "en": {
         "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I noticed nothing.",
@@ -164,6 +182,18 @@ def missing(marked: list, language: str) -> list:
             for page, names in pages.items()]
 
 
+def external_block(found: dict, language: str) -> str:
+    nth = 0 if website_messages.pick_language(language) == "de" else 1
+    t = {key: value[nth] for key, value in EXTERNAL.items()}
+    lines = [t["head"]]
+    if found["loads"]:
+        lines += [t["loads"], *("- " + t["item"].format(what=KINDS[x["kind"]][nth], who=x["provider"]) for x in found["loads"])]
+    lines += [t[key] for key in found["stores"]]
+    lines.append(t["consent"] if found["loads"] or found["stores"] else t["none"])
+    lines.append(t["limit"])
+    return "\n".join(lines)
+
+
 def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> str:
     """`runs`: the audit or apply results of this call; `browser_run`: the result of `audit.py browser`, or None."""
     code = website_messages.pick_language(language)
@@ -202,6 +232,9 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(t["texts"] + ("" if open_facts or any(f["family"] == "editorial" for f in findings) else t["nothing"]))
     elif not rechecked:
         blocks.append(t["unread"])
+    found = next((run["external"] for run in reversed(runs) if "external" in run), None)
+    if found is not None:                                      # only what a built page was read for (R49)
+        blocks.append(external_block(found, code))
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
     head, *unchecked = t["manual"]
     unheard = not browser_run or "on_request" in browser_run

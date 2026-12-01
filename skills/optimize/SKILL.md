@@ -91,6 +91,10 @@ Read all texts a visitor or a search result shows, on every page, from the site'
 
 Run `audit.py show` first and do not suggest anything again that is already listed, above all nothing in `rejected`. Write a JSON list **outside the repository**, `[]` when you noticed nothing, one entry per problem: `criterion` (`editorial.tone`, `editorial.unclear`, `editorial.contradiction` or `editorial.spelling`), `location` (the page, as `/` or `/404`), `title`, `evidence`, and `proposal` with `summary`, the exact `current` text (how a rejected one is recognised), `proposed` and `verify` `{file, "absent": <the current text>}` (`file` from the project root). A contradiction or a missing fact is asked of the person, never decided or invented. Pass the list with `--editorial` to the audit of step 2; without it the report says that the texts were not read, so never pass a list for texts you did not read. These are suggestions (judgement), never test results. Placeholders marked `data-open-fact` are reported by the script: do not list them again.
 
+## Storing and other providers (part of every audit)
+
+The script reads the built pages for what they load from other providers and where they write cookies or browser storage; the report names it. optimize neither judges whether consent is needed nor creates a banner, and you add no judgement of your own.
+
 ## Browser checks (part of every audit)
 
 Contrast, keyboard use and 200 % zoom are accessibility and belong to every audit. The screen reader check runs only when the person asks for it (see below). They need the shown page, so use the host's own authorised browser tool. The scripts `resources/collect.js` and `resources/focus.js` only read the page; pass their content unchanged to the browser's script tool. `audit.py` judges the result; never judge or reword a measurement yourself.
@@ -147,7 +151,7 @@ Things only the person can do (list them, do not attempt): Search Console and Bi
 
 ## Rules
 
-- Scripts contain logic only. `scripts/` holds the driver `audit.py` and its helpers `findings.py` (adapter for the output of the site's checks), `browser.py` (rules for the browser checks), `worklist.py` and `store.py`; `resources/` the two reading scripts for the browser; the site resolver and the manifest validator are shared (`../_shared/`). Dev tests are not part of this skill; do not run any.
+- Scripts contain logic only. `scripts/` holds the driver `audit.py` and its helpers `findings.py` (adapter for the output of the site's checks), `browser.py` (rules for the browser checks), `thirdparty.py` (what the pages store and load from others), `worklist.py` and `store.py`; `resources/` the two reading scripts for the browser; the site resolver and the manifest validator are shared (`../_shared/`). Dev tests are not part of this skill; do not run any.
 - Do not weaken a check, do not edit the site's check scripts to make a finding disappear.
 - Never put secrets or full environment variables in a file or the chat.
 - The work-list format (`website-manager-optimize-worklist`) is project data and stays as it is. Files under `.project/reports/` of earlier versions are not read, converted or deleted.
