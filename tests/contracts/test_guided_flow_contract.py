@@ -22,7 +22,8 @@ class SkillContractTests(unittest.TestCase):
             for call in re.findall(r'python3 -B "([^"]+)"', body):
                 allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py") + (("image_assets.py",) if name == "design" else ())      # R35: the writing skills ask the gate
                 self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
-            self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
+            expected = ["SKILL.md", "references"] + (["resources"] if name == "design" else [])      # R45: the measuring script
+            self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), expected, name)
 
     def test_operator_language_and_shared_style(self):
         for name in NEW:
