@@ -6,9 +6,9 @@ Vocabulary: **available** = present in this plugin's runtime; **not available** 
 
 ## 1. Scope
 
-- Exactly one file: `src/pages/index.astro` of one site of type `astro-static` (manifest `.project/specs/website.json`).
-- Two kinds of order: shape the minimal start page that `setup` created into real content, or change one named text or section of it. Both use the site's own layout, components, foundation classes and `theme.css` tokens; no new colours, sizes or fonts.
-- Not available: blog, other pages, new sites (`setup`), forms or sending, publishing (`publish` is a placeholder), changes to rules, brand files, check scripts, `package.json`, lockfile, manifest or ownership record, installing or updating dependencies, committing.
+- Files: the start page `src/pages/index.astro` and the pages, layouts and components that `implement` recorded for the site (`preflight` lists them), of one site of type `astro-static` (manifest `.project/specs/website.json`). One session changes one file.
+- Orders: shape the minimal start page that `setup` created into real content, or change a named text, section or picture of an existing page. They use the site's own layout, components and tokens; no new colours, sizes or fonts, no new pages, no change of layout or design.
+- Not available: blog, new pages, new sites (`setup`), forms or sending, publishing (`publish` is a placeholder), changes to rules, brand files, check scripts, `package.json`, lockfile, manifest or ownership record, installing or updating dependencies, committing.
 - A site that does not fit the order's subject is not changed: the person is told, `setup` is named for a new site, and the target project is asked for.
 
 ## 2. Orders and content
@@ -34,7 +34,7 @@ Vocabulary: **available** = present in this plugin's runtime; **not available** 
 | `diff --state F` | Original against the current file, only while the file is what this run wrote. |
 | `finish --state F [--visual-done] [--visual-substitute T]... [--visual-not-done T]...` | Section 8. |
 
-There is no command that creates files, and no command takes a path to write to.
+There is no command that creates files. `begin --file` takes only one of the listed target files. A new picture is copied into `public/design/` by `image_assets.py publish` (a new file only).
 
 ## 4. Prerequisites (before the first change)
 
@@ -100,7 +100,8 @@ Process control and the visual check are separate. Only the controller of the `p
 
 | What | Where |
 |---|---|
-| The ordered change | exactly `src/pages/index.astro` of the chosen site |
+| The ordered change | exactly one of the target files of the chosen site |
+| A new picture | `public/design/` of the site, a new file (`image_assets.py publish`) |
 | Backup and session state | the backup area of section 5 (outside project and plugin) |
 | `dist/`, `.astro/` | site folder, by `npm run build` (ignored files) |
 | npm cache and logs | the person's home, by npm |

@@ -6,6 +6,7 @@
     flow.py brief-save    --site S --file F [--root R]     save a brief revision (strict schema; earlier revisions are kept)
     flow.py brief-confirm --site S --statement T           the person's explicit confirmation of the current brief revision
     flow.py directions-check --site S                     create the folder for the three directions, then check them
+    flow.py plan-set      --site S --file F --statement T                save structure and pages the person agreed to
     flow.py colours-set   --site S --mode brief|free --statement T       keep the brief's colours or not
     flow.py direction-choose --site S --choice T --statement T [--palette F]    save the look the person picked
     flow.py knowledge-add    --site S --text T --statement T      save a fact that holds for this website from now on
@@ -15,8 +16,10 @@
     flow.py design-feedback --site S --text T              append feedback to the latest revision
     flow.py design-approve  --site S --revision N --variant V --statement T
     flow.py implement-start  --site S [--accept-current-page]
-    flow.py implement-finish --site S --edit-state DIR  (state folder of the edit session that wrote the page)
-    flow.py record-checks    --site S [--technical-evidence F] [--visual open|passed|failed] [--visual-note T]
+    flow.py implement-apply  --site S --staged DIR      write the staged files into the website, with backup
+    flow.py implement-check  --site S                   build and check the website with the written files
+    flow.py implement-finish --site S
+    flow.py record-checks    --site S [--visual open|passed|failed] [--visual-note T]
 
 Every command takes `--skill` (start, brief or design: the skill a message speaks about) and `--language`.
 A `status` that cannot simply go on (`resolve-*`, `report-damaged-state`) also carries `code` and the finished `message`.
@@ -33,15 +36,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
-from site_common import flowstate, sites  # noqa: E402
+from site_common import building, flowstate, sites  # noqa: E402
 from site_common.project_layout import require_current_layout  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
-SKILLS = ("start", "brief", "design")     # the skills that run the flow; the first is the default
-COMMANDS = ("status", "brief-save", "brief-confirm", "directions-check", "colours-set", "direction-choose",
+SKILLS = ("start", "brief", "design", "implement")     # the skills that run the flow; the first is the default
+COMMANDS = ("status", "brief-save", "brief-confirm", "directions-check", "colours-set", "direction-choose", "plan-set",
             "knowledge-add", "knowledge-remove", "design-new", "design-register", "design-feedback", "design-approve",
-            "implement-start", "implement-finish", "record-checks")
+            "implement-start", "implement-apply", "implement-check",
+            "implement-finish", "record-checks")
 
 
 def configure(p):
@@ -52,7 +56,7 @@ def configure(p):
         s.add_argument("--site")
         s.add_argument("--skill", choices=SKILLS)
         s.add_argument("--language", default=website_messages.SUPPRESS)
-        if name == "brief-save":
+        if name in ("brief-save", "plan-set"):
             s.add_argument("--file", required=True)
         if name == "direction-choose":
             s.add_argument("--choice", default="")
@@ -61,7 +65,7 @@ def configure(p):
             s.add_argument("--mode", default="")
         if name in ("knowledge-add", "knowledge-remove"):
             s.add_argument("--text", default="")
-        if name in ("brief-confirm", "design-approve", "colours-set", "direction-choose", "knowledge-add", "knowledge-remove"):
+        if name in ("brief-confirm", "design-approve", "colours-set", "plan-set", "direction-choose", "knowledge-add", "knowledge-remove"):
             s.add_argument("--statement", default="")
         if name in ("design-register", "design-approve"):
             s.add_argument("--revision", type=int, required=True)
@@ -73,10 +77,9 @@ def configure(p):
             s.add_argument("--text", default="")
         if name == "implement-start":
             s.add_argument("--accept-current-page", action="store_true")
-        if name == "implement-finish":
-            s.add_argument("--edit-state", required=True, help="the state folder that `edit.py begin` returned for this implementation")
+        if name == "implement-apply":
+            s.add_argument("--staged", required=True)
         if name == "record-checks":
-            s.add_argument("--technical-evidence")
             s.add_argument("--visual", default="open")
             s.add_argument("--visual-note", default="")
 
@@ -138,6 +141,7 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
         report["knowledge"] = [fact["text"] for fact in known["facts"]]
         report["direction"] = known["direction"]["choice"] if known["direction"] else None
         report["colours"] = known["colours"]["mode"] if "colours" in known else None
+        report["plan"] = known.get("plan")
         return with_blocker(context, root, report, language, skill)
     site = site_id(context, root, args.site)
     if args.command == "brief-save":
@@ -150,6 +154,8 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
     if args.command == "direction-choose":
         palette = _read_json(args.palette) if args.palette else None
         return flowstate.direction_choose(root, site, args.choice, args.statement, palette)
+    if args.command == "plan-set":
+        return flowstate.plan_set(root, site, _read_json(args.file), args.statement)
     if args.command == "colours-set":
         return flowstate.colours_set(root, site, args.mode, args.statement)
     if args.command == "knowledge-add":
@@ -166,14 +172,13 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
         return flowstate.design_approve(context, root, site, args.revision, args.variant, args.statement)
     if args.command == "implement-start":
         return flowstate.implement_start(context, root, site, args.accept_current_page)
+    if args.command == "implement-apply":
+        return building.apply(context, root, site, args.staged)
+    if args.command == "implement-check":
+        return building.check(context, root, site)
     if args.command == "implement-finish":
-        return flowstate.implement_finish(context, root, site, args.edit_state)
-    evidence = None
-    if args.technical_evidence:
-        evidence = _read_json(args.technical_evidence)
-        if not isinstance(evidence, dict):
-            raise Failure('INPUT_NOT_OBJECT', path=str(args.technical_evidence))
-    return flowstate.record_checks(context, root, site, evidence, args.visual, args.visual_note)
+        return building.finish(context, root, site)
+    return flowstate.record_checks(context, root, site, args.visual, args.visual_note)
 
 
 def caller(argv) -> str:

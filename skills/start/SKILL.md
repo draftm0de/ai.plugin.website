@@ -9,7 +9,7 @@ allowed-tools:
 
 # start (Website plugin)
 
-> **Status (local development).** This is the central entry. It decides nothing about the content and starts no step by itself that the order does not cover. **Not available (do not offer, do not work around):** further pages, blog, forms, publishing/deployment. Whether a host starts this skill from a plain word or sentence depends on the host and is not proven here; the explicit invocation by skill name is the reliable way (see `references/entry.md`).
+> **Status (local development).** This is the central entry. It decides nothing about the content and starts no step by itself that the order does not cover. **Not available (do not offer, do not work around):** blog, forms, publishing/deployment. Whether a host starts this skill from a plain word or sentence depends on the host and is not proven here; the explicit invocation by skill name is the reliable way (see `references/entry.md`).
 
 > **Script location (binding).** The shared helper is `../_shared/scripts/flow.py` next to the **actually loaded** `SKILL.md` (one level up, folder `_shared/scripts`). Run it with the **website project** as working directory or `--root`. State lives only in that project (`.project/sites/<site-id>/`); the plugin folder is read-only.
 >
@@ -45,7 +45,7 @@ A stop of the helper (`state: stop`, or a message on stderr) and a `status` resu
    - `setup` -> the `setup` skill (site ID from the order; `--domain` only if the person stated a real domain);
    - `resolve-setup` -> write the field `message` unchanged; change nothing;
    - `brief` -> the `brief` skill; `design`, `design-choose`, `design-revise` -> the `design` skill;
-   - `implement` -> follow `references/entry.md` section "Implementing the approved design" (uses the `edit` skill and its protections);
+   - `implement` -> the `implement` skill (`references/entry.md`, "Implementing the approved design");
    - `checks` -> run/record the checks as described there; `done` -> report what was finished and what is open;
    - `resolve-implementation-conflict`, `resolve-user-change`, `report-damaged-state` -> write the field `message` unchanged and change nothing.
 4. Carry over what the first request already said (site name or domain, business type, place, language). Do not ask for it again. A domain stated by the person goes to `setup --domain`; if none was stated, none is invented.

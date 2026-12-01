@@ -221,6 +221,20 @@ def _draft_assets(root: Path, site: str, into: str) -> Path:
     return folder / "assets"
 
 
+def publish(root: Path, component: dict, site: str, image: str) -> dict:
+    """Copy a library picture into the website, so that a page can show it. The earlier picture stays."""
+    raw = read_image(root, library(root, site) / image) if FILE_RE.match(image or "") else None
+    if not matches_name(image or "", raw) or image.startswith("font-"):
+        raise Failure('IMAGE_UNKNOWN', value=image, detail="no such image in the library of this website")
+    path = Path(root) / component["path"] / "public" / "design" / image
+    kept = read_image(root, path)
+    if kept is not None and kept != raw:
+        raise Failure('IMAGE_TAKEN', path=str(path), detail=f"{path} holds something else and is not overwritten")
+    if kept is None:
+        flowstate.write_atomic(root, path, raw)
+    return {"state": "copied", "reference": f"/design/{image}", "generated": image.startswith("ki-")}
+
+
 def listing(root: Path, site: str) -> dict:
     folder = library(root, site)
     images = []

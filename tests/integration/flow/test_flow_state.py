@@ -6,7 +6,7 @@ from pathlib import Path
 
 from tests.support import flow_helpers as f
 from tests.support import setup_helpers as h
-from site_common import flowstate
+from site_common import building, flowstate
 from messages_base import Failure
 from tests.support.context import CONTEXT
 
@@ -252,32 +252,20 @@ class ApprovalAndImplementationTests(unittest.TestCase):
 
     def test_implementation_records_checks_bound_to_the_content(self):
         root = f.approved_project()
-        page = f.index_path(root)
-        started = flowstate.implement_start(CONTEXT, root, SITE)
-        self.assertEqual(started["state"], "started")
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "started")
         self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "resumed")      # idempotent re-entry
         with self.assertRaises(Failure):
-            flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, write=False))      # a session without a write proves nothing
+            building.finish(CONTEXT, root, SITE)                                                 # nothing was written
         self.assertEqual(status(root)["implementation"]["state"], "started")
-        folder = f.edit_session(self, root, "\n<!-- design B -->\n")
-        self.assertEqual(flowstate.implement_finish(CONTEXT, root, SITE, folder)["state"], "implemented")
-        self.assertEqual(status(root)["implementation"]["state"], "done")
-        self.assertEqual(status(root)["next_step"], "checks")
-        sha = flowstate.sha256(page.read_bytes())
-        good = {"state": "checked", "build": {"exit": 0}, "check": {"exit": 0}, "checked_sha": sha}
+        building.apply(CONTEXT, root, SITE, f.stage(f.changed_index(root)))
+        self.assertEqual(building.finish(CONTEXT, root, SITE)["state"], "implemented")
+        self.assertEqual((status(root)["implementation"]["state"], status(root)["next_step"]), ("done", "checks"))
         with self.assertRaises(Failure):
-            flowstate.record_checks(CONTEXT, root, SITE, {**good, "checked_sha": "0" * 64})
-        with self.assertRaises(Failure):
-            flowstate.record_checks(CONTEXT, root, SITE, good, "passed", "")
-        flowstate.record_checks(CONTEXT, root, SITE, good, "open")
-        self.assertEqual(status(root)["checks"], {"technical": "passed", "visual": "open"})
-        self.assertEqual(status(root)["next_step"], "checks")                   # the visual check is still open
-        flowstate.record_checks(CONTEXT, root, SITE, good, "passed", "Startseite im Browser angesehen")
-        self.assertEqual(status(root)["next_step"], "done")
+            flowstate.record_checks(CONTEXT, root, SITE, "passed", "")
+        flowstate.record_checks(CONTEXT, root, SITE, "passed", "Startseite im Browser angesehen")
+        self.assertEqual(status(root)["checks"], {"technical": "open", "visual": "passed"})
+        self.assertEqual(status(root)["next_step"], "checks")                   # the technical check is still open
         self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE)["state"], "already-implemented")
-        flowstate.record_checks(CONTEXT, root, SITE, {**good, "state": "failed", "build": {"exit": 1}}, "passed", "gesehen")
-        self.assertEqual(status(root)["checks"]["technical"], "failed")
-        self.assertNotEqual(status(root)["next_step"], "done")
 
     def test_a_change_by_the_person_after_the_approval_is_a_conflict(self):
         root = f.approved_project()
@@ -293,10 +281,8 @@ class ApprovalAndImplementationTests(unittest.TestCase):
     def test_a_change_after_the_implementation_is_reported_and_checks_become_outdated(self):
         root = f.approved_project()
         page = f.index_path(root)
-        flowstate.implement_start(CONTEXT, root, SITE)
-        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
-        sha = flowstate.sha256(page.read_bytes())
-        flowstate.record_checks(CONTEXT, root, SITE, {"state": "checked", "build": {"exit": 0}, "check": {"exit": 0}, "checked_sha": sha}, "passed", "gesehen")
+        f.build(root)
+        flowstate.record_checks(CONTEXT, root, SITE, "passed", "gesehen")
         page.write_text(page.read_text() + "<!-- later -->\n")
         derived = status(root)
         self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("user-changed", "resolve-user-change"))
@@ -306,8 +292,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
     def test_brief_change_marks_everything_stale_and_deletes_nothing(self):
         root = f.approved_project()
         page = f.index_path(root)
-        flowstate.implement_start(CONTEXT, root, SITE)
-        flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
+        f.build(root)
         designs = {str(p): p.read_bytes() for p in (root / ".drafts" / SITE / "designs").rglob("*") if p.is_file()}
         written = page.read_bytes()
         flowstate.brief_save(root, SITE, f.brief(tone=f.field("sachlich und knapp")))

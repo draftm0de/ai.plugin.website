@@ -6,7 +6,7 @@
 
 ## Description
 
-Changes the start page of a set-up website on a concrete order: shape the first version or change one named text or section. Only `src/pages/index.astro` is written. Other pages, blog, new sites and publishing are not available.
+Changes texts, sections and pictures on a concrete order: on the start page (`src/pages/index.astro`) and on all pages [`implement`](implement.md) built, also for example “a new hero picture”. New pages, layout changes, blog, new sites and publishing are not available.
 
 ## Workflow
 
@@ -31,7 +31,7 @@ A temp folder (`TMPDIR`) inside the project or plugin and symbolic links in the 
 
 ### Not available
 
-Blog, further pages, forms, new sites (that is [`setup`](setup.md)), changes to rules, manifest, `package.json` or lockfile, install, commit, publishing. An order with a finding ID (for example SEO-001) goes through [`review`](review.md).
+Blog, new pages, layout or design changes (that is [`design`](design.md)), forms, new sites (that is [`setup`](setup.md)), changes to rules, manifest, `package.json` or lockfile, install, commit, publishing. An order with a finding ID (for example SEO-001) goes through [`review`](review.md).
 
 ### Limits
 
@@ -51,8 +51,8 @@ Invented example, not a recorded run:
 
 ## Reads and writes
 
-- **Reads:** `src/pages/index.astro` and what it imports, the rules of the site, `.project/brand/`, `package.json`.
-- **Writes:** only `src/pages/index.astro`; the build creates `dist/` and `.astro/`.
+- **Reads:** the page to change and what it imports, the rules of the site, `.project/brand/`, `package.json`.
+- **Writes:** exactly one page, layout or component per order; a new picture as a new file under `public/design/` (the old one stays); the build creates `dist/` and `.astro/`.
 - **Outside project and plugin:** the backup with the unchanged original under `<TMPDIR>/website-manager/`. It is removed only after complete success, otherwise it stays and is named.
 - **For the visual check:** [`preview`](preview.md) starts the server and adds its entry to `.claude/launch.json`; the assistant says so.
 - **Never:** the work list, rules, brand and check files, `package.json`, lockfile, manifest, schema copy, ownership record, install, commit.

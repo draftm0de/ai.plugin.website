@@ -4,6 +4,7 @@
     image_assets.py generate --site S --name N --alt A --description D --statement T   one new picture through Codex
     image_assets.py add      --site S --file F --name N --alt A [--origin own|ai]       take an existing picture
     image_assets.py use      --site S --image FILE --into directions|<revision>
+    image_assets.py publish  --site S --image FILE             into the website itself (for `edit`)
     image_assets.py list     --site S
     image_assets.py font     --site S --family "<name>" --into directions|<revision> [--weight 700]
 
@@ -28,7 +29,7 @@ CALLERS = ("design", "edit")      # the first speaks for a call that names none
 
 def configure(p):
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("generate", "add", "use", "list", "font"):
+    for name in ("generate", "add", "use", "publish", "list", "font"):
         s = sub.add_parser(name)
         s.add_argument("--site", required=True)
         s.add_argument("--root")
@@ -43,7 +44,7 @@ def configure(p):
         if name == "add":
             s.add_argument("--file", required=True)
             s.add_argument("--origin", choices=("own", "ai"), default="own")
-        if name == "use":
+        if name in ("use", "publish"):
             s.add_argument("--image", required=True)
         if name == "font":
             s.add_argument("--family", required=True)
@@ -54,7 +55,8 @@ def configure(p):
 
 def body(context, args, language, out):
     root = Path(args.root).resolve() if args.root else Path.cwd().resolve()
-    site = flowstate.require_set_up(context, root, args.site)[0]["component"]["name"]
+    component = flowstate.require_set_up(context, root, args.site)[0]["component"]
+    site = component["name"]
     try:
         if args.command == "generate":
             result = media.generate(root, site, args.name, args.alt, args.description, args.statement)
@@ -62,6 +64,8 @@ def body(context, args, language, out):
             result = media.add(root, site, args.file, args.name, args.alt, args.origin)
         elif args.command == "use":
             result = media.use(root, site, args.image, args.into)
+        elif args.command == "publish":
+            result = media.publish(root, component, site, args.image)
         elif args.command == "font":
             result = media.font(context, root, site, args.family, args.into, args.weight)
         else:

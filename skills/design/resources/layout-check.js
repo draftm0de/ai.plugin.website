@@ -1,5 +1,6 @@
 // R45: measure a draft page in the host's browser. Pass this whole file to the browser's JavaScript tool; the value of the
-// last expression is the result: {width, findings: [{kind, where, detail}]}. Read-only: nothing on the page is changed.
+// last expression is the result: {width, findings: [{kind, where, detail}]}. Nothing on the page is changed; it scrolls
+// once to look at the header and scrolls back.
 (function (win) {
   const doc = win.document;
   const TOLERANCE = 6;      // px that the eye does not notice
@@ -50,6 +51,15 @@
     list("a, button, summary").filter((el) => shown(el) && style(el).display !== "inline").forEach((el) => {
       if (rect(el).height < 44) add("small-target", el, "only " + Math.round(rect(el).height) + " px high; at least 44");
     });
+  }
+  const header = doc.querySelector("header");
+  if (header && header.querySelector("nav") && doc.documentElement.scrollHeight > win.innerHeight + 10) {
+    const before = win.scrollY || 0;
+    win.scrollTo(0, win.innerHeight);
+    const r = rect(header);
+    if (r.bottom <= 0 || Math.abs(r.top) > TOLERANCE) add("header-scrolls-away", header, "the navigation is not at the top after scrolling");
+    if (width <= 500 && r.height > 96) add("header-too-tall", header, "takes " + Math.round(r.height) + " px of a phone screen; at most 96");
+    win.scrollTo(0, before);
   }
   return { width: width, findings: findings.slice(0, 40) };
 })(window)
