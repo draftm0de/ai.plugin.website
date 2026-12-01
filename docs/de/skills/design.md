@@ -20,7 +20,7 @@ Nach der Wahl der Richtung empfiehlt er einen Aufbau (eine Seite, Startseite mit
 
 3. Bevor du etwas siehst, öffnet er die Seiten in Desktop- und Handybreite, misst Ausrichtung und Abstände und bessert nach. Ohne Browser sagt er das.
 4. Aus deinem Feedback entsteht eine neue Revision. Klingt eine Änderung grundsätzlich („ohne ‚Mein Team‘“), fragt er, ob das generell gilt, und merkt es sich nur nach deinem Ja.
-5. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante A bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau den Inhalt der jetzigen Startseite ersetzt.
+5. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante A bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau die Startseite und alle Seiten des Seitenplans samt Layouts und Stilen neu schreibt; vorhandene Inhalte werden übernommen, die Originale bleiben gesichert.
 6. Die Umsetzung macht [`implement`](implement.md), ohne noch einmal zu fragen.
 
 ### Was eine Variante sein muss

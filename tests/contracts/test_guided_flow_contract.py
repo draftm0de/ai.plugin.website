@@ -76,6 +76,11 @@ class SkillContractTests(unittest.TestCase):
         for part in ("with its submenu", "kept_in_step", "never write `lang="):
             self.assertIn(part, reference)
 
+    def test_design_says_before_the_approval_that_the_build_rewrites_all_pages(self):
+        skill = text("design")
+        self.assertIn("rewrites the start page and every page of the page plan", skill)
+        self.assertNotIn("replaces the content of the current start page", skill)
+
     def test_design_gives_an_address_the_person_can_open(self):
         reference = (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
         for part in ("is not an address a person can open", "full `file://` address", "http://127.0.0.1:<port>/index.html"):

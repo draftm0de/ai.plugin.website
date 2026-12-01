@@ -20,7 +20,7 @@ After you choose a direction it recommends a structure (one page, start page wit
 
 3. Before you see anything, it opens the pages at desktop and phone width, measures alignment and spacing and improves them. Without a browser it says so.
 4. Your feedback leads to a new revision. If a change sounds general (“without ‘My team’”), it asks whether that holds in general and remembers it only after your yes.
-5. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant A, build it”), it saves the approval. It says beforehand that building replaces the content of the current start page.
+5. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant A, build it”), it saves the approval. It says beforehand that building rewrites the start page and all pages of the page plan with their layouts and styles; existing content is carried over and the originals are kept.
 6. [`implement`](implement.md) builds it without asking again.
 
 ### What a variant must be
