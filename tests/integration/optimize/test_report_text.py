@@ -48,7 +48,7 @@ class Report(h.AuditCase):
                 self.assertIn(run_report.PLAIN[finding["criterion"]]["de"][0], text)
         for technical in ("sites/", ".astro", "<title>", "SEO-", "ED-", "package.json"):
             self.assertNotIn(technical, text)
-        self.assertTrue(text.rstrip().endswith("**Wollen wir die offenen Punkte durchgehen?** Antworte einfach mit \u201eja\u201c."), text[-200:])
+        self.assertTrue(text.rstrip().endswith("**Wollen wir die offenen Punkte durchgehen?**"), text[-200:])
         code, text = self.cli("report", "--run", str(run))
         self.assertIn("I did not look at your pages in the browser this time.", text)
 
@@ -72,6 +72,21 @@ class Report(h.AuditCase):
         self.assertNotIn("Shall we go through", run_report.render("en", state, [dict(run, rechecked=["ED-001"])], None, "website-manager"))
         self.decide([f["id"] for f in state["findings"]], "deferred")
         self.assertNotIn("Shall we go through", run_report.render("en", self.state(), [run], None, "website-manager"))
+
+    def test_while_only_a_fact_is_missing_the_report_asks_for_it_and_only_once(self):
+        run = self.audit()
+        state = self.state()
+        point = dict(state["findings"][0], criterion="seo.no-domain", family="seo", location="(site)", status="proposed",
+                     proposal={"summary": findings.catalog_entry("seo.no-domain")[5]})
+        only = run_report.render("de", dict(state, findings=[point]), [run], None, "website-manager")
+        self.assertTrue(only.endswith("Hast du noch keine, kannst du das offen lassen."), only[-200:])
+        self.assertEqual(only.count("Wie lautet deine Internetadresse?"), 1)
+        for twice in ("durchgehen", "Nenne mir"):
+            self.assertNotIn(twice, only)
+        other = dict(state["findings"][0], id="ED-900", family="editorial", status="proposed", title="Einleitung", proposal={"summary": "K\u00fcrzen"})
+        both = run_report.render("de", dict(state, findings=[point, other]), [run], None, "website-manager")
+        self.assertTrue(both.endswith("**Wollen wir die offenen Punkte durchgehen?**"), both[-200:])
+        self.assertNotIn("Wie lautet", both)
 
     def test_a_file_that_is_not_a_result_of_this_site_is_refused(self):
         self.audit()

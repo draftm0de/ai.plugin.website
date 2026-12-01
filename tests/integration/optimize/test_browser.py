@@ -181,6 +181,16 @@ class Stored(h.AuditCase):
         self.assertIn("Ich konnte deine Seiten nicht im Browser ansehen.", summary)
         self.assertIn("Lesbarkeit: Startseite (nur hell gesehen)", summary)
 
+    def test_a_page_is_called_easy_to_read_only_when_every_text_was_measured(self):
+        checked = {"contrast": ["/", "/404"], "keyboard": [], "zoom": []}
+        nothing = {"contrast": 0, "keyboard": 0, "zoom": 0}
+        summary = website_messages.browser_summary("de", checked, {}, {}, nothing, ["/404 h1"])
+        self.assertIn("- Die Schrift ist gut lesbar (Startseite).", summary)
+        self.assertIn("Schau dir das bitte selbst an: Seite \u201eNicht gefunden\u201c.", summary)
+        summary = website_messages.browser_summary("de", dict(checked, contrast=["/404"]), {}, {}, nothing, ["/404 h1"])
+        self.assertNotIn("gut lesbar (", summary)
+        self.assertNotIn("nicht im Browser ansehen", summary)
+
     def test_an_audit_alone_neither_ends_browser_findings_nor_counts_the_browser_checks(self):
         self.look(view=view(unnamed=["button.menu"]))
         result = self.audit(minutes=2, hooks={"after_checks": self.pages})
@@ -219,7 +229,7 @@ class Stored(h.AuditCase):
         self.assertIn("Nicht geprüft: Bedienung ohne Maus: Startseite", data["summary"])
         results.write_text(json.dumps({"pages": [page_data(view(texts=[text("rgb(0, 0, 0)", image=True)]))]}))
         summary = json.loads(self.cli("browser", "--results", str(results))[1])["summary"]
-        for needle in ("I could not look at your pages in the browser.", "how easy the text is to read: home page.", "readability: home page"):
+        for needle in ("I could not look at your pages in the browser.", "Please look at this yourself: home page.", "readability: home page"):
             self.assertIn(needle, summary)
         results.write_text(json.dumps({"pages": [page_data(view(), url="http://localhost:4321/")]}))
         before = self.stored()

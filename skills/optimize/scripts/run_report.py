@@ -24,7 +24,7 @@ PLAIN = {
     "seo.description-too-short": _p("Der Beschreibungstext f\u00fcr Suchergebnisse ist sehr kurz", "The description for search results is very short"),
     "seo.canonical-missing": _p("Suchmaschinen fehlt der Hinweis, welche Adresse zu einer Seite geh\u00f6rt", "Search engines are not told which address belongs to a page"),
     "seo.no-domain": _p("Deine Internetadresse fehlt noch", "Your web address is still missing",
-                        "Ohne sie finden Suchmaschinen deine Seite schlechter. Nenne mir die Adresse, wenn du sie hast (zum Beispiel deine-praxis.at).", "Without it search engines find your site less well. Tell me the address when you have it (for example your-practice.com)."),
+                        "Ohne sie finden Suchmaschinen deine Seite schlechter.", "Without it search engines find your site less well."),
     "seo.canonical-without-domain": _p("Eine Seite nennt eine Internetadresse, obwohl noch keine festgelegt ist", "A page names a web address although none is decided yet"),
     "seo.canonical-offsite": _p("Eine Seite verweist Suchmaschinen auf eine fremde Website", "A page points search engines to another website"),
     "seo.h1-count": _p("Eine Seite hat keine oder mehrere Haupt\u00fcberschriften", "A page has no main heading or several"),
@@ -70,6 +70,13 @@ PLAIN = {
 PLAIN_UNCLASSIFIED = _p("Die Pr\u00fcfung meldet etwas, das ich nicht einordnen kann", "The check reports something I cannot place",
                         "Sag Bescheid, dann sehe ich es mir an.", "Tell me and I will look at it.")
 
+# Points that need nothing but a fact from the person: (German, English). While only such points are undecided, the report
+# ends by asking for the fact instead of asking to go through them.
+FACT = {
+    "seo.no-domain": ("**Wie lautet deine Internetadresse?** Zum Beispiel deine-praxis.at. Hast du noch keine, kannst du das offen lassen.",
+                      "**What is your web address?** For example your-practice.com. If you have none yet, you can leave this open."),
+}
+
 TEXT = {
     "en": {
         "head": "**Your website was checked. {verdict}**",
@@ -79,7 +86,7 @@ TEXT = {
         "open": "**Open**", "later": "**For later**", "done": "**Done \u2013 this is no longer the case**", "rejected": "You turned down {n} suggestion(s) earlier; ask if you want to see them.",
         "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
         "no_browser": "I did not look at your pages in the browser this time.",
-        "go_one": "**Shall we go through the open point?** Just answer \u201cyes\u201d.", "go_many": "**Shall we go through the open points?** Just answer \u201cyes\u201d.",
+        "go_one": "**Shall we go through the open point?**", "go_many": "**Shall we go through the open points?**",
         "manual": ("**Please check yourself**", "whether your texts are correct", "whether legal notice and privacy statement are there",
                    "whether text on pictures is readable, picture descriptions fit and the site feels good to use",
                    "after publishing: whether the site can be reached and is registered with Google and Bing"),
@@ -92,7 +99,7 @@ TEXT = {
         "open": "**Offen**", "later": "**F\u00fcr sp\u00e4ter**", "done": "**Erledigt \u2013 das ist jetzt nicht mehr so**", "rejected": "{n} Vorschlag/Vorschl\u00e4ge hast du fr\u00fcher abgelehnt; frag, wenn du sie sehen willst.",
         "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
         "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
-        "go_one": "**Wollen wir den offenen Punkt durchgehen?** Antworte einfach mit \u201eja\u201c.", "go_many": "**Wollen wir die offenen Punkte durchgehen?** Antworte einfach mit \u201eja\u201c.",
+        "go_one": "**Wollen wir den offenen Punkt durchgehen?**", "go_many": "**Wollen wir die offenen Punkte durchgehen?**",
         "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen", "ob Impressum und Datenschutz vorhanden sind",
                    "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt",
                    "nach dem Ver\u00f6ffentlichen: ob die Seite erreichbar ist und bei Google und Bing angemeldet ist"),
@@ -162,7 +169,10 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     if not browser_run or "on_request" in browser_run:
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     # the answer ends here and the choice comes in the next one; not again right after implementing
-    undecided = sum(1 for f in findings if f["status"] == "proposed")
+    undecided = [f for f in findings if f["status"] == "proposed"]
     if undecided and not any(run.get("rechecked") for run in runs):
-        blocks.append(t["go_one" if undecided == 1 else "go_many"])
+        if all(f["criterion"] in FACT for f in undecided):
+            blocks += dict.fromkeys(FACT[f["criterion"]][0 if code == "de" else 1] for f in undecided)
+        else:
+            blocks.append(t["go_one" if len(undecided) == 1 else "go_many"])
     return "\n\n".join(blocks)
