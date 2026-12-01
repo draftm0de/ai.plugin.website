@@ -426,7 +426,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R31: brief
 
 Status: confirmed
-Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/sites/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage.
+Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/sites/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage. Gemerktes Projektwissen (R44) wird genutzt und nicht erneut erfragt.
 Source: skills/brief/SKILL.md
 Source: skills/brief/references/brief.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -435,11 +435,13 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` erzeugt aus dem bestätigten Briefing mindestens zwei klar unterschiedliche Startseiten-Prototypen (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.project/sites/<site-id>/design/rNNN/` außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit ausführlichen Beispieltexten statt Lorem ipsum, die auch erfunden sein dürfen und sichtbar als Beispieltext gekennzeichnet sind (auch auf der gebauten Seite); erfundene Kunden- oder Patientenstimmen gibt es nicht; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzlich werden nur die Bilder und Schriften der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert (R47, R48). Weitere Schreibpfade sind nicht freigegeben.
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
+Source: skills/_shared/scripts/flow.py
 Test: tests/integration/flow/test_flow_state.py
+Test: tests/integration/flow/test_design_drafts.py
 
 ## R35: Gate vor schreibenden Skills
 
@@ -455,7 +457,7 @@ Test: tests/integration/compat/test_compat_fixture.py
 ## R36: Zustandsordner je Site
 
 Status: confirmed
-Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Entwürfe, Ablaufstand, Arbeitsliste), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site ergänzt `setup` das Fehlende (R40). Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `review` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
+Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Projektwissen, Ablaufstand, Arbeitsliste; Entwürfe siehe R42), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site ergänzt `setup` das Fehlende (R40). Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `review` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
 Source: skills/_shared/scripts/site_common/project_layout.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/setup/scripts/static_setup.py
@@ -525,6 +527,64 @@ Source: skills/_shared/scripts/website_messages.py
 Source: skills/review/SKILL.md
 Test: tests/integration/review/test_report_text.py
 Test: tests/contracts/test_style_contract.py
+
+## R42: Ablage der Entwürfe
+
+Status: confirmed
+Acceptance: `.project/` enthält nur Projektwissen. Entwürfe liegen unter `.drafts/<site-id>/designs/` (Richtungen in `directions/`, Revisionen in `rNNN/`). `.drafts/` ist von Git ausgeschlossen: Der Ablauf legt dafür beim ersten Schreiben `.drafts/.gitignore` an, ändert keine vorhandene Ignore-Datei der Person und überschreibt eine vorhandene `.drafts/.gitignore` nicht. Gelöschte Entwürfe sind kein Schaden: fehlt der Ordner einer Revision ganz, wird neu entworfen (eine noch nicht gebaute Freigabe ist dann nicht umsetzbar), eine bereits gebaute Umsetzung bleibt abgeschlossen; eine einzelne fehlende oder geänderte Datei einer vorhandenen Revision bleibt ein Schaden. Solange ein früherer Ordner `.project/sites/<site-id>/design/` vorhanden ist, stoppen Gate und Ablauf mit der fertigen Meldung, ohne etwas zu lesen, zu verschieben oder zu löschen.
+Source: skills/_shared/scripts/site_common/project_layout.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/integration/compat/test_compat_fixture.py
+
+## R43: Drei Richtungen vor der Ausarbeitung
+
+Status: confirmed
+Acceptance: Vor der ersten Ausarbeitung zeigt `design` genau drei Richtungen, jeweils den ersten Bildschirm und zwei weitere Abschnitte der Startseite (Schrift, Farbe, Aufbau, Gestaltungsmuster, Bildstil), nebeneinander. Vor den Richtungen fragt `design`, ob die Person Seiten kennt, die ihr grundsätzlich gefallen (Link oder Screenshot, ohne Begründung, auch keine ist möglich), und ob die Entwürfe sich an die gespeicherten Farben halten sollen. Genannte Seiten orientieren zwei Richtungen, eine bleibt frei; übernommen werden nur Eigenschaften, nie Texte, Bilder, Logos oder ein Layout eins zu eins, und das Gefallen wird als Projektwissen gemerkt. Bei „ja“ nutzen alle Richtungen die bestätigte Palette; bei „nein“ wählt jede Richtung frei zum Thema passende Farben, und die Farben der gewählten Richtung werden mit der Aussage der Person die bestätigte Palette des Briefings. Die Person wählt eine Richtung oder mischt sie. Die Wahl wird nur mit der Aussage der Person und als Beschreibung gespeichert, die ohne die Entwürfe verständlich bleibt; ohne gespeicherte Wahl beginnt keine Revision. Eine Richtung ist weder Revision noch Freigabe.
+Source: skills/design/SKILL.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/contracts/test_guided_flow_contract.py
+
+## R44: Projektwissen aus Änderungswünschen
+
+Status: confirmed
+Acceptance: Verlangt die Person eine Änderung, die eine grundsätzliche Annahme sein kann (etwa „ohne ‚Mein Team‘“), fragt das Plugin, ob das generell gilt. Nur nach einem Ja wird die Angabe mit den Worten der Person je Website unter `.project/sites/<site-id>/knowledge.json` gespeichert; `brief` und `design` nutzen sie danach und schlagen nichts Gegenteiliges vor. Sie lässt sich auf Wunsch wieder entfernen. Eine beschädigte Datei stoppt und wird nicht ersetzt.
+Source: skills/design/SKILL.md
+Source: skills/brief/SKILL.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/contracts/test_guided_flow_contract.py
+
+## R45: Gestaltungsregeln und Selbstprüfung
+
+Status: confirmed
+Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Es wählt Gestaltungsmuster (etwa Kacheln, nummerierte Schritte, Bild und Text im Wechsel, Aussageband, aufklappbare Fragen, Infokarten, Tabelle) nach Inhalt und Zielgruppe; eine ausgearbeitete Seite nutzt mindestens vier verschiedene, nie dasselbe direkt hintereinander, und die drei Richtungen unterscheiden sich darin. Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Zusätzlich misst es jede Seite in beiden Breiten mit einem nur lesenden Prüfskript: versetzte Überschriften und ungleiche Innenabstände nebeneinanderstehender Karten, seitliches Scrollen, Text außerhalb oder abgeschnitten, zu kleine Bedienflächen am Handy; jeder Fund wird behoben und neu gemessen. Karten beginnen oben mit gleichem Innenabstand. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Schriften fremder Server; Bilder und mitgelieferte Schriften liegen als Dateien bei ihnen (R47, R48). Statt eines Fotos werden keine Figuren oder Symbole gezeichnet; zur Selbstprüfung gehören auch angeschnittene Motive und die Frage, ob die Seite neben guter Agenturarbeit bestehen würde. Das Modellverhalten selbst ist nicht belegt (NOT RUN).
+Source: skills/design/SKILL.md
+Source: skills/design/references/rules.md
+Source: skills/design/resources/layout-check.js
+Test: tests/contracts/test_guided_flow_contract.py
+Test: tests/integration/flow/test_layout_check.py
+
+## R47: Bilder in Entwürfen
+
+Status: confirmed
+Acceptance: Jede der drei Richtungen und jeder Entwurf kann echte Bilder zeigen. Eigene Fotos der Person haben Vorrang. Vorhandene Bilder der Bibliothek werden über Richtungen, Revisionen und spätere Vorschläge wiederverwendet, wenn sie passen; neu erzeugt wird nur, wenn keines passt oder die Person ein neues will. Ein allgemeines Skript für alle Skills erzeugt Bilder über die eingebaute Bilderzeugung von Codex (in Codex erzeugt der Host selbst), übernimmt vorhandene Bilder und legt sie unter `.drafts/<site-id>/images/` ab, mit Herkunft und Beschreibung; Quelldateien bleiben unverändert. Vor dem Erzeugen nennt das Plugin Zahl und Inhalt und braucht das ausdrückliche Ja der Person, ohne das nichts erzeugt wird; Beschreibungen enthalten keine personenbezogenen Daten. Fehlt Codex oder entsteht kein Bild, wird nichts gespeichert und die Meldung nennt die Wege. Ein Entwurf lädt nur Bilder aus seinem eigenen `assets/`-Ordner; der Dateiname trägt den Inhalt, eine fehlende oder geänderte Datei einer registrierten Revision ist ein Schaden. Seiten mit erzeugtem Bild kennzeichnen es sichtbar als Demobild. Beim Umsetzen werden die Bilder der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert; eine andere vorhandene Datei wird nicht überschrieben. Das Verhalten des echten Codex ist nur in Einzelläufen gesehen, nicht als Test belegt (NOT RUN).
+Source: skills/_shared/scripts/image_assets.py
+Source: skills/_shared/scripts/site_common/media.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Source: skills/design/references/images.md
+Test: tests/integration/flow/test_images.py
+Test: tests/contracts/test_guided_flow_contract.py
+
+## R48: Mitgelieferte Schriften
+
+Status: confirmed
+Acceptance: Das Plugin liefert die frei lizenzierten Schriften Archivo, Fraunces und Manrope (SIL Open Font License 1.1) mit Lizenztext mit. `design` darf ohne eigene Rückfrage weitere Schriften nachladen, ausschließlich aus dem OFL-Teil der Google-Fonts-Sammlung (`github.com/google/fonts`), und nennt der Person jede geladene Schrift; übertragen wird dabei nur der Schriftname. Schlägt das Laden fehl, wird nichts gespeichert. Entwürfe können diese Schriften nutzen: Das Skript legt Schrift und Lizenz in den `assets/`-Ordner des Entwurfs und nennt die Stilregel; eine Datei, die ein anderer Server liefern würde, wird nicht geladen. Beim Umsetzen werden verwendete Schriften mit ihrer Lizenz als neue Dateien nach `public/design/` der Site kopiert, ohne etwas zu überschreiben.
+Source: skills/_shared/resources/fonts
+Source: skills/_shared/scripts/site_common/media.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_images.py
 
 ## Bekannte Einschränkung: edit und setup
 

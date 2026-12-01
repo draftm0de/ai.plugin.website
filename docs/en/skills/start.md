@@ -32,7 +32,7 @@ It reports contradictions and damaged data and does not repair them. If you chan
 
 ### Implementing the approved start page
 
-Your approval in [`design`](design.md) is the order; it does not ask again. It translates the approved prototype into `src/pages/index.astro`, with the protections of [`edit`](edit.md). Open facts stay marked as open. The visual check counts as passed only if the page was really looked at.
+Your approval in [`design`](design.md) is the order; it does not ask again. It translates the approved prototype into `src/pages/index.astro`, with the protections of [`edit`](edit.md), and copies its pictures and fonts to `public/design/` of the website. Open facts stay marked as open. The visual check counts as passed only if the page was really looked at.
 
 ### Starting with a sentence
 

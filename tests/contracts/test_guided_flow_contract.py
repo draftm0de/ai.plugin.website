@@ -20,9 +20,10 @@ class SkillContractTests(unittest.TestCase):
             body = text(name)
             self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "), name)
             for call in re.findall(r'python3 -B "([^"]+)"', body):
-                allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py")      # R35: the writing skills ask the gate
+                allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py") + (("image_assets.py",) if name == "design" else ())      # R35: the writing skills ask the gate
                 self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
-            self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
+            expected = ["SKILL.md", "references"] + (["resources"] if name == "design" else [])      # R45: the measuring script
+            self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), expected, name)
 
     def test_operator_language_and_shared_style(self):
         for name in NEW:
@@ -44,7 +45,40 @@ class SkillContractTests(unittest.TestCase):
         body = text("design") + (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
         self.assertIn("never writes into `sites/<id>/`", body)
         self.assertIn("not an approval", body)
-        self.assertIn("at least two", body)
+
+    def test_design_drafts_three_directions_follows_the_rules_and_looks_at_its_pages(self):
+        skill = text("design")
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("directions-check", "direction-choose", "knowledge-add", "references/rules.md", "exactly three"):
+            self.assertIn(part, skill)
+        self.assertRegex(skill, r"[Aa]sk whether (that|this) holds (generally|for good)")
+        for part in ("desktop", "phone width", "screenshot", "no browser", "never claim"):
+            self.assertIn(part, rules)
+
+    def test_design_writes_sample_text_chooses_patterns_and_reuses_pictures(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("data-sample-text", "No invented reviews", "Tiles", "at least four different patterns", "three directions use different patterns"):
+            self.assertIn(part, rules)
+        self.assertIn("Reuse them", (SKILLS / "design/references/images.md").read_text(encoding="utf-8"))
+
+    def test_design_asks_about_liked_pages_and_colours_before_the_directions(self):
+        skill = text("design")
+        reference = (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
+        for part in ("pages you basically like", "no reason needed", "colours-set", "two directions take their qualities and one stays free"):
+            self.assertIn(part, skill)
+        self.assertIn("never texts, pictures, logos", reference)
+
+    def test_design_measures_its_pages_with_the_layout_check(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("layout-check.js", "headings of cards in one row stand on one line", "was not measured"):
+            self.assertIn(part, rules)
+        self.assertTrue((SKILLS / "design/resources/layout-check.js").is_file())
+
+    def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
+        images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
+        for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):
+            self.assertIn(part, images)
+        self.assertIn("image_assets.py", text("design"))
 
     def test_edit_scope_is_unchanged_and_publish_is_untouched(self):
         edit = (SKILLS / "edit/scripts/edit.py").read_text(encoding="utf-8")

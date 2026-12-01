@@ -205,6 +205,7 @@ class BriefAndHistoryTests(unittest.TestCase):
 
     def test_orphan_design_manifest_blocks_registration_without_overwriting(self):
         flowstate.brief_confirm(self.root, SITE, "ja")
+        flowstate.direction_choose(self.root, SITE, "Richtung A", "A")
         flowstate.design_new(CONTEXT, self.root, SITE)
         folder = f.write_variants(self.root, 1)
         (folder / "manifest.json").write_text("orphan\n")
@@ -364,7 +365,7 @@ class ImplementationResumptionTests(unittest.TestCase):
 
 class RegisteredArtifactIntegrityTests(unittest.TestCase):
     def folder(self, root):
-        return root / ".project/sites" / SITE / "design/r001"
+        return root / ".drafts" / SITE / "designs/r001"
 
     def test_changed_or_missing_comparison_page_or_manifest_blocks_everything(self):
         for label, name in (("comparison page", "index.html"), ("revision manifest", "manifest.json")):

@@ -32,7 +32,7 @@ Widersprüche und beschädigte Daten meldet er und repariert sie nicht. Hast du 
 
 ### Umsetzung der freigegebenen Startseite
 
-Deine Freigabe in [`design`](design.md) ist der Auftrag; er fragt nicht noch einmal. Er übersetzt den freigegebenen Prototyp nach `src/pages/index.astro`, mit den Schutzregeln von [`edit`](edit.md). Offene Fakten bleiben als offen markiert. Die Sichtprüfung gilt nur als bestanden, wenn die Seite wirklich angesehen wurde.
+Deine Freigabe in [`design`](design.md) ist der Auftrag; er fragt nicht noch einmal. Er übersetzt den freigegebenen Prototyp nach `src/pages/index.astro`, mit den Schutzregeln von [`edit`](edit.md), und kopiert dessen Bilder und Schriften nach `public/design/` der Website. Offene Fakten bleiben als offen markiert. Die Sichtprüfung gilt nur als bestanden, wenn die Seite wirklich angesehen wurde.
 
 ### Start durch einen Satz
 

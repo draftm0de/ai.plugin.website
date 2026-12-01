@@ -128,7 +128,7 @@ class DesignTests(unittest.TestCase):
         result = flowstate.design_register(root, SITE, 1)
         self.assertEqual((result["state"], result["variants"]), ("registered", ["A", "B"]))
         self.assertEqual(h.sub(h.snapshot(root), "sites"), site_before)         # existing start page and site untouched
-        folder = root / ".project/sites" / SITE / "design/r001"
+        folder = root / ".drafts" / SITE / "designs/r001"
         self.assertTrue((folder / "index.html").is_file())
         self.assertIn('src="A.html"', (folder / "index.html").read_text())
         self.assertEqual(status(root)["next_step"], "design-choose")
@@ -138,20 +138,23 @@ class DesignTests(unittest.TestCase):
         root = f.with_variants()
         for p in (root / "sites" / SITE).rglob("*"):
             self.assertNotIn("design", p.relative_to(root / "sites" / SITE).parts[:1])
-        self.assertEqual((root / ".project/sites" / SITE / "design/r001").relative_to(root).parts[0], ".project")
+        self.assertEqual((root / ".drafts" / SITE / "designs/r001").relative_to(root).parts[0], ".drafts")
 
-    def test_one_variant_or_a_colour_change_is_not_two_directions(self):
+    def test_a_colour_change_is_not_a_second_variant(self):
         root = f.confirmed_project()
         flowstate.design_new(CONTEXT, root, SITE)
-        f.write_variants(root, 1, names=("A",))
-        with self.assertRaises(Failure) as one:
-            flowstate.design_register(root, SITE, 1)
-        self.assertEqual(one.exception.code, "DESIGN_TOO_FEW")
         f.write_variants(root, 1, a=f.page_a(), b=f.page_a(primary="#2f6f5e").replace("#f6f8f5", "#102030"))
         with self.assertRaises(Failure) as same:
             flowstate.design_register(root, SITE, 1)
         self.assertIn("same page structure", same.exception.facts["detail"])
         self.assertEqual(status(root)["design"]["state"], "missing")
+
+    def test_one_worked_out_variant_is_enough(self):
+        root = f.confirmed_project()
+        flowstate.design_new(CONTEXT, root, SITE)
+        f.write_variants(root, 1, names=("A",))
+        self.assertEqual(flowstate.design_register(root, SITE, 1)["variants"], ["A"])
+        self.assertEqual(status(root)["next_step"], "design-choose")
 
     def test_prototype_content_rules(self):
         root = f.confirmed_project()
@@ -177,7 +180,7 @@ class DesignTests(unittest.TestCase):
 
     def test_feedback_loop_creates_new_revisions_and_keeps_old_ones(self):
         root = f.with_variants()
-        before = (root / ".project/sites" / SITE / "design/r001/B.html").read_bytes()
+        before = (root / ".drafts" / SITE / "designs/r001/B.html").read_bytes()
         with self.assertRaises(Failure):
             flowstate.design_new(CONTEXT, root, SITE)                                  # a new revision needs feedback first
         flowstate.design_feedback(root, SITE, "B gefällt mir, aber die Navigation links ist zu dunkel.")
@@ -188,7 +191,7 @@ class DesignTests(unittest.TestCase):
         flowstate.design_register(root, SITE, 2)
         derived = status(root)
         self.assertEqual((derived["design"]["latest"], derived["design"]["revisions"], derived["next_step"]), (2, 2, "design-choose"))
-        self.assertEqual((root / ".project/sites" / SITE / "design/r001/B.html").read_bytes(), before)
+        self.assertEqual((root / ".drafts" / SITE / "designs/r001/B.html").read_bytes(), before)
 
     def test_repeated_registration_and_resume_do_not_duplicate(self):
         root = f.with_variants()
@@ -201,7 +204,7 @@ class DesignTests(unittest.TestCase):
 
     def test_registered_variant_changed_afterwards_is_damage_not_a_silent_edit(self):
         root = f.with_variants()
-        path = root / ".project/sites" / SITE / "design/r001/A.html"
+        path = root / ".drafts" / SITE / "designs/r001/A.html"
         path.write_text(path.read_text() + "<!-- edited -->")
         derived = status(root)
         self.assertEqual(derived["design"]["state"], "damaged")
@@ -299,7 +302,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         page = f.index_path(root)
         flowstate.implement_start(CONTEXT, root, SITE)
         flowstate.implement_finish(CONTEXT, root, SITE, f.edit_session(self, root, "\n<!-- B -->\n"))
-        designs = {str(p): p.read_bytes() for p in (root / ".project/sites" / SITE / "design").rglob("*") if p.is_file()}
+        designs = {str(p): p.read_bytes() for p in (root / ".drafts" / SITE / "designs").rglob("*") if p.is_file()}
         written = page.read_bytes()
         flowstate.brief_save(root, SITE, f.brief(tone=f.field("sachlich und knapp")))
         derived = status(root)
@@ -308,7 +311,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
         self.assertEqual(derived["design"]["state"], "stale")
         self.assertEqual(set(derived["stale"]), {"design", "approval", "implementation"})
         self.assertEqual(derived["next_step"], "brief")
-        self.assertEqual({str(p): p.read_bytes() for p in (root / ".project/sites" / SITE / "design").rglob("*") if p.is_file()}, designs)
+        self.assertEqual({str(p): p.read_bytes() for p in (root / ".drafts" / SITE / "designs").rglob("*") if p.is_file()}, designs)
         self.assertEqual(page.read_bytes(), written)
         with self.assertRaises(Failure):
             flowstate.design_new(CONTEXT, root, SITE)                                    # needs the changed brief to be confirmed again
@@ -319,7 +322,7 @@ class ApprovalAndImplementationTests(unittest.TestCase):
 
     def test_exact_file_existence_proves_nothing(self):
         root = f.with_variants()
-        folder = root / ".project/sites" / SITE / "design"
+        folder = root / ".drafts" / SITE / "designs"
         (folder / "r002").mkdir()
         (folder / "r002" / "A.html").write_text(f.page_a())
         (folder / "r002" / "B.html").write_text(f.page_b())

@@ -6,30 +6,33 @@
 
 ## Description
 
-Develops start page prototypes from the confirmed brief and improves them with your feedback until you approve one. You see directions side by side while your website does not change.
+Develops the design of your start page from the confirmed brief: first three directions to choose from, then one of them worked out and improved with your feedback until you approve it. Your website does not change.
 
 ## Workflow
 
 Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a fully set-up site and a confirmed brief ([`brief`](brief.md)).
 
-1. The assistant creates a new revision and writes at least two clearly different variants (`A.html`, `B.html`, …).
-2. It shows you a comparison page with the variants side by side and asks which direction you like and what should change.
-3. Your feedback leads to a new revision. This repeats.
-4. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant B, build it”), it saves the approval. It says beforehand that building replaces the content of the current start page.
-5. [`start`](start.md) implements it without asking again.
+1. The assistant shows three directions side by side, each the first screen and two further sections, with different patterns such as tiles or steps. Pictures you already have are reused. You pick one or mix them. Before that it asks whether you know pages you like (link or screenshot, no reason needed) and whether it should keep your saved colours. Two directions take their cue from named pages, one stays free; nothing is copied. With free colours, those of the chosen direction become your new palette.
+2. It works the chosen direction out into one design. More variants come on request.
+Pictures: your own photos come first. Otherwise the assistant creates fitting demo pictures through Codex, only after your yes; they are labelled as demo pictures. This needs Codex installed and signed in, the picture description goes to OpenAI and counts against your quota.
+
+3. Before you see anything, it opens the pages at desktop and phone width, measures alignment and spacing and improves them. Without a browser it says so.
+4. Your feedback leads to a new revision. If a change sounds general (“without ‘My team’”), it asks whether that holds in general and remembers it only after your yes.
+5. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant A, build it”), it saves the approval. It says beforehand that building replaces the content of the current start page.
+6. [`start`](start.md) implements it without asking again.
 
 ### What a variant must be
 
 - A complete start page in one HTML file in the language of the website, with the confirmed primary colour and exactly one main heading.
-- A clearly different structure from the other variants. A colour change is not a second direction.
-- Real draft texts, no filler text.
+- Several variants differ clearly in structure. A colour change is not a second variant.
+- Full sample texts, which may be invented, visibly marked as samples; no invented customer reviews.
 - No invented facts. Prices, numbers, years or awards appear only as marked open items. This check looks for patterns and does not prove that nothing was invented.
 
-“I like variant B better” is feedback, not an approval. A newer revision makes an older approval outdated.
+“I like variant A” is feedback, not an approval. A newer revision makes an older approval outdated.
 
 ### Viewing
 
-Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts, external files or web fonts.
+Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts and load nothing from other servers; pictures and fonts lie beside them. The freely licensed fonts Archivo, Fraunces and Manrope are shipped. When needed, the assistant downloads further freely licensed Google Fonts as files into your project and tells you which.
 
 ## Example
 
@@ -37,10 +40,10 @@ Invented example, not a recorded run:
 
 > **You:** `/website-manager:design` Show me drafts for the start page of demo.example.
 >
-> **Assistant:** I have two directions: A with a large opening image, B with a list of services. Which do you prefer, and what would you change?
+> **Assistant:** I have three directions: A with a large opening image, B with a list of services, C calm and text-led. Which one do you like, or should I mix?
 
 ## Reads and writes
 
-- **Reads:** the confirmed brief and the flow state.
-- **Writes:** `.project/sites/<site-id>/design/rNNN/` (variants, comparison page, checksums, feedback) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
+- **Reads:** the confirmed brief, the remembered project knowledge and the flow state.
+- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
 - **On first use:** your operator language in `.project/operator.json`.

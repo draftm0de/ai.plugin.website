@@ -5,8 +5,13 @@ Layout (all inside the selected website project, never in the installed plugin, 
     .project/sites/<site-id>/flow.json            state record (schema_version 1), written only by this module
     .project/sites/<site-id>/brief.json           the current brief (schema_version 1)
     .project/sites/<site-id>/brief-history/rNNN.json   every saved brief revision (kept)
-    .project/sites/<site-id>/design/rNNN/         one immutable design revision: A.html, B.html, ..., index.html (comparison),
-                                                    manifest.json, feedback.jsonl (append only)
+    .project/sites/<site-id>/knowledge.json       facts the person confirmed for good, the chosen design direction and
+                                                  whether the directions may leave the colours of the brief
+    .drafts/<site-id>/designs/directions/         three draft directions A.html, B.html, C.html (replaceable)
+    .drafts/<site-id>/designs/rNNN/               one immutable design revision: A.html, ..., index.html (comparison),
+                                                  manifest.json, feedback.jsonl (append only)
+
+Drafts may be deleted at any time: a revision folder that is gone as a whole is not damage.
 
 Principles (docs/development/guided-flow.md):
 * A file never proves a finished step. Every derived state is computed from the record AND the hashes of the real artifacts.
@@ -31,12 +36,15 @@ from messages_base import Failure
 
 from . import consistency
 from . import manifest as manifest_lib
-from .project_layout import BASE, require_current_layout
+from .project_layout import BASE, DRAFTS, designs_dir, require_current_layout
 from . import sites
 
 SCHEMA_VERSION = 1
 FLOW = "flow.json"
 BRIEF = "brief.json"
+KNOWLEDGE = "knowledge.json"
+DIRECTIONS = ("A", "B", "C")
+COLOUR_MODES = ("brief", "free")      # keep the colours of the brief, or let the directions choose their own
 SITE_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 VARIANT_RE = re.compile(r"^[A-Z]$")
 MAX_BYTES = 512 * 1024
@@ -85,6 +93,23 @@ def read_bytes(root: Path, path: Path):
     if info.st_size > 8 * MAX_BYTES:
         raise Failure('FLOW_FILE_TOO_LARGE', path=str(path), detail=f"{path} is larger than {8 * MAX_BYTES} bytes and is not read")
     return path.read_bytes()
+
+
+def revision_dir(root: Path, site: str, number: int) -> Path:
+    project_dir(root, site)      # refuses an invalid site ID
+    return designs_dir(root, site) / f"r{number:03d}"
+
+
+def _removed(root: Path, site: str, number: int) -> bool:
+    """The person deleted the drafts of this revision as a whole."""
+    return not os.path.lexists(revision_dir(root, site, number))
+
+
+def _ignore_drafts(root: Path):
+    """`.drafts/` ignores itself, so that no file of the person is changed to keep drafts out of Git."""
+    path = Path(root) / DRAFTS / ".gitignore"
+    if read_bytes(root, path) is None:
+        write_atomic(root, path, b"*\n")
 
 
 def write_atomic(root: Path, path: Path, data: bytes):
@@ -277,8 +302,8 @@ def validate_record(record: dict, site: str) -> list:
                 if not _sha(rev[key]):
                     errors.append(f"{where}.{key} must be a sha256")
             variants = rev["variants"]
-            if not isinstance(variants, dict) or len(variants) < 2:
-                errors.append(f"{where}.variants must be an object with at least two variants")
+            if not isinstance(variants, dict) or not variants:
+                errors.append(f"{where}.variants must be an object with at least one variant")
                 continue
             for name, entry in variants.items():
                 if not VARIANT_RE.match(str(name)):
@@ -576,8 +601,10 @@ def _derive_brief(root, site, record, result) -> dict:
 
 
 def _variant_problems(root, site, revision) -> list:
-    folder = project_dir(root, site) / "design" / f"r{revision['revision']:03d}"
+    folder = revision_dir(root, site, revision["revision"])
     out = []
+    if _removed(root, site, revision["revision"]):
+        return out
     for name, entry in sorted(revision["variants"].items()):
         try:
             raw = read_bytes(root, folder / entry["file"])
@@ -588,6 +615,14 @@ def _variant_problems(root, site, revision) -> list:
             out.append(f"design revision {revision['revision']}: variant {name} ({entry['file']}) is missing")
         elif sha256(raw) != entry["sha256"]:
             out.append(f"design revision {revision['revision']}: variant {name} was changed after it was registered")
+        else:
+            try:
+                lost = [ref for ref in page_references(raw.decode("utf-8", "replace"))
+                        if ref.startswith("assets/") and _asset(root, folder, ref) is None]
+            except Failure as error:
+                out.append(_reason(error))
+                continue
+            out += [f"design revision {revision['revision']}: the image {ref} of variant {name} is missing or changed" for ref in lost]
     for label, name, expected in (("comparison page", "index.html", revision["comparison_sha256"]), ("revision manifest", "manifest.json", None)):
         try:
             raw = read_bytes(root, folder / name)
@@ -604,7 +639,7 @@ def _variant_problems(root, site, revision) -> list:
 
 
 def _feedback_count(root, site, number) -> int:
-    path = project_dir(root, site) / "design" / f"r{number:03d}" / "feedback.jsonl"
+    path = revision_dir(root, site, number) / "feedback.jsonl"
     try:
         raw = read_bytes(root, path)
     except Failure:
@@ -643,7 +678,14 @@ def _derive_design(root, site, record, brief_state, result) -> dict:
             result["stale"].append("approval")
         if not reason:
             state["state"] = "approved"
-            return state
+    if _removed(root, site, latest["revision"]):
+        state["drafts_removed"] = True
+        built = record["implementation"] and record["implementation"]["status"] == "done"
+        if state.get("state") != "approved" or not built:     # nothing left to look at, to approve or to build from
+            state["state"] = "missing"
+        return state
+    if state.get("state") == "approved":
+        return state
     if "state" not in state:
         state["state"] = "revising" if state["feedback_on_latest"] else "variants"
     return state
@@ -849,28 +891,159 @@ def _require_confirmed_brief(root, site, record):
     return document, sha
 
 
+def knowledge_load(root: Path, site: str) -> dict:
+    """What the person confirmed for good about this website. A damaged file stops; it is never replaced."""
+    path = project_dir(root, site) / KNOWLEDGE
+    raw = read_bytes(root, path)
+    if raw is None:
+        return {"schema_version": SCHEMA_VERSION, "facts": [], "direction": None}
+    data = _load_json(raw, str(path))
+
+    def said(entry, key):
+        return (isinstance(entry, dict) and set(entry) == {key, "statement"}
+                and all(isinstance(v, str) and v.strip() for v in entry.values()))
+    if not (isinstance(data, dict) and set(data) - {"colours"} == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
+            and isinstance(data["facts"], list) and all(said(f, "text") for f in data["facts"])
+            and (data["direction"] is None or said(data["direction"], "choice"))
+            and ("colours" not in data or (said(data["colours"], "mode") and data["colours"]["mode"] in COLOUR_MODES))):
+        raise Failure('KNOWLEDGE_UNREADABLE', path=str(path), detail=f"{path} does not have the current format; nothing is repaired or overwritten.")
+    return data
+
+
+def _said(text: str, statement: str):
+    if not statement or not statement.strip():
+        raise Failure('STATEMENT_NEEDED', detail="this is saved only with the person's own words (--statement).")
+    if not text or not text.strip():
+        raise Failure('KNOWLEDGE_EMPTY', detail="the text to save must not be empty")
+    return text.strip(), statement.strip()
+
+
+def _knowledge_save(root, site, data):
+    write_atomic(root, project_dir(root, site) / KNOWLEDGE, dumps(data))
+
+
+def knowledge_add(root: Path, site: str, text: str, statement: str) -> dict:
+    text, statement = _said(text, statement)
+    data = knowledge_load(root, site)
+    if any(f["text"] == text for f in data["facts"]):
+        return {"state": "unchanged", "facts": [f["text"] for f in data["facts"]]}
+    data["facts"].append({"text": text, "statement": statement})
+    _knowledge_save(root, site, data)
+    return {"state": "recorded", "facts": [f["text"] for f in data["facts"]]}
+
+
+def knowledge_remove(root: Path, site: str, text: str, statement: str) -> dict:
+    text, statement = _said(text, statement)
+    data = knowledge_load(root, site)
+    kept = [f for f in data["facts"] if f["text"] != text]
+    if len(kept) == len(data["facts"]):
+        raise Failure('KNOWLEDGE_UNKNOWN', value=text, detail=f"no saved fact reads '{text}'")
+    data["facts"] = kept
+    _knowledge_save(root, site, data)
+    return {"state": "removed", "facts": [f["text"] for f in kept]}
+
+
+def directions_check(context, root: Path, site: str) -> dict:
+    """Check the three draft directions and write their comparison page. Without files: create the folder for them."""
+    record = _require_writable(root, site)
+    document, _ = _require_confirmed_brief(root, site, record)
+    require_complete(context, root, site, "setup is not complete for this site; no directions are drafted.")
+    folder = designs_dir(root, site) / "directions"
+    _no_links(root, folder)
+    names = sorted(p.stem for p in folder.glob("*.html") if VARIANT_RE.match(p.stem)) if folder.is_dir() else []
+    if not names:
+        with _tracked() as done:
+            _ignore_drafts(root)
+            folder.mkdir(parents=True, exist_ok=True)
+            done.append(folder)
+        return {"state": "created", "path": str(folder.relative_to(root)), "expected": list(DIRECTIONS),
+                "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"],
+                "knowledge": [f["text"] for f in knowledge_load(root, site)["facts"]]}
+    free = _free_colours(knowledge_load(root, site))
+    if tuple(names) != DIRECTIONS:
+        raise Failure('DIRECTIONS_COUNT', value=len(names), detail=f"exactly the three directions A.html, B.html, C.html are expected; found {', '.join(names)}")
+    problems, seen = [], {}
+    for name in names:
+        raw = read_bytes(root, folder / f"{name}.html")
+        if len(raw) > MAX_BYTES:
+            problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
+            continue
+        page = raw.decode("utf-8", "replace")
+        found = validate_variant(page, document, free)["problems"] + _asset_problems(root, folder, page)
+        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in found]
+        if raw in seen:
+            problems.append(_point(f"directions {seen[raw]} and {name} are the same file", "VARIANT_SAME", first=seen[raw], second=name))
+        seen[raw] = name
+    if problems:
+        raise Failure('DESIGN_REJECTED', points=website_messages.Points(problems), detail="the directions are not accepted:\n  " + "\n  ".join(problems))
+    write_atomic(root, folder / "index.html", comparison_page("Richtungen", names).encode("utf-8"))
+    return {"state": "checked", "directions": names, "comparison": str((folder / "index.html").relative_to(root))}
+
+
+def _free_colours(known: dict) -> bool:
+    return known.get("colours", {}).get("mode") == "free"
+
+
+def colours_set(root: Path, site: str, mode: str, statement: str) -> dict:
+    """The person's answer whether the directions keep the colours of the brief."""
+    mode, statement = _said(mode, statement)
+    if mode not in COLOUR_MODES:
+        raise Failure('KNOWLEDGE_UNKNOWN', value=mode, detail="--mode takes 'brief' or 'free'")
+    record = _require_writable(root, site)
+    _require_confirmed_brief(root, site, record)
+    data = knowledge_load(root, site)
+    data["colours"] = {"mode": mode, "statement": statement}
+    _knowledge_save(root, site, data)
+    return {"state": "recorded", "colours": mode}
+
+
+def direction_choose(root: Path, site: str, choice: str, statement: str, palette: dict = None) -> dict:
+    """The look the person picked (one direction, a mix, or their own model), described so that it survives the drafts."""
+    choice, statement = _said(choice, statement)
+    record = _require_writable(root, site)
+    document, _ = _require_confirmed_brief(root, site, record)
+    data = knowledge_load(root, site)
+    if _free_colours(data) and palette is None:
+        raise Failure('PALETTE_NEEDED', detail="the directions had their own colours: name the colours of the chosen look (--palette)")
+    data["direction"] = {"choice": choice, "statement": statement}
+    changed = palette is not None and palette != document["fields"]["palette"]["value"]
+    if changed:      # the chosen colours become the confirmed colours of the website, so there is one source
+        document = dict(document, fields=dict(document["fields"], palette={"value": palette, "status": "confirmed"}))
+        brief_save(root, site, document)
+        brief_confirm(root, site, statement)
+    if palette is not None:      # decided: later work keeps these colours until the person says otherwise
+        data["colours"] = {"mode": "brief", "statement": statement}
+    _knowledge_save(root, site, data)
+    return {"state": "chosen", "direction": choice, "brief_changed": changed}
+
+
 def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
     """Create (or resume) the directory of the next design revision. Earlier revisions stay untouched."""
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
     require_complete(context, root, site, "setup is not complete for this site; no design revision is started.")
     revisions = record["design"]["revisions"]
-    folder = project_dir(root, site) / "design"
+    known = knowledge_load(root, site)
+    if not known["direction"]:
+        raise Failure('DIRECTION_NEEDED', detail="no design direction is chosen yet: draft three directions (directions-check) and save the person's choice (direction-choose).")
     number = (revisions[-1]["revision"] if revisions else 0) + 1
-    target = folder / f"r{number:03d}"
+    target = revision_dir(root, site, number)
     _no_links(root, target)
     if target.exists():
-        return {"state": "resumed", "revision": number, "path": str(target.relative_to(root))}
-    if revisions and not (record["design"]["approval"] or _feedback_count(root, site, revisions[-1]["revision"]) or
+        return {"state": "resumed", "revision": number, "path": str(target.relative_to(root)),
+                "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
+    if revisions and not _removed(root, site, revisions[-1]["revision"]) and not (record["design"]["approval"] or _feedback_count(root, site, revisions[-1]["revision"]) or
                           revisions[-1]["brief_sha256"] != brief_sha):
         raise Failure('DESIGN_NEEDS_FEEDBACK', value=revisions[-1]["revision"], detail=f"revision {revisions[-1]['revision']} has no feedback yet; record the person's feedback (design-feedback) before a new revision.")
     with _tracked() as done:
+        _ignore_drafts(root)
         target.mkdir(parents=True)
         done.append(target)
         if feedback and revisions:
             write_atomic(root, target / "from-feedback.txt", feedback.strip().encode("utf-8") + b"\n")
     return {"state": "created", "revision": number, "path": str(target.relative_to(root)), "brief_revision": document["revision"],
-            "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"]}
+            "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"],
+            "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
 
 
 class _Scan(HTMLParser):
@@ -881,6 +1054,7 @@ class _Scan(HTMLParser):
         self.skeleton, self.stack, self.unmarked, self.open_texts = [], [], [], []
         self.lang, self.scripts, self.external, self.css, self._in_style = None, 0, [], [], False
         self.void = {"br", "img", "meta", "link", "hr", "input", "source"}
+        self.files, self.demo_texts, self.sample_texts = [], [], []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -896,10 +1070,16 @@ class _Scan(HTMLParser):
                 self.external.append(f"<{tag} {key}=...>")
         if "style" in attrs:
             self.css.append(attrs["style"])
+        for key in ("src", "poster"):
+            if attrs.get(key):
+                self.files.append(attrs[key].strip())
+        if attrs.get("srcset"):
+            self.files += [part.split()[0] for part in attrs["srcset"].split(",") if part.split()]
         if tag in self.STRUCT:
             self.skeleton.append(tag)
         if tag not in self.void:
-            self.stack.append("open" if "data-open-fact" in attrs else tag)
+            marks = {"data-open-fact": "open", "data-demo-image": "demo", "data-sample-text": "sample"}
+            self.stack.append(next((mark for name, mark in marks.items() if name in attrs), tag))
 
     def handle_endtag(self, tag):
         if tag == "style":
@@ -907,7 +1087,7 @@ class _Scan(HTMLParser):
         if tag in self.void:
             return
         while self.stack:
-            if self.stack.pop() in ("open", tag):
+            if self.stack.pop() in ("open", "demo", "sample", tag):
                 break
 
     def handle_data(self, data):
@@ -917,6 +1097,10 @@ class _Scan(HTMLParser):
         text = " ".join(data.split())
         if not text:
             return
+        if "sample" in self.stack:
+            self.sample_texts.append(text)
+        if "demo" in self.stack:
+            self.demo_texts.append(text)
         if "open" in self.stack:
             self.open_texts.append(text)
         elif "title" not in self.stack:
@@ -937,7 +1121,48 @@ _RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding yea
                "a qualification, award or guarantee": "claim", "a phone number": "phone"}
 
 
-def validate_variant(text: str, brief: dict) -> dict:
+CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""")
+
+
+def _references(scan) -> list:
+    """Every file a page loads: sources of its elements and of its styles. Inline data and fragments are no files."""
+    found = scan.files + [value.strip() for value in CSS_URL_RE.findall(" ".join(scan.css))]
+    return sorted({value for value in found if not value.lower().startswith(("data:", "#", "http:", "https:", "//"))})
+
+
+def page_references(text: str) -> list:
+    scan = _Scan()
+    scan.feed(text)
+    scan.close()
+    return _references(scan)
+
+
+def _asset(root, folder: Path, reference: str):
+    """The bytes of `assets/<image>` beside a draft page when they still are what the name says, else None."""
+    from . import media      # media builds on this module
+    name = reference[len("assets/"):]
+    if not reference.startswith("assets/") or not media.FILE_RE.match(name):
+        return None
+    raw = media.read_image(root, folder / "assets" / name)
+    return raw if media.matches_name(name, raw) else None
+
+
+def _asset_problems(root, folder: Path, text: str) -> list:
+    scan = _Scan()
+    scan.feed(text)
+    scan.close()
+    problems, generated = [], False
+    for reference in _references(scan):
+        if _asset(root, folder, reference) is None:
+            line = f"loads '{reference[:60]}', which is no image of the library beside this page (image_assets.py use)"
+            problems.append(_point(line, "VARIANT_IMAGE", quote=reference[:60]))
+        generated = generated or reference.startswith("assets/ki-")
+    if generated and not scan.demo_texts:
+        problems.append(_point("shows a generated picture without a visible label inside an element with data-demo-image", "VARIANT_DEMO"))
+    return problems
+
+
+def validate_variant(text: str, brief: dict, free_colours: bool = False) -> dict:
     """Structural checks of one prototype (not a design review, not proof that no claim is invented). Returns {"problems", "skeleton"}."""
     problems = []
     if not text.lstrip().lower().startswith("<!doctype html"):
@@ -955,7 +1180,7 @@ def validate_variant(text: str, brief: dict) -> dict:
     if not scan.lang or scan.lang.split("-")[0].lower() != language:
         problems.append(_point(f"<html lang> must be the website language '{language}' (found {scan.lang!r})", "VARIANT_LANGUAGE", language=language))
     primary = brief["fields"]["palette"]["value"]["colors"]["primary"].lower()
-    if primary not in " ".join(scan.css).lower():
+    if not free_colours and primary not in " ".join(scan.css).lower():
         problems.append(_point(f"the confirmed primary colour {primary} is not used in the styles", "VARIANT_COLOUR", colour=primary))
     for chunk in scan.unmarked:
         for pattern, label in _RISKY:
@@ -964,6 +1189,8 @@ def validate_variant(text: str, brief: dict) -> dict:
                 problems.append(_point(line, "VARIANT_UNMARKED", what=website_messages.term(_RISK_TERMS[label]), quote=chunk[:60]))
     if any(not t.strip() for t in scan.open_texts) or ("data-open-fact" in text and not scan.open_texts):
         problems.append(_point("a data-open-fact element has no visible text", "VARIANT_EMPTY_FACT"))
+    if not scan.sample_texts:
+        problems.append(_point("needs a visible note inside an element with data-sample-text saying that texts are samples", "VARIANT_SAMPLE"))
     for required in ("h1",):
         if required not in scan.skeleton:
             problems.append(_point("needs exactly one visible h1", "VARIANT_HEADING"))
@@ -976,19 +1203,20 @@ def _distinct(a, b) -> bool:
     return difflib.SequenceMatcher(None, a, b).ratio() <= 0.75
 
 
-def comparison_page(revision: int, names) -> str:
+def comparison_page(revision, names) -> str:
+    title = f"Revision {revision}" if isinstance(revision, int) else revision
     cells = "\n".join(f'<section><h2>Variante {n}</h2><iframe src="{n}.html" title="Variante {n}" loading="lazy"></iframe>'
                       f'<p><a href="{n}.html">Variante {n} einzeln</a></p></section>' for n in names)
-    return ("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><title>Entwurfsvergleich Revision " + str(revision) + "</title>"
+    return ("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><title>Entwurfsvergleich " + title + "</title>"
             "<style>body{font-family:system-ui,sans-serif;margin:1rem}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:1rem}"
-            "iframe{width:100%;height:42rem;border:1px solid #888}</style></head><body><h1>Entwurfsvergleich, Revision " + str(revision) +
+            "iframe{width:100%;height:42rem;border:1px solid #888}</style></head><body><h1>Entwurfsvergleich, " + title +
             "</h1><p>Lokale Prototypen, nicht Teil der Website.</p><main>\n" + cells + "\n</main></body></html>\n")
 
 
 def design_register(root: Path, site: str, revision: int) -> dict:
     record = _require_writable(root, site)
     document, brief_sha = _require_confirmed_brief(root, site, record)
-    folder = project_dir(root, site) / "design" / f"r{revision:03d}"
+    folder = revision_dir(root, site, revision)
     _no_links(root, folder)
     if not folder.is_dir():
         raise Failure('DESIGN_REVISION_MISSING', path=str(folder), detail=f"design/r{revision:03d} does not exist; start it with design-new")
@@ -1001,17 +1229,19 @@ def design_register(root: Path, site: str, revision: int) -> dict:
         return {"state": "unchanged", "revision": revision, "variants": sorted(existing["variants"])}
     if revision != (record["design"]["revisions"][-1]["revision"] + 1 if record["design"]["revisions"] else 1):
         raise Failure('DESIGN_ORDER', value=revision, detail="revisions are registered in order")
-    if len(names) < 2:
-        raise Failure('DESIGN_TOO_FEW', value=len(names), detail=f"a design revision needs at least two variants (A.html, B.html, ...); found {len(names)}")
+    if not names:
+        raise Failure('DESIGN_TOO_FEW', value=len(names), detail="a design revision needs at least one variant (A.html)")
     scans, problems = {}, []
     for name in names:
         raw = read_bytes(root, folder / f"{name}.html")
         if len(raw) > MAX_BYTES:
             problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
             continue
-        result = validate_variant(raw.decode("utf-8", "replace"), document)
+        page = raw.decode("utf-8", "replace")
+        result = validate_variant(page, document)
         scans[name] = result["skeleton"]
-        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in result["problems"]]
+        found = result["problems"] + _asset_problems(root, folder, page)
+        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in found]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if a in scans and b in scans and not _distinct(scans[a], scans[b]):
@@ -1042,7 +1272,9 @@ def design_feedback(root: Path, site: str, text: str) -> dict:
     if not revisions:
         raise Failure('DESIGN_NONE', detail="there is no design revision to give feedback on")
     number = revisions[-1]["revision"]
-    path = project_dir(root, site) / "design" / f"r{number:03d}" / "feedback.jsonl"
+    if _removed(root, site, number):
+        raise Failure('DESIGN_REVISION_MISSING', path=str(revision_dir(root, site, number)), detail="the drafts of this revision were removed")
+    path = revision_dir(root, site, number) / "feedback.jsonl"
     old = read_bytes(root, path) or b""
     line = json.dumps({"text": text.strip()}, ensure_ascii=False).encode("utf-8") + b"\n"
     if old.endswith(line):
@@ -1063,6 +1295,8 @@ def design_approve(context, root: Path, site: str, revision: int, variant: str, 
     latest = revisions[-1]
     if variant not in latest["variants"]:
         raise Failure('VARIANT_MISSING', value=variant, revision=revision, detail=f"variant {variant} does not exist in revision {revision}")
+    if _removed(root, site, revision):
+        raise Failure('DESIGN_REVISION_MISSING', path=str(revision_dir(root, site, revision)), detail="the drafts of this revision were removed")
     problems = _variant_problems(root, site, latest)
     if problems:
         raise Failure('DESIGN_VARIANTS_DIFFER', detail="the variants differ from what was registered; nothing is approved:\n  " + "\n  ".join(problems))
@@ -1089,11 +1323,47 @@ def _valid_approval(context, root, site, record):
     return record["design"]["approval"], derived_result["setup"]["component"]
 
 
+def _publish_images(root: Path, component: dict, approval: dict, site: str) -> list:
+    """Copy the pictures of the approved page into the website. Only new files: a different file of that name stops."""
+    from . import media
+    folder = revision_dir(root, site, approval["revision"])
+    page = read_bytes(root, folder / f"{approval['variant']}.html").decode("utf-8", "replace")
+    plan = []
+    for reference in page_references(page):
+        raw = _asset(root, folder, reference)
+        if raw is None:
+            raise Failure('DESIGN_VARIANTS_DIFFER', detail=f"the image {reference} of the approved page is missing or changed")
+        name = reference[len("assets/"):]
+        target_path = Path(root) / component["path"] / "public" / "design" / name
+        kept = media.read_image(root, target_path)
+        if kept is not None and kept != raw:
+            raise Failure('IMAGE_TAKEN', path=str(target_path), detail=f"{target_path} holds something else and is not overwritten")
+        plan.append((name, target_path, raw, kept))
+        if name.startswith("font-"):      # a font travels with its licence
+            licence = media.read_image(root, folder / "assets" / media.licence_name(name))
+            if licence is None:
+                raise Failure('DESIGN_VARIANTS_DIFFER', detail=f"the licence of the font {name} is missing")
+            beside = target_path.with_name(media.licence_name(name))
+            present = media.read_image(root, beside)
+            if present is not None and present != licence:
+                raise Failure('IMAGE_TAKEN', path=str(beside), detail=f"{beside} holds something else and is not overwritten")
+            plan.append((beside.name, beside, licence, present))
+    with _tracked() as done:
+        for _, target_path, raw, kept in plan:
+            if kept is None:
+                write_atomic(root, target_path, raw)
+                done.append(target_path)
+    return [f"/design/{name}" for name, *_ in plan if not name.endswith(".txt")]
+
+
 def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:
     record = _require_writable(root, site)
     approval, component = _valid_approval(context, root, site, record)
     current = _index_sha(root, component)
     impl = record["implementation"]
+
+    def images():
+        return _publish_images(root, component, approval, site)
     same = impl and impl["approval_revision"] == approval["revision"] and impl["variant_sha256"] == approval["variant_sha256"]
     if same and impl["status"] == "done":
         if current == impl["result_sha256"]:
@@ -1101,13 +1371,13 @@ def implement_start(context, root: Path, site: str, accept_current_page: bool = 
         raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
                    "the person decides whether the current page or the approved design wins.")
     if same and impl["status"] == "started":
-        variant_file = f"design/r{approval['revision']:03d}/{approval['variant']}.html"
+        variant_file = str((revision_dir(root, site, approval["revision"]) / f"{approval['variant']}.html").relative_to(root))
         if current == impl["base_sha256"]:
-            return {"state": "resumed", "base_sha256": current, "variant_file": variant_file}
+            return {"state": "resumed", "base_sha256": current, "variant_file": variant_file, "images": images()}
         if accept_current_page:      # the person agreed that the current page is the new starting point; the design approval stays valid
             impl["base_sha256"] = current
             save_record(root, site, record)
-            return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True}
+            return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True, "images": images()}
         return {"state": "resumed-changed", "base_sha256": impl["base_sha256"], "current_sha256": current, "variant_file": variant_file,
                 "detail": "src/pages/index.astro differs from the start state. If an `edit` session wrote it, record that session with "
                            "implement-finish --edit-state <folder of that edit session>. Otherwise it may be the person's own change: "
@@ -1115,12 +1385,15 @@ def implement_start(context, root: Path, site: str, accept_current_page: bool = 
     if current != approval["index_sha256_at_approval"] and not accept_current_page:
         raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
                    "Show the person the difference; continue with --accept-current-page only after they agree.")
+    published = images()
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
                                 "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None}
     record["checks"] = None
     save_record(root, site, record)
-    return {"state": "started", "base_sha256": current, "variant_file": f"design/r{approval['revision']:03d}/{approval['variant']}.html",
-            "prototype_dir": str((project_dir(root, site) / 'design' / f"r{approval['revision']:03d}").relative_to(root))}
+    folder = revision_dir(root, site, approval["revision"])
+    return {"state": "started", "images": published, "base_sha256": current,
+            "variant_file": str((folder / f"{approval['variant']}.html").relative_to(root)),
+            "prototype_dir": str(folder.relative_to(root))}
 
 
 EDIT_FILE = "src/pages/index.astro"
