@@ -5,7 +5,8 @@ Layout (all inside the selected website project, never in the installed plugin, 
     .project/sites/<site-id>/flow.json            state record (schema_version 1), written only by this module
     .project/sites/<site-id>/brief.json           the current brief (schema_version 1)
     .project/sites/<site-id>/brief-history/rNNN.json   every saved brief revision (kept)
-    .project/sites/<site-id>/knowledge.json       facts the person confirmed for good and the chosen design direction
+    .project/sites/<site-id>/knowledge.json       facts the person confirmed for good, the chosen design direction and
+                                                  whether the directions may leave the colours of the brief
     .drafts/<site-id>/designs/directions/         three draft directions A.html, B.html, C.html (replaceable)
     .drafts/<site-id>/designs/rNNN/               one immutable design revision: A.html, ..., index.html (comparison),
                                                   manifest.json, feedback.jsonl (append only)
@@ -43,6 +44,7 @@ FLOW = "flow.json"
 BRIEF = "brief.json"
 KNOWLEDGE = "knowledge.json"
 DIRECTIONS = ("A", "B", "C")
+COLOUR_MODES = ("brief", "free")      # keep the colours of the brief, or let the directions choose their own
 SITE_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 VARIANT_RE = re.compile(r"^[A-Z]$")
 MAX_BYTES = 512 * 1024
@@ -900,9 +902,10 @@ def knowledge_load(root: Path, site: str) -> dict:
     def said(entry, key):
         return (isinstance(entry, dict) and set(entry) == {key, "statement"}
                 and all(isinstance(v, str) and v.strip() for v in entry.values()))
-    if not (isinstance(data, dict) and set(data) == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
+    if not (isinstance(data, dict) and set(data) - {"colours"} == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
             and isinstance(data["facts"], list) and all(said(f, "text") for f in data["facts"])
-            and (data["direction"] is None or said(data["direction"], "choice"))):
+            and (data["direction"] is None or said(data["direction"], "choice"))
+            and ("colours" not in data or (said(data["colours"], "mode") and data["colours"]["mode"] in COLOUR_MODES))):
         raise Failure('KNOWLEDGE_UNREADABLE', path=str(path), detail=f"{path} does not have the current format; nothing is repaired or overwritten.")
     return data
 
@@ -956,6 +959,7 @@ def directions_check(context, root: Path, site: str) -> dict:
         return {"state": "created", "path": str(folder.relative_to(root)), "expected": list(DIRECTIONS),
                 "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"],
                 "knowledge": [f["text"] for f in knowledge_load(root, site)["facts"]]}
+    free = _free_colours(knowledge_load(root, site))
     if tuple(names) != DIRECTIONS:
         raise Failure('DIRECTIONS_COUNT', value=len(names), detail=f"exactly the three directions A.html, B.html, C.html are expected; found {', '.join(names)}")
     problems, seen = [], {}
@@ -965,7 +969,7 @@ def directions_check(context, root: Path, site: str) -> dict:
             problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
             continue
         page = raw.decode("utf-8", "replace")
-        found = validate_variant(page, document)["problems"] + _asset_problems(root, folder, page)
+        found = validate_variant(page, document, free)["problems"] + _asset_problems(root, folder, page)
         problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in found]
         if raw in seen:
             problems.append(_point(f"directions {seen[raw]} and {name} are the same file", "VARIANT_SAME", first=seen[raw], second=name))
@@ -976,15 +980,41 @@ def directions_check(context, root: Path, site: str) -> dict:
     return {"state": "checked", "directions": names, "comparison": str((folder / "index.html").relative_to(root))}
 
 
-def direction_choose(root: Path, site: str, choice: str, statement: str) -> dict:
-    """The look the person picked (one direction, a mix, or their own model), described so that it survives the drafts."""
-    choice, statement = _said(choice, statement)
+def _free_colours(known: dict) -> bool:
+    return known.get("colours", {}).get("mode") == "free"
+
+
+def colours_set(root: Path, site: str, mode: str, statement: str) -> dict:
+    """The person's answer whether the directions keep the colours of the brief."""
+    mode, statement = _said(mode, statement)
+    if mode not in COLOUR_MODES:
+        raise Failure('KNOWLEDGE_UNKNOWN', value=mode, detail="--mode takes 'brief' or 'free'")
     record = _require_writable(root, site)
     _require_confirmed_brief(root, site, record)
     data = knowledge_load(root, site)
-    data["direction"] = {"choice": choice, "statement": statement}
+    data["colours"] = {"mode": mode, "statement": statement}
     _knowledge_save(root, site, data)
-    return {"state": "chosen", "direction": choice}
+    return {"state": "recorded", "colours": mode}
+
+
+def direction_choose(root: Path, site: str, choice: str, statement: str, palette: dict = None) -> dict:
+    """The look the person picked (one direction, a mix, or their own model), described so that it survives the drafts."""
+    choice, statement = _said(choice, statement)
+    record = _require_writable(root, site)
+    document, _ = _require_confirmed_brief(root, site, record)
+    data = knowledge_load(root, site)
+    if _free_colours(data) and palette is None:
+        raise Failure('PALETTE_NEEDED', detail="the directions had their own colours: name the colours of the chosen look (--palette)")
+    data["direction"] = {"choice": choice, "statement": statement}
+    changed = palette is not None and palette != document["fields"]["palette"]["value"]
+    if changed:      # the chosen colours become the confirmed colours of the website, so there is one source
+        document = dict(document, fields=dict(document["fields"], palette={"value": palette, "status": "confirmed"}))
+        brief_save(root, site, document)
+        brief_confirm(root, site, statement)
+    if palette is not None:      # decided: later work keeps these colours until the person says otherwise
+        data["colours"] = {"mode": "brief", "statement": statement}
+    _knowledge_save(root, site, data)
+    return {"state": "chosen", "direction": choice, "brief_changed": changed}
 
 
 def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
@@ -1132,7 +1162,7 @@ def _asset_problems(root, folder: Path, text: str) -> list:
     return problems
 
 
-def validate_variant(text: str, brief: dict) -> dict:
+def validate_variant(text: str, brief: dict, free_colours: bool = False) -> dict:
     """Structural checks of one prototype (not a design review, not proof that no claim is invented). Returns {"problems", "skeleton"}."""
     problems = []
     if not text.lstrip().lower().startswith("<!doctype html"):
@@ -1150,7 +1180,7 @@ def validate_variant(text: str, brief: dict) -> dict:
     if not scan.lang or scan.lang.split("-")[0].lower() != language:
         problems.append(_point(f"<html lang> must be the website language '{language}' (found {scan.lang!r})", "VARIANT_LANGUAGE", language=language))
     primary = brief["fields"]["palette"]["value"]["colors"]["primary"].lower()
-    if primary not in " ".join(scan.css).lower():
+    if not free_colours and primary not in " ".join(scan.css).lower():
         problems.append(_point(f"the confirmed primary colour {primary} is not used in the styles", "VARIANT_COLOUR", colour=primary))
     for chunk in scan.unmarked:
         for pattern, label in _RISKY:

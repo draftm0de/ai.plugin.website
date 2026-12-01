@@ -12,7 +12,7 @@ Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst d
 
 Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetzung sind eine fertig eingerichtete Site und ein bestätigtes Briefing ([`brief`](brief.md)).
 
-1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den ersten Bildschirm und zwei weitere Abschnitte, mit unterschiedlichen Gestaltungsmustern wie Kacheln oder Schritten. Vorhandene Bilder verwendet er wieder. Du wählst eine oder mischst sie. Nennst du selbst ein Vorbild, entfällt dieser Schritt.
+1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den ersten Bildschirm und zwei weitere Abschnitte, mit unterschiedlichen Gestaltungsmustern wie Kacheln oder Schritten. Vorhandene Bilder verwendet er wieder. Du wählst eine oder mischst sie. Vorher fragt er, ob du Seiten kennst, die dir gefallen (Link oder Screenshot, ohne Begründung), und ob er sich an deine gespeicherten Farben halten soll. Zwei Richtungen orientieren sich an genannten Seiten, eine bleibt frei; kopiert wird nichts. Wählt er die Farben frei, werden die der gewählten Richtung deine neue Palette.
 2. Er arbeitet die gewählte Richtung zu einem Entwurf aus. Weitere Varianten gibt es auf Wunsch.
 Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Codex passende Demobilder, aber erst nach deinem Ja; sie sind als Demobild gekennzeichnet. Dafür muss Codex installiert und angemeldet sein, die Bildbeschreibung geht an OpenAI und zählt gegen dein Kontingent.
 

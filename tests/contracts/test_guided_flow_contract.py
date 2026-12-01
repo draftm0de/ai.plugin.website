@@ -60,6 +60,13 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(part, rules)
         self.assertIn("Reuse them", (SKILLS / "design/references/images.md").read_text(encoding="utf-8"))
 
+    def test_design_asks_about_liked_pages_and_colours_before_the_directions(self):
+        skill = text("design")
+        reference = (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
+        for part in ("pages you basically like", "no reason needed", "colours-set", "two directions take their qualities and one stays free"):
+            self.assertIn(part, skill)
+        self.assertIn("never texts, pictures, logos", reference)
+
     def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
         images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
         for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):

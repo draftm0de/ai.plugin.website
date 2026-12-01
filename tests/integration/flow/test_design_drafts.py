@@ -169,6 +169,48 @@ class ChangedPageTests(unittest.TestCase):
         self.assertEqual(page.read_bytes(), changed)
 
 
+OWN = {"name": "Nacht", "colors": {"primary": "#1a2b4c", "background": "#faf7f0"}, "rationale": "ruhig und seriös"}
+
+
+class ColourTests(unittest.TestCase):
+    def directions_in_other_colours(self, root):
+        flowstate.directions_check(CONTEXT, root, SITE)
+        folder = write_directions(root)
+        for path in folder.glob("[ABC].html"):
+            path.write_text(path.read_text().replace("#2f6f5e", "#1a2b4c"))
+
+    def test_the_saved_colours_hold_unless_the_person_frees_them(self):
+        root = undecided_project()
+        self.directions_in_other_colours(root)
+        for mode in (None, "brief"):
+            if mode:
+                flowstate.colours_set(root, SITE, mode, "Bitte bei meinen Farben bleiben.")
+            with self.subTest(mode=mode), self.assertRaises(Failure) as stop:
+                flowstate.directions_check(CONTEXT, root, SITE)
+            self.assertIn("primary colour", stop.exception.facts["detail"])
+        flowstate.colours_set(root, SITE, "free", "Such passende Farben aus.")
+        self.assertEqual(flowstate.directions_check(CONTEXT, root, SITE)["state"], "checked")
+
+    def test_the_colours_of_the_chosen_direction_become_the_confirmed_palette(self):
+        root = undecided_project()
+        flowstate.colours_set(root, SITE, "free", "Frei wählen.")
+        with self.assertRaises(Failure) as stop:
+            flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.")
+        self.assertEqual(stop.exception.code, "PALETTE_NEEDED")
+        self.assertTrue(flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.", OWN)["brief_changed"])
+        brief = json.loads((root / ".project/sites" / SITE / "brief.json").read_text())
+        self.assertEqual(brief["fields"]["palette"]["value"], OWN)
+        self.assertEqual(status(root)["brief"]["state"], "confirmed")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["palette"], OWN)
+
+    def test_a_colour_answer_needs_the_persons_words(self):
+        root = undecided_project()
+        for mode, statement in (("free", " "), ("rainbow", "ja")):
+            with self.assertRaises(Failure):
+                flowstate.colours_set(root, SITE, mode, statement)
+        self.assertFalse((root / ".project/sites" / SITE / "knowledge.json").exists())
+
+
 class KnowledgeTests(unittest.TestCase):
     def test_a_confirmed_fact_is_kept_and_reported_to_later_work(self):
         root = f.confirmed_project()

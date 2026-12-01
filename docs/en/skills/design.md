@@ -12,7 +12,7 @@ Develops the design of your start page from the confirmed brief: first three dir
 
 Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a fully set-up site and a confirmed brief ([`brief`](brief.md)).
 
-1. The assistant shows three directions side by side, each the first screen and two further sections, with different patterns such as tiles or steps. Pictures you already have are reused. You pick one or mix them. If you name a model yourself, this step is skipped.
+1. The assistant shows three directions side by side, each the first screen and two further sections, with different patterns such as tiles or steps. Pictures you already have are reused. You pick one or mix them. Before that it asks whether you know pages you like (link or screenshot, no reason needed) and whether it should keep your saved colours. Two directions take their cue from named pages, one stays free; nothing is copied. With free colours, those of the chosen direction become your new palette.
 2. It works the chosen direction out into one design. More variants come on request.
 Pictures: your own photos come first. Otherwise the assistant creates fitting demo pictures through Codex, only after your yes; they are labelled as demo pictures. This needs Codex installed and signed in, the picture description goes to OpenAI and counts against your quota.
 

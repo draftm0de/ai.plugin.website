@@ -819,6 +819,9 @@ CATALOGUE = {
         "exactly three design directions are needed, but there are {value}",
         "genau drei Gestaltungsrichtungen nötig sind, es aber {value} sind",
         "Please have exactly three directions drafted", "Bitte lass genau drei Richtungen entwerfen"),
+    'PALETTE_NEEDED': _entry(
+        "the colours of the chosen look are not named", "die Farben des gewählten Entwurfs nicht genannt sind",
+        "Please say which colours should apply", "Bitte sage, welche Farben gelten sollen"),
     'DIRECTION_NEEDED': _entry(
         "no design direction has been chosen yet", "noch keine Gestaltungsrichtung gewählt ist",
         "Please choose a direction first or name a page you like as a model",
