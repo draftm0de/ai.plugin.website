@@ -206,6 +206,7 @@ class BriefAndHistoryTests(unittest.TestCase):
     def test_orphan_design_manifest_blocks_registration_without_overwriting(self):
         flowstate.brief_confirm(self.root, SITE, "ja")
         flowstate.direction_choose(self.root, SITE, "Richtung A", "A")
+        flowstate.plan_set(self.root, SITE, f.ONE_PAGE, "eine Seite")
         flowstate.design_new(CONTEXT, self.root, SITE)
         folder = f.write_variants(self.root, 1)
         (folder / "manifest.json").write_text("orphan\n")

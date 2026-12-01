@@ -24,6 +24,9 @@ def project(domain="demo-a.com", create=True):
     return root
 
 
+ONE_PAGE = {"structure": "onepage", "pages": [{"path": "/", "title": "Start", "template": "start"}]}
+
+
 def field(value, status="confirmed"):
     return {"value": value, "status": status}
 
@@ -81,6 +84,7 @@ def confirmed_project(domain="demo-a.com"):
     flowstate.brief_save(root, SITE, brief())
     flowstate.brief_confirm(root, SITE, "Ja, das Briefing passt so.")
     flowstate.direction_choose(root, SITE, "Richtung A: großes Foto, fette Überschrift, viel Weißraum", "Wir nehmen Richtung A.")
+    flowstate.plan_set(root, SITE, ONE_PAGE, "Eine Seite reicht.")
     return root
 
 

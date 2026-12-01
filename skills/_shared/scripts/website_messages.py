@@ -819,6 +819,19 @@ CATALOGUE = {
         "exactly three design directions are needed, but there are {value}",
         "genau drei Gestaltungsrichtungen nötig sind, es aber {value} sind",
         "Please have exactly three directions drafted", "Bitte lass genau drei Richtungen entwerfen"),
+    'PLAN_INVALID': _entry(
+        "the page plan does not hold together", "der Seitenplan nicht stimmig ist",
+        "Please say again which pages the website should have and how they belong together",
+        "Bitte sage noch einmal, welche Seiten die Website haben soll und wie sie zusammengehören"),
+    'PLAN_NEEDED': _entry(
+        "it is not decided yet which pages the website has", "noch nicht entschieden ist, welche Seiten die Website hat",
+        "Please decide between one page, a start page with further pages, or several pages first",
+        "Bitte entscheide zuerst zwischen einer einzigen Seite, einer Startseite mit Unterseiten oder mehreren Seiten"),
+    'IMPLEMENT_PAGES_UNAVAILABLE': _entry(
+        "building a website with several pages is not available yet; your approval is kept",
+        "der Bau einer Website mit mehreren Seiten noch nicht verfügbar ist; deine Freigabe bleibt erhalten",
+        "Please either wait for that step, or have a design with only the start page made",
+        "Bitte warte entweder auf diesen Schritt, oder lass einen Entwurf nur mit der Startseite machen"),
     'PALETTE_NEEDED': _entry(
         "the colours of the chosen look are not named", "die Farben des gewählten Entwurfs nicht genannt sind",
         "Please say which colours should apply", "Bitte sage, welche Farben gelten sollen"),
@@ -1041,6 +1054,8 @@ POINTS = {
     'VARIANT_EMPTY_FACT': _both("variant {variant} needs visible text in every place marked as an open fact",
                                 "Variante {variant} braucht an jeder als offene Angabe markierten Stelle sichtbaren Text"),
     'VARIANT_HEADING': _both("variant {variant} needs exactly one main heading", "Variante {variant} braucht genau eine Hauptüberschrift"),
+    'VARIANT_TEMPLATE': _both("variant {variant} needs the template for pages of the kind {kind}",
+                             "die Variante {variant} braucht die Vorlage für Seiten der Art {kind}"),
     'VARIANT_SAMPLE': _both("variant {variant} needs a visible note that its texts are samples",
                            "die Variante {variant} braucht einen sichtbaren Hinweis, dass ihre Texte Beispiele sind"),
     'VARIANT_IMAGE': _both("variant {variant} loads a picture that is not stored with it ({quote})",

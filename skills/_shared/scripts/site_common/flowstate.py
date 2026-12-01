@@ -5,11 +5,12 @@ Layout (all inside the selected website project, never in the installed plugin, 
     .project/sites/<site-id>/flow.json            state record (schema_version 1), written only by this module
     .project/sites/<site-id>/brief.json           the current brief (schema_version 1)
     .project/sites/<site-id>/brief-history/rNNN.json   every saved brief revision (kept)
-    .project/sites/<site-id>/knowledge.json       facts the person confirmed for good, the chosen design direction and
-                                                  whether the directions may leave the colours of the brief
+    .project/sites/<site-id>/knowledge.json       facts the person confirmed for good, the chosen design direction, whether
+                                                  the directions may leave the colours of the brief and the page plan
     .drafts/<site-id>/designs/directions/         three draft directions A.html, B.html, C.html (replaceable)
     .drafts/<site-id>/designs/rNNN/               one immutable design revision: A.html, ..., index.html (comparison),
-                                                  manifest.json, feedback.jsonl (append only)
+                                                  manifest.json, feedback.jsonl (append only); A.<kind>.html is the
+                                                  template of variant A for another kind of page (R50)
 
 Drafts may be deleted at any time: a revision folder that is gone as a whole is not damage.
 
@@ -45,6 +46,11 @@ BRIEF = "brief.json"
 KNOWLEDGE = "knowledge.json"
 DIRECTIONS = ("A", "B", "C")
 COLOUR_MODES = ("brief", "free")      # keep the colours of the brief, or let the directions choose their own
+STRUCTURES = ("onepage", "hybrid", "multipage")
+PAGE_PATH_RE = re.compile(r"^/([a-z0-9]+(-[a-z0-9]+)*/)*$")
+KIND_RE = re.compile(r"^[a-z]{2,20}$")
+START_KIND = "start"
+MAX_PAGES = 30
 SITE_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 VARIANT_RE = re.compile(r"^[A-Z]$")
 MAX_BYTES = 512 * 1024
@@ -309,8 +315,12 @@ def validate_record(record: dict, site: str) -> list:
                 if not VARIANT_RE.match(str(name)):
                     errors.append(f"{where}.variants: invalid variant name '{name}'")
                     continue
-                if not _exact(entry, ("file", "sha256"), f"{where}.variants.{name}", errors):
+                keys = ("file", "sha256", "templates") if isinstance(entry, dict) and "templates" in entry else ("file", "sha256")
+                if not _exact(entry, keys, f"{where}.variants.{name}", errors):
                     continue
+                templates = entry.get("templates", {})
+                if not isinstance(templates, dict) or not all(KIND_RE.match(str(k)) and _sha(v) for k, v in templates.items()):
+                    errors.append(f"{where}.variants.{name}.templates must map kinds of pages to sha256 values")
                 if entry["file"] != f"{name}.html":
                     errors.append(f"{where}.variants.{name}.file must be '{name}.html'")
                 if not _sha(entry["sha256"]):
@@ -600,6 +610,15 @@ def _derive_brief(root, site, record, result) -> dict:
     return state
 
 
+def _lost_assets(root, folder, raw, number, name) -> list:
+    try:
+        lost = [ref for ref in page_references(raw.decode("utf-8", "replace"))
+                if ref.startswith("assets/") and _asset(root, folder, ref) is None]
+    except Failure as error:
+        return [_reason(error)]
+    return [f"design revision {number}: the image {ref} of variant {name} is missing or changed" for ref in lost]
+
+
 def _variant_problems(root, site, revision) -> list:
     folder = revision_dir(root, site, revision["revision"])
     out = []
@@ -616,13 +635,17 @@ def _variant_problems(root, site, revision) -> list:
         elif sha256(raw) != entry["sha256"]:
             out.append(f"design revision {revision['revision']}: variant {name} was changed after it was registered")
         else:
+            out += _lost_assets(root, folder, raw, revision["revision"], name)
+        for kind, expected in sorted(entry.get("templates", {}).items()):
             try:
-                lost = [ref for ref in page_references(raw.decode("utf-8", "replace"))
-                        if ref.startswith("assets/") and _asset(root, folder, ref) is None]
+                template = read_bytes(root, folder / f"{name}.{kind}.html")
             except Failure as error:
                 out.append(_reason(error))
                 continue
-            out += [f"design revision {revision['revision']}: the image {ref} of variant {name} is missing or changed" for ref in lost]
+            if template is None or sha256(template) != expected:
+                out.append(f"design revision {revision['revision']}: the {kind} template of variant {name} is missing or was changed")
+            else:
+                out += _lost_assets(root, folder, template, revision["revision"], name)
     for label, name, expected in (("comparison page", "index.html", revision["comparison_sha256"]), ("revision manifest", "manifest.json", None)):
         try:
             raw = read_bytes(root, folder / name)
@@ -902,10 +925,12 @@ def knowledge_load(root: Path, site: str) -> dict:
     def said(entry, key):
         return (isinstance(entry, dict) and set(entry) == {key, "statement"}
                 and all(isinstance(v, str) and v.strip() for v in entry.values()))
-    if not (isinstance(data, dict) and set(data) - {"colours"} == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
+    if not (isinstance(data, dict) and set(data) - {"colours", "plan"} == {"schema_version", "facts", "direction"} and data["schema_version"] == SCHEMA_VERSION
             and isinstance(data["facts"], list) and all(said(f, "text") for f in data["facts"])
             and (data["direction"] is None or said(data["direction"], "choice"))
-            and ("colours" not in data or (said(data["colours"], "mode") and data["colours"]["mode"] in COLOUR_MODES))):
+            and ("colours" not in data or (said(data["colours"], "mode") and data["colours"]["mode"] in COLOUR_MODES))
+            and ("plan" not in data or (isinstance(data["plan"], dict) and not plan_problems(
+                {k: v for k, v in data["plan"].items() if k != "statement"}) and bool(data["plan"].get("statement"))))):
         raise Failure('KNOWLEDGE_UNREADABLE', path=str(path), detail=f"{path} does not have the current format; nothing is repaired or overwritten.")
     return data
 
@@ -984,6 +1009,49 @@ def _free_colours(known: dict) -> bool:
     return known.get("colours", {}).get("mode") == "free"
 
 
+def plan_problems(plan) -> list:
+    """Problems of a page plan {structure, pages: [{path, title, template}]}."""
+    if not isinstance(plan, dict) or set(plan) != {"structure", "pages"} or not isinstance(plan["pages"], list):
+        return ["a plan holds exactly 'structure' and the list 'pages'"]
+    structure, pages = plan["structure"], plan["pages"]
+    if structure not in STRUCTURES:
+        return [f"structure must be one of {', '.join(STRUCTURES)}"]
+    if not 1 <= len(pages) <= MAX_PAGES:
+        return [f"a plan has between 1 and {MAX_PAGES} pages"]
+    for page in pages:
+        if not (isinstance(page, dict) and set(page) == {"path", "title", "template"} and all(isinstance(v, str) for v in page.values())
+                and PAGE_PATH_RE.match(page["path"]) and page["title"].strip() and KIND_RE.match(page["template"])):
+            return ["every page needs a path like /leistungen/, a title and a template name of lowercase letters"]
+        if (page["path"] == "/") != (page["template"] == START_KIND):
+            return ["the start page '/' and only it uses the template 'start'"]
+    paths = [page["path"] for page in pages]
+    if "/" not in paths or len(set(paths)) != len(paths):
+        return ["the paths must be unique and include the start page '/'"]
+    if (structure == "onepage") != (len(pages) == 1):
+        return ["a one-page website has only the start page; hybrid and multipage have further pages"]
+    return []
+
+
+def plan_set(root: Path, site: str, plan: dict, statement: str) -> dict:
+    """The page plan the person agreed to."""
+    if not statement or not statement.strip():
+        raise Failure('STATEMENT_NEEDED', detail="the page plan is saved only with the person's own words (--statement).")
+    problems = plan_problems(plan)
+    if problems:
+        raise Failure('PLAN_INVALID', detail="; ".join(problems))
+    record = _require_writable(root, site)
+    _require_confirmed_brief(root, site, record)
+    data = knowledge_load(root, site)
+    data["plan"] = dict(plan, statement=statement.strip())
+    _knowledge_save(root, site, data)
+    return {"state": "recorded", "structure": plan["structure"], "templates": _kinds(data)}
+
+
+def _kinds(known: dict) -> list:
+    """The kinds of pages besides the start page that a design needs a template for."""
+    return sorted({page["template"] for page in known.get("plan", {}).get("pages", []) if page["template"] != START_KIND})
+
+
 def colours_set(root: Path, site: str, mode: str, statement: str) -> dict:
     """The person's answer whether the directions keep the colours of the brief."""
     mode, statement = _said(mode, statement)
@@ -1026,12 +1094,15 @@ def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
     known = knowledge_load(root, site)
     if not known["direction"]:
         raise Failure('DIRECTION_NEEDED', detail="no design direction is chosen yet: draft three directions (directions-check) and save the person's choice (direction-choose).")
+    if "plan" not in known:
+        raise Failure('PLAN_NEEDED', detail="no page plan is saved yet: agree on structure and pages and save them (plan-set).")
     number = (revisions[-1]["revision"] if revisions else 0) + 1
     target = revision_dir(root, site, number)
     _no_links(root, target)
     if target.exists():
         return {"state": "resumed", "revision": number, "path": str(target.relative_to(root)),
-                "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
+                "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]],
+                "plan": known["plan"], "templates": _kinds(known)}
     if revisions and not _removed(root, site, revisions[-1]["revision"]) and not (record["design"]["approval"] or _feedback_count(root, site, revisions[-1]["revision"]) or
                           revisions[-1]["brief_sha256"] != brief_sha):
         raise Failure('DESIGN_NEEDS_FEEDBACK', value=revisions[-1]["revision"], detail=f"revision {revisions[-1]['revision']} has no feedback yet; record the person's feedback (design-feedback) before a new revision.")
@@ -1043,7 +1114,8 @@ def design_new(context, root: Path, site: str, feedback: str = None) -> dict:
             write_atomic(root, target / "from-feedback.txt", feedback.strip().encode("utf-8") + b"\n")
     return {"state": "created", "revision": number, "path": str(target.relative_to(root)), "brief_revision": document["revision"],
             "site_language": document["fields"]["site_language"]["value"], "palette": document["fields"]["palette"]["value"],
-            "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]]}
+            "direction": known["direction"]["choice"], "knowledge": [f["text"] for f in known["facts"]],
+            "plan": known["plan"], "templates": _kinds(known)}
 
 
 class _Scan(HTMLParser):
@@ -1203,10 +1275,11 @@ def _distinct(a, b) -> bool:
     return difflib.SequenceMatcher(None, a, b).ratio() <= 0.75
 
 
-def comparison_page(revision, names) -> str:
+def comparison_page(revision, names, kinds=()) -> str:
     title = f"Revision {revision}" if isinstance(revision, int) else revision
     cells = "\n".join(f'<section><h2>Variante {n}</h2><iframe src="{n}.html" title="Variante {n}" loading="lazy"></iframe>'
-                      f'<p><a href="{n}.html">Variante {n} einzeln</a></p></section>' for n in names)
+                      f'<p><a href="{n}.html">Variante {n} einzeln</a>' + "".join(f' · <a href="{n}.{k}.html">Vorlage {k}</a>' for k in kinds)
+                      + '</p></section>' for n in names)
     return ("<!doctype html>\n<html lang=\"de\"><head><meta charset=\"utf-8\"><title>Entwurfsvergleich " + title + "</title>"
             "<style>body{font-family:system-ui,sans-serif;margin:1rem}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(24rem,1fr));gap:1rem}"
             "iframe{width:100%;height:42rem;border:1px solid #888}</style></head><body><h1>Entwurfsvergleich, " + title +
@@ -1231,8 +1304,17 @@ def design_register(root: Path, site: str, revision: int) -> dict:
         raise Failure('DESIGN_ORDER', value=revision, detail="revisions are registered in order")
     if not names:
         raise Failure('DESIGN_TOO_FEW', value=len(names), detail="a design revision needs at least one variant (A.html)")
+    kinds = _kinds(knowledge_load(root, site))
     scans, problems = {}, []
     for name in names:
+        for kind in kinds:
+            template = read_bytes(root, folder / f"{name}.{kind}.html")
+            if template is None:
+                problems.append(_point(f"{name}.{kind}.html is missing: the page plan has pages of this kind", "VARIANT_TEMPLATE", variant=name, kind=kind))
+                continue
+            page = template.decode("utf-8", "replace")
+            found = validate_variant(page, document)["problems"] + _asset_problems(root, folder, page)
+            problems += [_point(f"{name}.{kind}.html: {p}", p.point, variant=name, **p.facts) for p in found]
         raw = read_bytes(root, folder / f"{name}.html")
         if len(raw) > MAX_BYTES:
             problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
@@ -1252,9 +1334,11 @@ def design_register(root: Path, site: str, revision: int) -> dict:
     if kept is not None:
         raise Failure('DESIGN_LEFTOVER', path=str(folder / "manifest.json"), detail=f"design/r{revision:03d}/manifest.json exists but the revision is not registered (an earlier write was interrupted?). It is not overwritten; resolve it by hand.")
     with _tracked() as done:
-        write_atomic(root, folder / "index.html", comparison_page(revision, names).encode("utf-8"))
+        write_atomic(root, folder / "index.html", comparison_page(revision, names, kinds).encode("utf-8"))
         done.append(folder / "index.html")
         variants = {n: {"file": f"{n}.html", "sha256": sha256(read_bytes(root, folder / f"{n}.html"))} for n in names}
+        for n in names if kinds else ():
+            variants[n]["templates"] = {k: sha256(read_bytes(root, folder / f"{n}.{k}.html")) for k in kinds}
         entry = {"revision": revision, "brief_revision": document["revision"], "brief_sha256": brief_sha, "variants": variants,
                  "comparison_sha256": sha256(read_bytes(root, folder / "index.html"))}
         write_atomic(root, folder / "manifest.json", dumps(entry))
@@ -1359,6 +1443,9 @@ def _publish_images(root: Path, component: dict, approval: dict, site: str) -> l
 def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:
     record = _require_writable(root, site)
     approval, component = _valid_approval(context, root, site, record)
+    approved = record["design"]["revisions"][approval["revision"] - 1]["variants"][approval["variant"]]
+    if approved.get("templates"):
+        raise Failure('IMPLEMENT_PAGES_UNAVAILABLE', detail="building a website with several pages is not available yet; the approval is kept")
     current = _index_sha(root, component)
     impl = record["implementation"]
 

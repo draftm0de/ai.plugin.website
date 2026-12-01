@@ -16,6 +16,8 @@ Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetz
 2. Er arbeitet die gewählte Richtung zu einem Entwurf aus. Weitere Varianten gibt es auf Wunsch.
 Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Codex passende Demobilder, aber erst nach deinem Ja; sie sind als Demobild gekennzeichnet. Dafür muss Codex installiert und angemeldet sein, die Bildbeschreibung geht an OpenAI und zählt gegen dein Kontingent.
 
+Nach der Wahl der Richtung empfiehlt er einen Aufbau (eine Seite, Startseite mit Unterseiten, mehrere Seiten) mit Seitenliste; du entscheidest. Entworfen wird eine Vorlage je Seitenart. Mehrere Seiten kann das Plugin noch nicht bauen.
+
 3. Bevor du etwas siehst, öffnet er die Seiten in Desktop- und Handybreite, misst Ausrichtung und Abstände und bessert nach. Ohne Browser sagt er das.
 4. Aus deinem Feedback entsteht eine neue Revision. Klingt eine Änderung grundsätzlich („ohne ‚Mein Team‘“), fragt er, ob das generell gilt, und merkt es sich nur nach deinem Ja.
 5. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante A bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau den Inhalt der jetzigen Startseite ersetzt.

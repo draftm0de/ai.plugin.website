@@ -586,6 +586,15 @@ Source: skills/_shared/scripts/site_common/media.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Test: tests/integration/flow/test_images.py
 
+## R50: Seitenplan und Vorlagen
+
+Status: confirmed
+Acceptance: Nach der gewählten Richtung empfiehlt `design` einen Aufbau (Onepager, Hybrid, Multipage) mit Begründung und Seitenliste; die Person ändert und entscheidet, und der Plan wird nur mit ihrer Aussage je Website gespeichert. Ohne gespeicherten Plan beginnt keine Revision. Ein unstimmiger Plan wird abgelehnt (Startseite `/` genau einmal mit der Vorlage `start`, eindeutige Pfade, Onepager nur mit Startseite, sonst weitere Seiten). Je Seitenart, nicht je Seite, braucht jede Variante eine Vorlage (`A.<art>.html`) mit denselben Regeln wie die Startseite, gemeinsamer Navigation und Fußzeile und Verweisen untereinander; die Vorlagen gehören zur unveränderlichen Revision und zur Freigabe, und die Vergleichsseite verlinkt sie. Rechtstexte werden nicht erfunden. Das Bauen mehrerer Seiten ist noch nicht verfügbar: die Freigabe bleibt, es wird nichts geschrieben.
+Source: skills/design/SKILL.md
+Source: skills/design/references/design.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+
 ## Bekannte Einschränkung: edit und setup
 
 Nach einer `edit`-Änderung an einer von `setup` erzeugten Datei stimmt der im Besitzprotokoll gespeicherte Hash nicht mehr. Dann ergibt `setup create` für diese Site `conflict` ohne Schreibzugriff, und `setup verify` behält die Datei (`modified (kept)`). `setup.md` und `edit.md` weisen die Zuständigkeit für die Koexistenz beide `setup` zu; eine Regel zum neuen Aufsetzen der Hashes (Rebaselining) ist nicht festgelegt, `setup update` und `--adopt-edits` sind nicht umgesetzt. Die Einschränkung ist dokumentiert (R25).

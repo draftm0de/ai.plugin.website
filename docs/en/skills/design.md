@@ -16,6 +16,8 @@ Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a f
 2. It works the chosen direction out into one design. More variants come on request.
 Pictures: your own photos come first. Otherwise the assistant creates fitting demo pictures through Codex, only after your yes; they are labelled as demo pictures. This needs Codex installed and signed in, the picture description goes to OpenAI and counts against your quota.
 
+After you choose a direction it recommends a structure (one page, start page with further pages, several pages) with a page list; you decide. One template per kind of page is designed. The plugin cannot build several pages yet.
+
 3. Before you see anything, it opens the pages at desktop and phone width, measures alignment and spacing and improves them. Without a browser it says so.
 4. Your feedback leads to a new revision. If a change sounds general (“without ‘My team’”), it asks whether that holds in general and remembers it only after your yes.
 5. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant A, build it”), it saves the approval. It says beforehand that building replaces the content of the current start page.
