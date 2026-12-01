@@ -42,6 +42,67 @@ def snapshot(root):
     return {p.relative_to(site(root)).as_posix(): p.read_bytes() for p in (site(root) / "src").rglob("*") if p.is_file()}
 
 
+class KeptInStepTests(unittest.TestCase):
+    """The language of the pages and the sitemap follow the brief and the page plan; the model never writes them."""
+
+    def apply(self, root, **more):
+        flowstate.implement_start(CONTEXT, root, SITE)
+        return building.apply(CONTEXT, root, SITE, f.stage(dict(f.changed_index(root), **more)))
+
+    def test_language_and_sitemap_follow_brief_and_plan(self):
+        root = hybrid_approved()
+        self.assertIn("LANG = 'en'", (site(root) / "src/lib/site.ts").read_text())
+        result = self.apply(root, **{"src/pages/ruecken/index.astro": PAGE})
+        self.assertEqual(result["kept_in_step"], ["src/lib/site.ts", "src/pages/sitemap.xml.ts"])
+        text = (site(root) / "src/lib/site.ts").read_text()
+        self.assertIn("export const LANG = 'de';", text)
+        self.assertIn("export const LOCALE = 'de_DE';", text)
+        sitemap = (site(root) / "src/pages/sitemap.xml.ts").read_text()
+        self.assertIn("{ path: '/' }", sitemap)
+        self.assertIn("{ path: '/ruecken' }", sitemap)
+        self.assertEqual(sitemap.count("path: '/ruecken'"), 1)
+
+    def test_a_page_marked_noindex_stays_out_of_the_sitemap(self):
+        root = hybrid_approved()
+        self.apply(root, **{"src/pages/ruecken/index.astro": PAGE + "<meta name=\"robots\" content=\"noindex\" />\n"})
+        self.assertNotIn("/ruecken", (site(root) / "src/pages/sitemap.xml.ts").read_text())
+
+    def test_writing_again_changes_nothing_more_and_keeps_existing_entries(self):
+        root = hybrid_approved()
+        sitemap = site(root) / "src/pages/sitemap.xml.ts"
+        self.apply(root, **{"src/pages/ruecken/index.astro": PAGE})
+        sitemap.write_text(sitemap.read_text().replace("{ path: '/' },", "{ path: '/' },\n  { path: '/blog' },"))
+        before = sitemap.read_text()
+        again = building.apply(CONTEXT, root, SITE, f.stage(f.changed_index(root, "<!-- again -->\n")))
+        self.assertEqual(again["kept_in_step"], [])
+        self.assertEqual(sitemap.read_text(), before)
+
+    def test_the_model_cannot_stage_these_files(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        for name in ("src/lib/site.ts", "src/pages/sitemap.xml.ts"):
+            with self.assertRaises(Failure) as stop:
+                building.apply(CONTEXT, root, SITE, f.stage({name: "x"}))
+            self.assertEqual(stop.exception.code, "STAGE_OUTSIDE")
+
+    def test_a_change_of_the_person_in_the_site_configuration_stops(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        config = site(root) / "src/lib/site.ts"
+        config.write_text(config.read_text() + "// mine\n")
+        with self.assertRaises(Failure) as stop:
+            building.apply(CONTEXT, root, SITE, f.stage(f.changed_index(root)))
+        self.assertEqual(stop.exception.code, "PAGE_CHANGED")
+
+    def test_a_site_without_the_expected_line_is_reported_and_left_alone(self):
+        root = hybrid_approved()
+        config = site(root) / "src/lib/site.ts"
+        config.write_text(config.read_text().replace("export const LANG", "export const SPRACHE"))
+        result = self.apply(root)
+        self.assertIn("src/lib/site.ts", result["not_kept_in_step"])
+        self.assertIn("SPRACHE", config.read_text())
+
+
 class ApplyTests(unittest.TestCase):
     def test_all_pages_are_written_and_originals_are_kept(self):
         root = hybrid_approved()

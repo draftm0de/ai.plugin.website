@@ -1,6 +1,8 @@
 """Writing an approved design into the website (R51), the only code of `implement` that changes the site.
 
-Writable are the pages, layouts, components and top level styles of the site. Every file that is replaced must still be
+Writable are the pages, layouts, components and top level styles of the site. Two files of the site are kept in step by
+the code itself, never by the model: the language of the pages (`src/lib/site.ts`, from the brief) and the sitemap
+(`src/pages/sitemap.xml.ts`, from the page plan). Every file that is replaced must still be
 what it was when the implementation started (or what this implementation wrote last); a new file must not exist. Before a
 file is replaced for the first time its original is kept under `.drafts/<site-id>/backup/r<revision>/`. All files of one
 call are written or none."""
@@ -17,6 +19,14 @@ from .project_layout import DRAFTS
 INDEX = "src/pages/index.astro"
 ALLOWED_RE = re.compile(r"^src/(pages/(?:[a-z0-9-]+/)*[a-z0-9-]+\.astro|(?:layouts|components)/[A-Za-z0-9_-]+\.astro|styles/[a-z0-9_-]+\.css)$")
 AREAS = ("src/pages", "src/layouts", "src/components", "src/styles")
+SITE_LIB = "src/lib/site.ts"
+SITEMAP = "src/pages/sitemap.xml.ts"
+SYNCED = (SITE_LIB, SITEMAP)
+LOCALES = {"de": "de_DE", "en": "en_US", "fr": "fr_FR", "es": "es_ES", "it": "it_IT", "pl": "pl_PL"}
+LANG_LINE = re.compile(r"^(export const LANG = )'[^']*'", re.M)
+LOCALE_LINE = re.compile(r"^(export const LOCALE = )'[^']*'", re.M)
+PATHS_LIST = re.compile(r"(const paths: \{ path: string; lastmod\?: string \}\[\] = )\[(.*?)\];", re.S)
+ENTRY = re.compile(r"path:\s*'([^']*)'")
 CHECK_SECONDS = 900
 
 
@@ -30,6 +40,10 @@ def snapshot(root: Path, component: dict) -> dict:
             relative = path.relative_to(site).as_posix()
             if ALLOWED_RE.match(relative) and not path.is_dir():
                 found[relative] = flowstate.sha256(flowstate.read_bytes(root, path))
+    for relative in SYNCED:
+        raw = flowstate.read_bytes(root, site / relative)
+        if raw is not None:
+            found[relative] = flowstate.sha256(raw)
     return found
 
 
@@ -63,6 +77,61 @@ def _active(context, root, site):
     return record, approval, component, impl
 
 
+def _sitemap_path(path: str) -> str:
+    return path if path == "/" else path.rstrip("/")
+
+
+def synced_files(root: Path, site: str, component: dict, plan: dict, base_files: dict) -> tuple:
+    """The two kept-in-step files: ({path: new bytes} for those that change, names that could not be kept in step).
+
+    Only a file that was part of the website when the implementation started is touched. `LANG` and `LOCALE` follow the
+    language of the brief; the sitemap lists every page of the page plan that is built and not marked `noindex`, and keeps
+    the entries it already had."""
+    site_folder = Path(root) / component["path"]
+    brief = flowstate._brief_current(root, site)[0]
+    language = brief["fields"]["site_language"]["value"] if brief else None
+    pages = flowstate.knowledge_load(root, site).get("plan", {}).get("pages", [])
+    out, skipped = {}, []
+
+    def built(page):
+        for name in page_files(page["path"]):
+            raw = plan.get(name)
+            raw = raw if raw is not None else flowstate.read_bytes(root, site_folder / name)
+            if raw is not None:
+                return raw
+        return None
+
+    if SITE_LIB in base_files and language:
+        old = flowstate.read_bytes(root, site_folder / SITE_LIB)
+        text = old.decode("utf-8")
+        if not LANG_LINE.search(text):
+            skipped.append(SITE_LIB)
+        else:
+            text = LANG_LINE.sub(lambda m: f"{m.group(1)}'{language.split('-')[0].lower()}'", text, 1)
+            locale = LOCALES.get(language.split("-")[0].lower())
+            text = LOCALE_LINE.sub(lambda m: f"{m.group(1)}'{locale}'", text, 1) if locale else text
+            if text.encode("utf-8") != old:
+                out[SITE_LIB] = text.encode("utf-8")
+    if SITEMAP in base_files and pages:
+        old = flowstate.read_bytes(root, site_folder / SITEMAP)
+        text = old.decode("utf-8")
+        found = PATHS_LIST.search(text)
+        if not found:
+            skipped.append(SITEMAP)
+        else:
+            entries = ENTRY.findall(found.group(2))
+            for page in pages:
+                raw = built(page)
+                path = _sitemap_path(page["path"])
+                if raw is not None and b"noindex" not in raw and path not in entries:
+                    entries.append(path)
+            listing = "[\n" + "".join(f"  {{ path: '{entry}' }},\n" for entry in entries) + "]"
+            text = text[:found.start()] + found.group(1) + listing + ";" + text[found.end():]
+            if text.encode("utf-8") != old:
+                out[SITEMAP] = text.encode("utf-8")
+    return out, skipped
+
+
 def apply(context, root: Path, site: str, staged: str) -> dict:
     """Write the staged files (paths as in the site) into the website."""
     record, approval, component, impl = _active(context, root, site)
@@ -79,6 +148,8 @@ def apply(context, root: Path, site: str, staged: str) -> dict:
         plan[relative] = path.read_bytes()
     if not plan:
         raise Failure('STAGE_INVALID', path=str(source), detail="the folder holds no file to write")
+    extra, skipped = synced_files(root, site, component, plan, impl["base_files"])
+    plan.update(extra)
     site_folder = Path(root) / component["path"]
     written_before = impl.get("files", {})
     originals = {}
@@ -111,7 +182,7 @@ def apply(context, root: Path, site: str, staged: str) -> dict:
     impl.update(status="started", result_sha256=None, edit_session=None)
     record["checks"] = None
     flowstate.save_record(root, site, record)
-    return {"state": "written", "files": sorted(plan), "backup": str(backup.relative_to(root))}
+    return {"state": "written", "files": sorted(plan), "backup": str(backup.relative_to(root)), "kept_in_step": sorted(extra), "not_kept_in_step": skipped}
 
 
 def check(context, root: Path, site: str) -> dict:

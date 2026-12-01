@@ -68,6 +68,14 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(part, skill)
         self.assertIn("never texts, pictures, logos", reference)
 
+    def test_navigation_gets_a_submenu_for_a_group_of_subpages_and_implement_keeps_it(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("**Submenu.**", "overview page", "`aria-expanded`", "Phone:"):
+            self.assertIn(part, rules)
+        reference = (SKILLS / "implement/references/implement.md").read_text(encoding="utf-8")
+        for part in ("with its submenu", "kept_in_step", "never write `lang="):
+            self.assertIn(part, reference)
+
     def test_design_measures_its_pages_with_the_layout_check(self):
         rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
         for part in ("layout-check.js", "headings of cards in one row stand on one line", "was not measured"):

@@ -58,7 +58,7 @@ A stop of the helper carries the finished message: write it unchanged; `code` an
 5. `implement-apply --staged <folder>`: writes all or nothing and keeps the originals.
 6. `implement-check`. Fix what fails, apply again and check again; after two failed repairs stop and report.
 7. `implement-finish`, then look at every page of the plan with the `preview` skill and a browser at desktop and phone width, using `../design/resources/layout-check.js` as `design` does. `record-checks` with `passed` only for what was really looked at.
-8. Report the pages written, where the originals are kept, which open facts and sample texts are still on the pages.
+8. Report `not_kept_in_step` if `implement-apply` listed files (the language or sitemap could not be adjusted). Report the pages written, where the originals are kept, which open facts and sample texts are still on the pages.
 
 ## Failures and stops
 
