@@ -435,11 +435,13 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
+Source: skills/_shared/scripts/flow.py
 Test: tests/integration/flow/test_flow_state.py
+Test: tests/integration/flow/test_design_drafts.py
 
 ## R35: Gate vor schreibenden Skills
 

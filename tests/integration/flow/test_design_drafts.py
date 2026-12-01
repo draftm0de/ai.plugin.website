@@ -137,6 +137,26 @@ class DirectionTests(unittest.TestCase):
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["direction"], "Layout von A, Schrift von C")
 
 
+class ChangedPageTests(unittest.TestCase):
+    def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
+        root = f.approved_project()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        folder = f.edit_session(self, root)
+        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        page = f.index_path(root)
+        page.write_text(page.read_text() + "\n<!-- changed later -->\n")
+        changed = page.read_bytes()
+        code, out = f.cli(root, "status", "--site", SITE, "--skill", "design")
+        report = json.loads(out)
+        self.assertEqual((code, report["next_step"], report["page_changed"]), (0, "design", True), out)
+        self.assertNotIn("message", report)
+        code, out = f.cli(root, "status", "--site", SITE, "--skill", "start")
+        self.assertEqual(json.loads(out)["code"], "PAGE_CHANGED", out)
+        flowstate.direction_choose(root, SITE, "Richtung B", "B bitte.")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
+        self.assertEqual(page.read_bytes(), changed)
+
+
 class KnowledgeTests(unittest.TestCase):
     def test_a_confirmed_fact_is_kept_and_reported_to_later_work(self):
         root = f.confirmed_project()

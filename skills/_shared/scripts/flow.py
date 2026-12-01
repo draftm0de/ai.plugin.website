@@ -97,7 +97,11 @@ def _read_json(name):
 
 
 def with_blocker(context, root: Path, report: dict, language, skill) -> dict:
-    """A status report that cannot simply go on carries the finished message of its cause."""
+    """A status report that cannot simply go on carries the finished message of its cause. `design` never writes the page, so
+    a page changed by someone else does not stop it: the report says so and leads to new drafts."""
+    if skill == "design" and report["next_step"] in ("resolve-implementation-conflict", "resolve-user-change"):
+        report.update(next_step="design", page_changed=True)
+        return report
     failure = flowstate.blocker(context, root, report["site"], report)
     if failure:
         report.update(code=failure.code, message=website_messages.message(failure, language, context.plugin, skill))
