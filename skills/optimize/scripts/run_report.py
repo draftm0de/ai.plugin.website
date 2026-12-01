@@ -77,6 +77,11 @@ FACT = {
                       "**What is your web address?** For example your-practice.com. If you have none yet, you can leave this open."),
 }
 
+# Placeholders the site still shows: (German, English).
+PLACEHOLDER = (("**Noch ein Platzhalter{where}.** Besucher sehen: \u201e{text}\u201c.", "**A placeholder is still there{where}.** Visitors see: \u201c{text}\u201d."))
+ASK_FACTS = ("**Welche dieser Angaben kannst du mir nennen?** Schreib einfach, was du hast; der Rest bleibt offen.",
+             "**Which of these details can you tell me?** Just write what you have; the rest stays open.")
+
 TEXT = {
     "en": {
         "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I noticed nothing.",
@@ -154,12 +159,18 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     now = [f for f in findings if f["status"] in ("proposed", "approved")]
     later = [f for f in findings if f["status"] == "deferred"]
     status = (state["last_run"] or {}).get("status")
+    nth = 0 if code == "de" else 1
+    marked = next((run["placeholders"] for run in reversed(runs) if "placeholders" in run), [])
+    open_facts = [PLACEHOLDER[nth].format(where=f" ({website_messages.page_name(code, p['page'])})", text=" ".join(p["text"].split()))
+                  for p in marked]
+    count = len(now) + len(open_facts)
     verdict = t[status] if status in ("errors", "incomplete", "readonly-violated") else \
-        t["fine"] if not now else t["one"] if len(now) == 1 else t["many"].format(n=len(now))
+        t["fine"] if not count else t["one"] if count == 1 else t["many"].format(n=count)
     blocks = [t["head"].format(verdict=verdict)]
-    for title, group in ((t["open"], now), (t["later"], later)):
-        if group:
-            blocks.append("\n".join([title, *(_item(f, code, new) for f in group)]))
+    for title, lines in ((t["open"], [*(f"- {line}" for line in open_facts), *(_item(f, code, new) for f in now)]),
+                         (t["later"], [_item(f, code, new) for f in later])):
+        if lines:
+            blocks.append("\n".join([title, *lines]))
     still = {f["id"] for f in findings}
     done = {f["id"]: f for run in everything for f in run.get("done", []) if f["id"] not in still}
     if done:
@@ -169,7 +180,7 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(t["rejected"].format(n=rejected))
     rechecked = any(run.get("rechecked") for run in runs)
     if any(run.get("texts_read") for run in runs):             # never claimed unless the run says so (R46)
-        blocks.append(t["texts"] + ("" if any(f["family"] == "editorial" for f in findings) else t["nothing"]))
+        blocks.append(t["texts"] + ("" if open_facts or any(f["family"] == "editorial" for f in findings) else t["nothing"]))
     elif not rechecked:
         blocks.append(t["unread"])
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
@@ -179,9 +190,12 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     # the answer ends here and the choice comes in the next one; not again right after implementing
     undecided = [f for f in findings if f["status"] == "proposed"]
-    if undecided and not rechecked:
-        if all(f["criterion"] in FACT for f in undecided):
-            blocks += dict.fromkeys(FACT[f["criterion"]][0 if code == "de" else 1] for f in undecided)
+    facts_only = all(f["criterion"] in FACT for f in undecided)
+    if not rechecked and (undecided or open_facts):
+        if facts_only and open_facts:
+            blocks.append(ASK_FACTS[nth])
+        elif facts_only:
+            blocks += dict.fromkeys(FACT[f["criterion"]][nth] for f in undecided)
         else:
             blocks.append(t["go_one" if len(undecided) == 1 else "go_many"])
     return "\n\n".join(blocks)

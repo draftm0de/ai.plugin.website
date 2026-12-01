@@ -18,6 +18,7 @@ edits site content, never installs dependencies and never runs git write command
 """
 import difflib
 import html
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -217,13 +218,54 @@ def execute(root: Path, component: dict, npm, hooks) -> dict:
 
 # ------------------------------------------------------------------ the built site
 
-def built_pages(root: Path, site_path: str) -> dict:
-    """{URL: visible text} of every built page; the URLs are those the preview server answers."""
+def built_files(root: Path, site_path: str):
+    """(URL, file) of every built page; the URLs are those the preview server answers."""
     dist = root / site_path / "dist"
-    pages = {}
     for path in sorted(dist.rglob("*.html")) if dist.is_dir() else []:
         rel = path.relative_to(dist).as_posix()
-        url = "/" + (rel[:-len("index.html")] if rel == "index.html" or rel.endswith("/index.html") else rel[:-len(".html")])
+        yield "/" + (rel[:-len("index.html")] if rel == "index.html" or rel.endswith("/index.html") else rel[:-len(".html")]), path
+
+
+VOID_TAGS = frozenset("area base br col embed hr img input link meta source track wbr".split())
+
+
+class _Placeholders(HTMLParser):
+    """The text of every element marked `data-open-fact`: a fact the owner has not given yet (design rules)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.found, self.depth, self.text = [], 0, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID_TAGS and (self.depth or "data-open-fact" in dict(attrs)):
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if self.depth and tag not in VOID_TAGS:
+            self.depth -= 1
+            if not self.depth:
+                text = " ".join("".join(self.text).split())
+                self.found, self.text = self.found + ([text] if text else []), []
+
+    def handle_data(self, data):
+        if self.depth:
+            self.text.append(data)
+
+
+def placeholders(root: Path, site_path: str) -> list:
+    """[{"page", "text"}] for every placeholder a visitor of a built page sees, each once per page."""
+    found = []
+    for url, path in built_files(root, site_path):
+        parser = _Placeholders()
+        parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+        found += [{"page": url, "text": text} for text in dict.fromkeys(parser.found)]
+    return found
+
+
+def built_pages(root: Path, site_path: str) -> dict:
+    """{URL: visible text} of every built page."""
+    pages = {}
+    for url, path in built_files(root, site_path):
         body = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", path.read_text(encoding="utf-8", errors="replace"))
         pages[url] = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())
     return pages
@@ -319,6 +361,8 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
               "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "on_request": list(browser.ON_REQUEST),
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
+    if pages:
+        result["placeholders"] = placeholders(root, component["path"])    # open facts a visitor sees (R46)
     if editorial is not None:
         result["texts_read"] = True                  # the texts were read and what was noticed (maybe nothing) was passed (R46)
     if applied:
