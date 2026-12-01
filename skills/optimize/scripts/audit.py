@@ -34,6 +34,7 @@ for _folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parent
     sys.path.insert(0, str(_folder))      # this skill's scripts and the shared package `site_common`
 
 import browser  # noqa: E402
+import thirdparty  # noqa: E402
 import findings as fx  # noqa: E402
 import run_report  # noqa: E402
 import store  # noqa: E402
@@ -363,6 +364,7 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
     if pages:
         result["placeholders"] = placeholders(root, component["path"])    # open facts a visitor sees (R46)
+        result["external"] = thirdparty.scan(root / component["path"] / "dist", component.get("domain"))   # R49
     if editorial is not None:
         result["texts_read"] = True                  # the texts were read and what was noticed (maybe nothing) was passed (R46)
     if applied:

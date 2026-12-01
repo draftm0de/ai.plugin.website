@@ -29,7 +29,7 @@ class IdentityTests(unittest.TestCase):
     def test_the_skill_ships_no_templates_and_no_contract_or_test_files(self):
         found = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*") if p.is_file()}
         self.assertEqual(found, {"SKILL.md", "references/optimize.md", "resources/collect.js", "resources/focus.js", "scripts/audit.py", "scripts/browser.py", "scripts/findings.py",
-                                 "scripts/run_report.py", "scripts/store.py", "scripts/worklist.py"})
+                                 "scripts/run_report.py", "scripts/store.py", "scripts/thirdparty.py", "scripts/worklist.py"})
 
 
     def test_the_work_list_format_is_project_data_and_no_run_report_exists(self):
@@ -41,7 +41,7 @@ class IdentityTests(unittest.TestCase):
 
 class RuntimeHygieneTests(unittest.TestCase):
     def test_scripts_import_only_standard_library_the_skill_modules_and_the_shared_package(self):
-        local = {"browser", "findings", "run_report", "store", "worklist", "site_common", "messages_base", "website_messages"}
+        local = {"browser", "findings", "run_report", "store", "thirdparty", "worklist", "site_common", "messages_base", "website_messages"}
         for path in (SKILL / "scripts").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
@@ -146,7 +146,7 @@ class SkillTextTests(unittest.TestCase):
 
     def test_the_skill_reports_before_it_asks_and_writes_the_browser_summary(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        for needle in ("Report first:", "never ask in the turn that produced the report", "is your answer of this run: write it as your final answer and end your turn there", "Only after the person says yes", "`data-open-fact`", "Never fill a placeholder", "## Text check (part of every audit)", "`[]` when you noticed nothing", "do not check legal pages", "Answer buttons:", "A question for a fact gets no buttons", "(`set-domain`)", "never a full address"):
+        for needle in ("Report first:", "never ask in the turn that produced the report", "is your answer of this run: write it as your final answer and end your turn there", "Only after the person says yes", "**Missing details.**", "`editorial.missing`", "no value of your own", "neither judges whether consent is needed nor creates a banner", "`data-open-fact`", "Never fill a placeholder", "## Text check (part of every audit)", "`[]` when you noticed nothing", "do not check legal pages", "Answer buttons:", "A question for a fact gets no buttons", "(`set-domain`)", "never a full address"):
             self.assertIn(needle, text)
 
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):

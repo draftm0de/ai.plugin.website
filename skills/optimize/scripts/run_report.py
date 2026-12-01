@@ -4,6 +4,8 @@ words of someone who is no technician (R41): no IDs, file names, selectors or te
 It reads the work list and the results this run printed; it writes nothing and judges nothing. The wording is German or
 English (like the messages); texts the model drafted itself are shown as stored.
 """
+import re
+
 import findings as fx
 import website_messages
 
@@ -77,10 +79,30 @@ FACT = {
                       "**What is your web address?** For example your-practice.com. If you have none yet, you can leave this open."),
 }
 
-# Placeholders the site still shows: (German, English).
-PLACEHOLDER = (("**Noch ein Platzhalter{where}.** Besucher sehen: \u201e{text}\u201c.", "**A placeholder is still there{where}.** Visitors see: \u201c{text}\u201d."))
+# Placeholders the site still shows, listed per page: (German, English) lead-in, and the words that only mark them.
+MISSING = ("Auf der {page} fehlen noch:", "Still missing on the {page}:")
+MARK_RE = re.compile(r"[\s:\u2013-]*\b(offene Angabe|open fact)\W*$", re.I)
+ALSO = ("Au\u00dferdem:", "Also:")
 ASK_FACTS = ("**Welche dieser Angaben kannst du mir nennen?** Schreib einfach, was du hast; der Rest bleibt offen.",
              "**Which of these details can you tell me?** Just write what you have; the rest stays open.")
+
+# What the pages load from others and store (R49): (German, English). Facts only, no statement that a banner is required.
+KINDS = {"font": ("Schriften", "fonts"), "map": ("eine Karte", "a map"), "video": ("Videos", "videos"),
+         "statistics": ("Besucherstatistik", "visitor statistics"), "program": ("ein Programm", "a program"),
+         "image": ("Bilder", "pictures"), "frame": ("eine eingebettete Seite", "an embedded page"),
+         "style": ("eine Gestaltungsvorlage", "a design template"), "other": ("etwas", "something")}
+EXTERNAL = {
+    "head": ("**Speichern und fremde Anbieter**", "**Storing and other providers**"),
+    "loads": ("Deine Seite l\u00e4dt von fremden Anbietern:", "Your site loads from other providers:"),
+    "item": ("{what} von {who}", "{what} from {who}"),
+    "cookies": ("Deine Seite legt Cookies im Browser deiner Besucher ab.", "Your site puts cookies into your visitors' browsers."),
+    "storage": ("Deine Seite speichert etwas im Browser deiner Besucher.", "Your site stores something in your visitors' browsers."),
+    "consent": ("Daf\u00fcr kann die Zustimmung deiner Besucher n\u00f6tig sein (Cookie-Banner). Ob das so ist, habe ich nicht beurteilt.",
+                "This may need your visitors' consent (cookie banner). I have not judged whether it does."),
+    "none": ("Ich habe nichts gefunden, was deine Seite im Browser speichert oder von fremden Anbietern l\u00e4dt.",
+             "I found nothing your site stores in the browser or loads from other providers."),
+    "limit": ("Was erst beim Benutzen dazukommt, kann ich nicht sehen.", "I cannot see what is only added while the site is used."),
+}
 
 TEXT = {
     "en": {
@@ -94,9 +116,9 @@ TEXT = {
         "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
         "no_browser": "I did not look at your pages in the browser this time.",
         "go_one": "**Shall we go through the open point?**", "go_many": "**Shall we go through the open points?**",
-        "manual": ("**Please check yourself**", "whether your texts are correct",
-                   "whether text on pictures is readable, picture descriptions fit and the site feels good to use",
-                   "after publishing: whether the site can be reached and is registered with Google and Bing"),
+        "manual": ("**What I have not checked**", "whether your texts are correct",
+                   "whether text on pictures is readable, picture descriptions fit and the site feels good to use"),
+        "unheard": "whether your site works with a reading program (screen reader)",
     },
     "de": {
         "texts": "Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler.", "nothing": " Mir ist nichts aufgefallen.",
@@ -109,9 +131,9 @@ TEXT = {
         "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
         "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
         "go_one": "**Wollen wir den offenen Punkt durchgehen?**", "go_many": "**Wollen wir die offenen Punkte durchgehen?**",
-        "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen",
-                   "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt",
-                   "nach dem Ver\u00f6ffentlichen: ob die Seite erreichbar ist und bei Google und Bing angemeldet ist"),
+        "manual": ("**Was ich nicht gepr\u00fcft habe**", "ob deine Texte stimmen",
+                   "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt"),
+        "unheard": "ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert",
     },
 }
 
@@ -149,6 +171,29 @@ def done_title(f: dict, language: str) -> str:
     return f["title"] if f["family"] == "editorial" else plain(f["criterion"], language)[0]
 
 
+def missing(marked: list, language: str) -> list:
+    """One block per page: what is still missing there, each fact once and without the words that only mark it."""
+    code = website_messages.pick_language(language)
+    pages = {}
+    for item in marked:
+        text = " ".join(str(item["text"]).split())
+        pages.setdefault(item["page"], {})[MARK_RE.sub("", text) or text] = True
+    return ["\n".join([MISSING[0 if code == "de" else 1].format(page=website_messages.page_name(code, page)), *(f"- {name}" for name in names)])
+            for page, names in pages.items()]
+
+
+def external_block(found: dict, language: str) -> str:
+    nth = 0 if website_messages.pick_language(language) == "de" else 1
+    t = {key: value[nth] for key, value in EXTERNAL.items()}
+    lines = [t["head"]]
+    if found["loads"]:
+        lines += [t["loads"], *("- " + t["item"].format(what=KINDS[x["kind"]][nth], who=x["provider"]) for x in found["loads"])]
+    lines += [t[key] for key in found["stores"]]
+    lines.append(t["consent"] if found["loads"] or found["stores"] else t["none"])
+    lines.append(t["limit"])
+    return "\n".join(lines)
+
+
 def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> str:
     """`runs`: the audit or apply results of this call; `browser_run`: the result of `audit.py browser`, or None."""
     code = website_messages.pick_language(language)
@@ -161,16 +206,20 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     status = (state["last_run"] or {}).get("status")
     nth = 0 if code == "de" else 1
     marked = next((run["placeholders"] for run in reversed(runs) if "placeholders" in run), [])
-    open_facts = [PLACEHOLDER[nth].format(where=f" ({website_messages.page_name(code, p['page'])})", text=" ".join(p["text"].split()))
-                  for p in marked]
-    count = len(now) + len(open_facts)
+    open_facts = missing(marked, code)
+    count = len(now) + sum(block.count("\n") for block in open_facts)
     verdict = t[status] if status in ("errors", "incomplete", "readonly-violated") else \
         t["fine"] if not count else t["one"] if count == 1 else t["many"].format(n=count)
     blocks = [t["head"].format(verdict=verdict)]
-    for title, lines in ((t["open"], [*(f"- {line}" for line in open_facts), *(_item(f, code, new) for f in now)]),
-                         (t["later"], [_item(f, code, new) for f in later])):
-        if lines:
-            blocks.append("\n".join([title, *lines]))
+    points = [_item(f, code, new) for f in now]
+    if open_facts:
+        blocks += [t["open"], *open_facts]
+        if points:
+            blocks.append("\n".join([ALSO[nth], *points]))
+    elif points:
+        blocks.append("\n".join([t["open"], *points]))
+    if later:
+        blocks.append("\n".join([t["later"], *(_item(f, code, new) for f in later)]))
     still = {f["id"] for f in findings}
     done = {f["id"]: f for run in everything for f in run.get("done", []) if f["id"] not in still}
     if done:
@@ -183,10 +232,14 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(t["texts"] + ("" if open_facts or any(f["family"] == "editorial" for f in findings) else t["nothing"]))
     elif not rechecked:
         blocks.append(t["unread"])
+    found = next((run["external"] for run in reversed(runs) if "external" in run), None)
+    if found is not None:                                      # only what a built page was read for (R49)
+        blocks.append(external_block(found, code))
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
-    head, *points = t["manual"]
-    blocks.append("\n".join([head, *(f"- {p}" for p in points)]))
-    if not browser_run or "on_request" in browser_run:
+    head, *unchecked = t["manual"]
+    unheard = not browser_run or "on_request" in browser_run
+    blocks.append("\n".join([head, *(f"- {p}" for p in [*unchecked, *([t["unheard"]] if unheard else [])])]))
+    if unheard:
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     # the answer ends here and the choice comes in the next one; not again right after implementing
     undecided = [f for f in findings if f["status"] == "proposed"]

@@ -1113,8 +1113,8 @@ def question(code, language, facts) -> str:
 
 # The screen reader check runs only on request (R38): the hint every run without it carries.
 SCREENREADER_HINT = {
-    "en": "I have not checked how your site works with a reading program (screen reader). If you want that, write /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page and press Cmd+F5 on a Mac or Ctrl+Windows+Enter on Windows; the same keys switch it off.",
-    "de": "Wie deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert, habe ich nicht gepr\u00fcft. Wenn du das m\u00f6chtest, schreib /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanh\u00f6ren \u00f6ffne die Seite und dr\u00fccke am Mac Cmd+F5, unter Windows Strg+Windows+Eingabe; dieselben Tasten schalten es wieder aus.",
+    "en": "If you want me to check the screen reader, write /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page and press Cmd+F5 on a Mac or Ctrl+Windows+Enter on Windows; the same keys switch it off.",
+    "de": "Soll ich das Vorleseprogramm pr\u00fcfen, schreib /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanh\u00f6ren \u00f6ffne die Seite und dr\u00fccke am Mac Cmd+F5, unter Windows Strg+Windows+Eingabe; dieselben Tasten schalten es wieder aus.",
 }
 
 
