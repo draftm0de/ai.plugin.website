@@ -24,7 +24,7 @@ Erarbeitet mit dir die inhaltliche Richtung einer Website, bevor etwas gestaltet
 
 `/website-manager:design` · Codex: `$website-manager:design`
 
-Entwickelt aus dem bestätigten Briefing Prototypen der Startseite und verbessert sie mit deinem Feedback, bis du einen freigibst. Du siehst Richtungen nebeneinander, ohne dass sich deine Website ändert.
+Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst drei Richtungen zur Auswahl, dann eine ausgearbeitet und mit deinem Feedback verbessert, bis du sie freigibst. Deine Website ändert sich dabei nicht.
 
 📖 [/website-manager:design – Mehr dazu](skills/design.md)
 

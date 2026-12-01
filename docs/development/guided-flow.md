@@ -4,7 +4,7 @@ Scope reference: SCOPE.md (R29 to R33). Implementation: `skills/_shared/scripts/
 Tests: `tests/integration/flow/test_flow_state.py` (structural and deterministic; no conversation behaviour, no design quality).
 
 ## Files (selected website project only)
-`.project/sites/<site-id>/flow.json` (schema_version 1) · `brief.json` · `brief-history/rNNN.json` · `design/rNNN/{A,B,...}.html, index.html, manifest.json, feedback.jsonl`.
+`.project/sites/<site-id>/flow.json` (schema_version 1) · `brief.json` · `brief-history/rNNN.json` · `knowledge.json`; drafts (R42, not in Git) under `.drafts/<site-id>/designs/`: `directions/` and `rNNN/{A,...}.html, index.html, manifest.json, feedback.jsonl`. A revision folder that is gone as a whole is not damage.
 Unknown `schema_version`, foreign `site`, invalid JSON, missing keys, symlinks anywhere below the project: state `unreadable`/refusal; nothing is repaired, migrated or overwritten; every write command stops first.
 
 ## Derived states (never from file existence alone)

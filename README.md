@@ -67,7 +67,7 @@ Klärt mit dir Zweck, Zielgruppe, Angebot, Ton und Farben, bevor etwas gestaltet
 
 ### :design
 
-Zeigt mindestens zwei Entwürfe der Startseite, verbessert sie mit deinem Feedback und hält deine Freigabe fest.
+Zeigt drei Richtungen zur Auswahl, arbeitet eine zum Entwurf der Startseite aus, verbessert ihn mit deinem Feedback und hält deine Freigabe fest.
 
 📖 [:design – Mehr dazu](docs/de/skills/design.md)
 

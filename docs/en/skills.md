@@ -24,7 +24,7 @@ Works out the content direction of a website with you before anything is designe
 
 `/website-manager:design` · Codex: `$website-manager:design`
 
-Develops start page prototypes from the confirmed brief and improves them with your feedback until you approve one. You see directions side by side while your website does not change.
+Develops the design of your start page from the confirmed brief: first three directions to choose from, then one worked out and improved with your feedback until you approve it. Your website does not change.
 
 📖 [/website-manager:design – More](skills/design.md)
 

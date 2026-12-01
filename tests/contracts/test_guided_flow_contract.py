@@ -44,7 +44,15 @@ class SkillContractTests(unittest.TestCase):
         body = text("design") + (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
         self.assertIn("never writes into `sites/<id>/`", body)
         self.assertIn("not an approval", body)
-        self.assertIn("at least two", body)
+
+    def test_design_drafts_three_directions_follows_the_rules_and_looks_at_its_pages(self):
+        skill = text("design")
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("directions-check", "direction-choose", "knowledge-add", "references/rules.md", "exactly three"):
+            self.assertIn(part, skill)
+        self.assertRegex(skill, r"[Aa]sk whether (that|this) holds (generally|for good)")
+        for part in ("desktop", "phone width", "screenshot", "no browser", "never claim"):
+            self.assertIn(part, rules)
 
     def test_edit_scope_is_unchanged_and_publish_is_untouched(self):
         edit = (SKILLS / "edit/scripts/edit.py").read_text(encoding="utf-8")

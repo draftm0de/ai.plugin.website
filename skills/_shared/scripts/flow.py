@@ -5,6 +5,10 @@
                                                            it stops when that skill cannot work on the site yet
     flow.py brief-save    --site S --file F [--root R]     save a brief revision (strict schema; earlier revisions are kept)
     flow.py brief-confirm --site S --statement T           the person's explicit confirmation of the current brief revision
+    flow.py directions-check --site S                     create the folder for the three directions, then check them
+    flow.py direction-choose --site S --choice T --statement T    save the look the person picked
+    flow.py knowledge-add    --site S --text T --statement T      save a fact that holds for this website from now on
+    flow.py knowledge-remove --site S --text T --statement T
     flow.py design-new    --site S [--feedback T]          create/resume the next design revision folder
     flow.py design-register --site S --revision N          validate and register the variants of that revision
     flow.py design-feedback --site S --text T              append feedback to the latest revision
@@ -33,7 +37,8 @@ from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
 SKILLS = ("start", "brief", "design")     # the skills that run the flow; the first is the default
-COMMANDS = ("status", "brief-save", "brief-confirm", "design-new", "design-register", "design-feedback", "design-approve",
+COMMANDS = ("status", "brief-save", "brief-confirm", "directions-check", "direction-choose",
+            "knowledge-add", "knowledge-remove", "design-new", "design-register", "design-feedback", "design-approve",
             "implement-start", "implement-finish", "record-checks")
 
 
@@ -47,7 +52,11 @@ def configure(p):
         s.add_argument("--language", default=website_messages.SUPPRESS)
         if name == "brief-save":
             s.add_argument("--file", required=True)
-        if name in ("brief-confirm", "design-approve"):
+        if name == "direction-choose":
+            s.add_argument("--choice", default="")
+        if name in ("knowledge-add", "knowledge-remove"):
+            s.add_argument("--text", default="")
+        if name in ("brief-confirm", "design-approve", "direction-choose", "knowledge-add", "knowledge-remove"):
             s.add_argument("--statement", default="")
         if name in ("design-register", "design-approve"):
             s.add_argument("--revision", type=int, required=True)
@@ -113,13 +122,25 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
                 return with_blocker(context, root, report, language, skill)
             return {"site": None, "setup": {"state": "missing", "problems": []}, "next_step": "setup", "state": "ok"}
         flowstate.require_for(context, root, site, args.skill)
-        return with_blocker(context, root, flowstate.derive(context, root, site), language, skill)
+        report = flowstate.derive(context, root, site)
+        known = flowstate.knowledge_load(root, site)
+        report["knowledge"] = [fact["text"] for fact in known["facts"]]
+        report["direction"] = known["direction"]["choice"] if known["direction"] else None
+        return with_blocker(context, root, report, language, skill)
     site = site_id(context, root, args.site)
     if args.command == "brief-save":
         document = _read_json(args.file)
         return flowstate.brief_save(root, site, document)
     if args.command == "brief-confirm":
         return flowstate.brief_confirm(root, site, args.statement)
+    if args.command == "directions-check":
+        return flowstate.directions_check(context, root, site)
+    if args.command == "direction-choose":
+        return flowstate.direction_choose(root, site, args.choice, args.statement)
+    if args.command == "knowledge-add":
+        return flowstate.knowledge_add(root, site, args.text, args.statement)
+    if args.command == "knowledge-remove":
+        return flowstate.knowledge_remove(root, site, args.text, args.statement)
     if args.command == "design-new":
         return flowstate.design_new(context, root, site, args.feedback)
     if args.command == "design-register":

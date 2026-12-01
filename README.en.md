@@ -67,7 +67,7 @@ Clarifies purpose, audience, offer, tone and colours with you before anything is
 
 ### :design
 
-Shows at least two start page drafts, improves them with your feedback and records your approval.
+Shows three directions to choose from, works one out into a start page draft, improves it with your feedback and records your approval.
 
 📖 [:design – More](docs/en/skills/design.md)
 

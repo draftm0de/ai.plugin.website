@@ -68,7 +68,7 @@ def page_b(extra="", lang="de", primary="#2f6f5e"):
 
 
 def write_variants(root, revision, a=None, b=None, names=("A", "B")):
-    folder = root / ".project/sites" / SITE / "design" / f"r{revision:03d}"
+    folder = root / ".drafts" / SITE / "designs" / f"r{revision:03d}"
     folder.mkdir(parents=True, exist_ok=True)
     pages = {"A": a if a is not None else page_a(), "B": b if b is not None else page_b()}
     for name in names:
@@ -80,6 +80,7 @@ def confirmed_project(domain="demo-a.com"):
     root = project(domain)
     flowstate.brief_save(root, SITE, brief())
     flowstate.brief_confirm(root, SITE, "Ja, das Briefing passt so.")
+    flowstate.direction_choose(root, SITE, "Richtung A: großes Foto, fette Überschrift, viel Weißraum", "Wir nehmen Richtung A.")
     return root
 
 

@@ -426,7 +426,7 @@ Test: tests/contracts/test_guided_flow_contract.py
 ## R31: brief
 
 Status: confirmed
-Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/sites/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage.
+Acceptance: `brief` erarbeitet Zweck, Zielgruppe, Angebot, Botschaft, gewünschte Handlung, Tonalität, Sprache der Website (getrennt von der Bedienersprache), Materialien, gestalterische Richtung und Farbpalette (Vorschläge mit Begründung, gewählte Palette gespeichert), nutzt Bekanntes, unterstützt mehrere Feedbackrunden und speichert das Briefing im Websiteprojekt (`.project/sites/<site-id>/brief.json`, strenges Format, Feldstatus bestätigt/vorgeschlagen/offen, jede Revision erhalten). Designvarianten entstehen erst nach ausdrücklicher Bestätigung der Grundlage. Gemerktes Projektwissen (R44) wird genutzt und nicht erneut erfragt.
 Source: skills/brief/SKILL.md
 Source: skills/brief/references/brief.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -435,7 +435,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` erzeugt aus dem bestätigten Briefing mindestens zwei klar unterschiedliche Startseiten-Prototypen (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.project/sites/<site-id>/design/rNNN/` außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit Textentwürfen statt Lorem ipsum; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzliche Schreibpfade sind nicht freigegeben.
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -455,7 +455,7 @@ Test: tests/integration/compat/test_compat_fixture.py
 ## R36: Zustandsordner je Site
 
 Status: confirmed
-Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Entwürfe, Ablaufstand, Arbeitsliste), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site ergänzt `setup` das Fehlende (R40). Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `optimize` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
+Acceptance: Alles, was das Plugin je Website als Arbeitsstand führt (Briefing mit Verlauf, Projektwissen, Ablaufstand, Arbeitsliste; Entwürfe siehe R42), liegt unter `.project/sites/<site-id>/`. `setup create|adopt` legt den Ordner mit leerer `optimize.json` an, überschreibt eine vorhandene Datei nie und führt sie nicht als erzeugte Datei im Besitzprotokoll; bei einer schon eingerichteten Site ergänzt `setup` das Fehlende (R40). Solange der frühere Ordner `.project/website/` vorhanden ist, stoppen Gate, Standortwahl, Ablauf, `setup`, `preview` und `optimize` mit der fertigen Meldung, ohne etwas zu lesen, zu schreiben oder zu verschieben; die Person zieht selbst um. Dateien früherer Versionen unter `.project/reports/` werden nicht gelesen, übernommen oder gelöscht und stoppen nichts.
 Source: skills/_shared/scripts/site_common/project_layout.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/setup/scripts/static_setup.py
@@ -505,6 +505,42 @@ Source: skills/_shared/scripts/website_messages.py
 Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_report_text.py
 Test: tests/contracts/test_style_contract.py
+
+## R42: Ablage der Entwürfe
+
+Status: confirmed
+Acceptance: `.project/` enthält nur Projektwissen. Entwürfe liegen unter `.drafts/<site-id>/designs/` (Richtungen in `directions/`, Revisionen in `rNNN/`). `.drafts/` ist von Git ausgeschlossen: Der Ablauf legt dafür beim ersten Schreiben `.drafts/.gitignore` an, ändert keine vorhandene Ignore-Datei der Person und überschreibt eine vorhandene `.drafts/.gitignore` nicht. Gelöschte Entwürfe sind kein Schaden: fehlt der Ordner einer Revision ganz, wird neu entworfen (eine noch nicht gebaute Freigabe ist dann nicht umsetzbar), eine bereits gebaute Umsetzung bleibt abgeschlossen; eine einzelne fehlende oder geänderte Datei einer vorhandenen Revision bleibt ein Schaden. Solange ein früherer Ordner `.project/sites/<site-id>/design/` vorhanden ist, stoppen Gate und Ablauf mit der fertigen Meldung, ohne etwas zu lesen, zu verschieben oder zu löschen.
+Source: skills/_shared/scripts/site_common/project_layout.py
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/integration/compat/test_compat_fixture.py
+
+## R43: Drei Richtungen vor der Ausarbeitung
+
+Status: confirmed
+Acceptance: Vor der ersten Ausarbeitung zeigt `design` genau drei Richtungen, jeweils nur den oberen Teil der Startseite (Schrift, Farbe, Aufbau, Bildstil), nebeneinander. Die Person wählt eine oder mischt sie; nennt sie selbst ein Vorbild, entfallen die drei Richtungen. Die Wahl wird nur mit der Aussage der Person und als Beschreibung gespeichert, die ohne die Entwürfe verständlich bleibt; ohne gespeicherte Wahl beginnt keine Revision. Eine Richtung ist weder Revision noch Freigabe.
+Source: skills/design/SKILL.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/contracts/test_guided_flow_contract.py
+
+## R44: Projektwissen aus Änderungswünschen
+
+Status: confirmed
+Acceptance: Verlangt die Person eine Änderung, die eine grundsätzliche Annahme sein kann (etwa „ohne ‚Mein Team‘“), fragt das Plugin, ob das generell gilt. Nur nach einem Ja wird die Angabe mit den Worten der Person je Website unter `.project/sites/<site-id>/knowledge.json` gespeichert; `brief` und `design` nutzen sie danach und schlagen nichts Gegenteiliges vor. Sie lässt sich auf Wunsch wieder entfernen. Eine beschädigte Datei stoppt und wird nicht ersetzt.
+Source: skills/design/SKILL.md
+Source: skills/brief/SKILL.md
+Source: skills/_shared/scripts/site_common/flowstate.py
+Test: tests/integration/flow/test_design_drafts.py
+Test: tests/contracts/test_guided_flow_contract.py
+
+## R45: Gestaltungsregeln und Selbstprüfung
+
+Status: confirmed
+Acceptance: `design` folgt festen Gestaltungsregeln gegen austauschbaren Standardlook (klare Schrifthierarchie, großzügige gleichmäßige Abstände, wenige Farben mit einer Akzentfarbe, wechselnder Seitenaufbau, ein starker Einstieg). Bevor die Person einen Entwurf sieht, öffnet `design` jede Seite mit dem Browserwerkzeug des Hosts in Desktop- und Handybreite, sieht sich Screenshots an und bessert Mängel nach. Ohne Browser sagt es, dass nicht angesehen wurde, und behauptet keine Prüfung. Entwürfe bleiben statisch ohne Skripte, externe Dateien und Web-Schriften. Das Modellverhalten selbst ist nicht belegt (NOT RUN).
+Source: skills/design/SKILL.md
+Source: skills/design/references/rules.md
+Test: tests/contracts/test_guided_flow_contract.py
 
 ## Bekannte Einschränkung: edit und setup
 

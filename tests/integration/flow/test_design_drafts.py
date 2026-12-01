@@ -1,0 +1,169 @@
+"""R42-R44: where drafts live, the three directions before a design, and what is remembered about a website.
+Fictional projects; structural behaviour only, no statement about design quality."""
+import json
+import shutil
+import subprocess
+import unittest
+
+from tests.support import flow_helpers as f
+from tests.support.context import CONTEXT
+from site_common import flowstate
+from site_common.project_layout import require_current_layout
+from messages_base import Failure
+
+SITE = f.SITE
+
+
+def status(root):
+    return flowstate.derive(CONTEXT, root, SITE)
+
+
+def undecided_project():
+    root = f.project()
+    flowstate.brief_save(root, SITE, f.brief())
+    flowstate.brief_confirm(root, SITE, "Ja, das Briefing passt so.")
+    return root
+
+
+def drafts(root):
+    return root / ".drafts" / SITE / "designs"
+
+
+def write_directions(root, names=("A", "B", "C")):
+    folder = drafts(root) / "directions"
+    for name in names:
+        page = f.page_a() if name != "B" else f.page_b()
+        (folder / f"{name}.html").write_text(page + f"<!-- {name} -->", encoding="utf-8")
+    return folder
+
+
+class DraftsPlaceTests(unittest.TestCase):
+    def test_drafts_lie_outside_the_knowledge_folder_and_outside_git(self):
+        root = f.with_variants()
+        self.assertTrue((drafts(root) / "r001" / "A.html").is_file())
+        self.assertFalse((root / ".project/sites" / SITE / "design").exists())
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        listed = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "-uall"], capture_output=True, text=True, check=True).stdout
+        self.assertNotIn(".drafts", listed)
+
+    def test_an_existing_ignore_file_of_the_drafts_is_kept(self):
+        root = undecided_project()
+        (root / ".drafts").mkdir()
+        (root / ".drafts/.gitignore").write_text("own\n")
+        flowstate.directions_check(CONTEXT, root, SITE)
+        self.assertEqual((root / ".drafts/.gitignore").read_text(), "own\n")
+
+    def test_the_earlier_design_folder_stops_and_nothing_is_moved(self):
+        root = f.confirmed_project()
+        earlier = root / ".project/sites" / SITE / "design" / "r001"
+        earlier.mkdir(parents=True)
+        (earlier / "A.html").write_text("old")
+        with self.assertRaises(Failure) as stop:
+            require_current_layout(root)
+        self.assertEqual(stop.exception.code, "PROJECT_EARLIER_DESIGNS")
+        code, out = f.cli(root, "status", "--site", SITE, "--language", "de")
+        self.assertEqual(code, 1, out)
+        self.assertEqual((earlier / "A.html").read_text(), "old")
+        self.assertFalse((root / ".drafts").exists())
+
+    def test_deleted_drafts_are_not_damage(self):
+        root = f.with_variants()
+        shutil.rmtree(root / ".drafts")
+        derived = status(root)
+        self.assertEqual((derived["design"]["state"], derived["next_step"]), ("missing", "design"))
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["revision"], 2)
+
+    def test_an_approval_without_its_drafts_cannot_be_built(self):
+        root = f.approved_project()
+        shutil.rmtree(root / ".drafts")
+        self.assertEqual(status(root)["next_step"], "design")
+        with self.assertRaises(Failure) as stop:
+            flowstate.implement_start(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "APPROVAL_INVALID")
+
+    def test_a_built_design_stays_finished_without_its_drafts(self):
+        root = f.approved_project()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        folder = f.edit_session(self, root)
+        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        shutil.rmtree(root / ".drafts")
+        derived = status(root)
+        self.assertEqual((derived["design"]["state"], derived["implementation"]["state"]), ("approved", "done"))
+
+    def test_one_missing_file_of_a_present_revision_is_still_damage(self):
+        root = f.with_variants()
+        (drafts(root) / "r001" / "B.html").unlink()
+        self.assertEqual(status(root)["design"]["state"], "damaged")
+
+
+class DirectionTests(unittest.TestCase):
+    def test_no_design_before_a_direction_is_chosen(self):
+        root = undecided_project()
+        with self.assertRaises(Failure) as stop:
+            flowstate.design_new(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "DIRECTION_NEEDED")
+
+    def test_exactly_three_directions_are_checked_and_compared(self):
+        root = undecided_project()
+        self.assertEqual(flowstate.directions_check(CONTEXT, root, SITE)["state"], "created")
+        write_directions(root, names=("A", "B"))
+        with self.assertRaises(Failure) as two:
+            flowstate.directions_check(CONTEXT, root, SITE)
+        self.assertEqual(two.exception.code, "DIRECTIONS_COUNT")
+        write_directions(root)
+        result = flowstate.directions_check(CONTEXT, root, SITE)
+        self.assertEqual((result["state"], result["directions"]), ("checked", ["A", "B", "C"]))
+        self.assertIn('src="C.html"', (root / result["comparison"]).read_text())
+        self.assertEqual(status(root)["design"]["state"], "missing")      # directions are never a revision
+
+    def test_directions_follow_the_prototype_rules_and_differ(self):
+        root = undecided_project()
+        flowstate.directions_check(CONTEXT, root, SITE)
+        folder = write_directions(root)
+        (folder / "B.html").write_bytes((folder / "A.html").read_bytes())
+        (folder / "C.html").write_text(f.page_a(extra="<script></script>"))
+        with self.assertRaises(Failure) as rejected:
+            flowstate.directions_check(CONTEXT, root, SITE)
+        self.assertEqual(rejected.exception.code, "DESIGN_REJECTED")
+        self.assertIn("same file", rejected.exception.facts["detail"])
+        self.assertIn("<script>", rejected.exception.facts["detail"])
+        self.assertFalse((folder / "index.html").exists())
+
+    def test_the_choice_needs_the_persons_words_and_reaches_the_design(self):
+        root = undecided_project()
+        with self.assertRaises(Failure):
+            flowstate.direction_choose(root, SITE, "Layout von A", "")
+        flowstate.direction_choose(root, SITE, "Layout von A, Schrift von C", "Nimm das Layout von A mit der Schrift von C.")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["direction"], "Layout von A, Schrift von C")
+
+
+class KnowledgeTests(unittest.TestCase):
+    def test_a_confirmed_fact_is_kept_and_reported_to_later_work(self):
+        root = f.confirmed_project()
+        flowstate.knowledge_add(root, SITE, "Es gibt kein Team.", "Ja, ich habe grundsätzlich kein Team.")
+        self.assertEqual(flowstate.knowledge_add(root, SITE, "Es gibt kein Team.", "ja")["state"], "unchanged")
+        self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["knowledge"], ["Es gibt kein Team."])
+        code, out = f.cli(root, "status", "--site", SITE)
+        self.assertEqual((code, json.loads(out)["knowledge"]), (0, ["Es gibt kein Team."]), out)
+        self.assertEqual(flowstate.knowledge_remove(root, SITE, "Es gibt kein Team.", "Doch, jetzt schon.")["facts"], [])
+
+    def test_nothing_is_remembered_without_the_persons_words(self):
+        root = f.confirmed_project()
+        before = (root / ".project/sites" / SITE / "knowledge.json").read_bytes()
+        with self.assertRaises(Failure) as stop:
+            flowstate.knowledge_add(root, SITE, "Es gibt kein Team.", " ")
+        self.assertEqual(stop.exception.code, "STATEMENT_NEEDED")
+        self.assertEqual((root / ".project/sites" / SITE / "knowledge.json").read_bytes(), before)
+
+    def test_a_damaged_file_stops_and_is_not_replaced(self):
+        root = f.confirmed_project()
+        path = root / ".project/sites" / SITE / "knowledge.json"
+        path.write_text('{"schema_version": 2}')
+        with self.assertRaises(Failure) as stop:
+            flowstate.knowledge_add(root, SITE, "x", "ja")
+        self.assertEqual(stop.exception.code, "KNOWLEDGE_UNREADABLE")
+        self.assertEqual(path.read_text(), '{"schema_version": 2}')
+
+
+if __name__ == "__main__":
+    unittest.main()

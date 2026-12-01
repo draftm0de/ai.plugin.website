@@ -2,6 +2,8 @@
 
 State: `.project/sites/<site-id>/brief.json` (current), `brief-history/rNNN.json` (every saved revision, kept), `flow.json` (record). Written only by `flow.py`.
 
+`flow.py status` also reports `knowledge`: facts the person confirmed for good (`.project/sites/<site-id>/knowledge.json`). Use them, never propose the opposite and never ask for them again. When a change request may be generally true, ask whether it is and only after a yes save it with `flow.py knowledge-add --text "<fact>" --statement "<their words>"`.
+
 ## Format (schema_version 1, strict; unknown keys are refused)
 ```
 {"schema_version": 1,

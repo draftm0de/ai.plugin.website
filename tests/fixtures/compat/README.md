@@ -15,6 +15,9 @@ The confirmed change of the project data format made two parts of the stored pro
 under `.project/reports/` were replaced by `.project/sites/atelier-beispiel/optimize.json`, converted once from the
 stored work list with the same findings and decisions. That one file was therefore not written by the commit above.
 
+With R42 the design revisions moved on purpose from `.project/sites/atelier-beispiel/design/` to
+`.drafts/atelier-beispiel/designs/`; the files are byte-identical.
+
 ## How it was produced
 
 Only the plugin's own command lines, in an isolated temporary folder with its own `HOME`, `TMPDIR` and

@@ -6,26 +6,27 @@
 
 ## Beschreibung
 
-Entwickelt aus dem bestätigten Briefing Prototypen der Startseite und verbessert sie mit deinem Feedback, bis du einen freigibst. Du siehst Richtungen nebeneinander, ohne dass sich deine Website ändert.
+Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst drei Richtungen zur Auswahl, dann eine davon ausgearbeitet und mit deinem Feedback verbessert, bis du sie freigibst. Deine Website ändert sich dabei nicht.
 
 ## Ablauf
 
 Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetzung sind eine fertig eingerichtete Site und ein bestätigtes Briefing ([`brief`](brief.md)).
 
-1. Der Assistent legt eine neue Revision an und schreibt mindestens zwei deutlich verschiedene Varianten (`A.html`, `B.html`, …).
-2. Er zeigt dir eine Vergleichsseite mit den Varianten nebeneinander und fragt, welche Richtung dir gefällt und was sich ändern soll.
-3. Aus deinem Feedback entsteht eine neue Revision. Das wiederholt sich.
-4. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante B bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau den Inhalt der jetzigen Startseite ersetzt.
-5. Die Umsetzung macht [`start`](start.md), ohne noch einmal zu fragen.
+1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den oberen Teil der Startseite. Du wählst eine oder mischst sie. Nennst du selbst ein Vorbild, entfällt dieser Schritt.
+2. Er arbeitet die gewählte Richtung zu einem Entwurf aus. Weitere Varianten gibt es auf Wunsch.
+3. Bevor du etwas siehst, öffnet er die Seiten in Desktop- und Handybreite und bessert nach. Ohne Browser sagt er das.
+4. Aus deinem Feedback entsteht eine neue Revision. Klingt eine Änderung grundsätzlich („ohne ‚Mein Team‘“), fragt er, ob das generell gilt, und merkt es sich nur nach deinem Ja.
+5. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante A bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau den Inhalt der jetzigen Startseite ersetzt.
+6. Die Umsetzung macht [`start`](start.md), ohne noch einmal zu fragen.
 
 ### Was eine Variante sein muss
 
 - Eine vollständige Startseite in einer HTML-Datei in der Sprache der Website, mit der bestätigten Hauptfarbe und genau einer Hauptüberschrift.
-- Deutlich anderer Aufbau als die anderen Varianten. Ein Farbwechsel ist keine zweite Richtung.
+- Gibt es mehrere Varianten, unterscheiden sie sich deutlich im Aufbau. Ein Farbwechsel ist keine zweite Variante.
 - Echte Textentwürfe, kein Blindtext.
 - Keine erfundenen Fakten. Preise, Zahlen, Jahre oder Auszeichnungen stehen nur als gekennzeichnete offene Angaben da. Diese Prüfung findet Muster und beweist nicht, dass nichts erfunden ist.
 
-„Variante B gefällt mir besser“ ist Feedback, keine Freigabe. Eine neuere Revision macht eine ältere Freigabe veraltet.
+„Variante A gefällt mir“ ist Feedback, keine Freigabe. Eine neuere Revision macht eine ältere Freigabe veraltet.
 
 ### Ansehen
 
@@ -37,10 +38,10 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 > **Du:** `/website-manager:design` Zeig mir Entwürfe für die Startseite von demo.example.
 >
-> **Assistent:** Ich habe zwei Richtungen: A mit großem Einstiegsbild, B mit Leistungsliste. Welche gefällt dir eher, und was würdest du ändern?
+> **Assistent:** Ich habe drei Richtungen: A mit großem Einstiegsbild, B mit Leistungsliste, C ruhig und textbetont. Welche gefällt dir, oder soll ich mischen?
 
 ## Liest und schreibt
 
-- **Liest:** das bestätigte Briefing und den Ablaufstand.
-- **Schreibt:** `.project/sites/<site-id>/design/rNNN/` (Varianten, Vergleichsseite, Prüfwerte, Feedback) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
+- **Liest:** das bestätigte Briefing, das gemerkte Projektwissen und den Ablaufstand.
+- **Schreibt:** `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.
