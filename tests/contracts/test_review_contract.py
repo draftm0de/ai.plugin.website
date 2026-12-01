@@ -154,7 +154,7 @@ class SkillTextTests(unittest.TestCase):
                        "it alone starts or reuses a server",
                        "add `--screenreader` only when the person asked", "ends with how to ask review for it",
                        "colour scheme set to `light`, once set to `dark`", "never report the other one as seen",
-                       "it keeps itself in the tab", "never the whole text again", "eval(sessionStorage.getItem('wm-focus'))"):
+                       "it keeps itself in the tab", "never read a session transcript, a host log or any file of the host", "never the whole text again", "eval(sessionStorage.getItem('wm-focus'))"):
             self.assertIn(needle, TEXT, needle)
         self.assertIn("prefers-color-scheme: dark", (SKILL / "resources/collect.js").read_text(encoding="utf-8"))
         for name in ("collect.js", "focus.js"):
