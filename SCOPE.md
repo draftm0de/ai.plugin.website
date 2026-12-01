@@ -486,6 +486,16 @@ Source: skills/optimize/SKILL.md
 Test: tests/integration/optimize/test_browser.py
 Test: tests/contracts/test_optimize_contract.py
 
+## R46: optimize – Textprüfung
+
+Status: confirmed
+Acceptance: Bei jedem Audit liest `optimize` alle Texte, die Besucher oder Suchergebnisse zeigen, und misst sie am Ton und an der Sprache aus dem Briefing und den Markenregeln, ohne diese an den anderen Seiten. Gesucht werden Brüche im Ton (auch „du“ neben „Sie“), unverständliche Sätze, Widersprüche und Schreib- oder Grammatikfehler. Vorgeschlagen wird nur, was klar falsch ist, nie eine Umformulierung nach Geschmack; Gelistetes und Abgelehntes wird nicht erneut vorgeschlagen. Was auffällt, ist eine redaktionelle Empfehlung, die die Person entscheidet; Fehlendes oder Widersprüchliches wird erfragt, nie erfunden. Ob Angaben wahr sind, wird nicht beurteilt. Impressum, Datenschutz und Rechtsfragen werden weder geprüft noch als Aufgabe genannt. Der Bericht sagt nur dann, dass die Texte gelesen wurden, wenn das Laufergebnis es trägt (`--editorial`, auch mit leerer Liste); sonst sagt er, dass sie diesmal nicht gelesen wurden.
+Source: skills/optimize/SKILL.md
+Source: skills/optimize/scripts/audit.py
+Source: skills/optimize/scripts/run_report.py
+Test: tests/integration/optimize/test_report_text.py
+Test: tests/contracts/test_optimize_contract.py
+
 ## R40: setup – Fehlendes ergänzen
 
 Status: confirmed

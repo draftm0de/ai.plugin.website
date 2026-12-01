@@ -73,6 +73,21 @@ class Report(h.AuditCase):
         self.decide([f["id"] for f in state["findings"]], "deferred")
         self.assertNotIn("Shall we go through", run_report.render("en", self.state(), [run], None, "website-manager"))
 
+    def test_the_report_says_the_texts_were_read_only_when_the_audit_got_the_list(self):
+        empty = self.tmp / "editorial.json"
+        empty.write_text("[]")
+        run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(empty))
+        text = self.cli("report", "--run", str(run), "--language", "de")[1]
+        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Mir ist nichts aufgefallen.", text)
+        self.assertNotRegex(text, "Impressum|Datenschutz")
+        run = self.save("plain.json", "audit", "--npm", str(self.npm))
+        text = self.cli("report", "--run", str(run), "--language", "de")[1]
+        self.assertIn("Deine Texte habe ich diesmal nicht gelesen.", text)
+        self.assertNotIn("Texte habe ich gelesen", text)
+        self.assertNotRegex(self.cli("report", "--run", str(run))[1], "(?i)legal|privacy")
+        done = run_report.render("de", self.state(), [dict(json.loads(run.read_text()), rechecked=["ED-001"])], None, "website-manager")
+        self.assertNotIn("nicht gelesen", done)
+
     def test_while_only_a_fact_is_missing_the_report_asks_for_it_and_only_once(self):
         run = self.audit()
         state = self.state()

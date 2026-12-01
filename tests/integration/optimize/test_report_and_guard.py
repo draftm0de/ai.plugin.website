@@ -155,8 +155,9 @@ class FindingClasses(h.AuditCase):
                 (self.site / "src" / "BREAK").write_text("")
             r = self.audit(minutes=ord(mode[0]))
             points = " ".join(r["manual_checks"])
-            for point in ("contrast of text on images", "keyboard use", "screen reader reading", "whether your texts are correct", "legal pages"):
+            for point in ("contrast of text on images", "keyboard use", "screen reader reading", "whether your texts are correct"):
                 self.assertIn(point, points, (mode, point))
+            self.assertNotRegex(points, r"(?i)legal|imprint|privacy")
             self.assertIn("No Lighthouse", r["limits"])
 
     def test_proposals_promise_no_ranking(self):

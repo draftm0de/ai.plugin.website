@@ -47,7 +47,7 @@ CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
 SECRET_RE = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_]*)\s*[=:]\s*\S+")
 MANUAL = ("contrast of text on images and gradients", "whether keyboard use and zoom also feel right to a person (their automatic checks are done by optimize, not by the person)", "a screen reader reading the page aloud",
-          "whether your texts are correct (read them once)", "hero-image alt decisions", "legal pages (imprint, privacy): only the owner can do these",
+          "whether your texts are correct (read them once)", "hero-image alt decisions",
           "redirects, HTTPS/HSTS, headers and the 404 status at the live server (not tested here; the site's requirement note is <site>/rules/serving.md where present)", "Search Console / Bing Webmaster registration, DNS")
 NOT_COVERED = ("No Lighthouse run, no live crawling, no ranking or traffic measurement, no GEO criteria (not implemented). "
                "The check scripts are static checks of the built HTML/CSS; contrast, keyboard, zoom and names count only where the browser really showed the page; "
@@ -319,6 +319,8 @@ def _commit(root, component, run, sha0, *, now, proposals, editorial, applied, m
               "prerequisites": [str(p) for p in run["prereq"]], "output": step_output(run),
               "pages": sorted(pages), "browser_checks": list(browser.CHECKS), "on_request": list(browser.ON_REQUEST),
               "manual_checks": list(MANUAL), "limits": NOT_COVERED}
+    if editorial is not None:
+        result["texts_read"] = True                  # the texts were read and what was noticed (maybe nothing) was passed (R46)
     if applied:
         result["rechecked"] = list(applied)          # the run after an implementation
     if applied_info:

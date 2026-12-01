@@ -79,6 +79,8 @@ FACT = {
 
 TEXT = {
     "en": {
+        "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I noticed nothing.",
+        "unread": "I did not read your texts this time.",
         "head": "**Your website was checked. {verdict}**",
         "fine": "Everything is fine.", "one": "One point is still open.", "many": "{n} points are still open.",
         "errors": "There are faults that should be fixed.", "incomplete": "The check did not run completely, so the result does not count yet.",
@@ -87,11 +89,13 @@ TEXT = {
         "new": "new", "approved": "agreed, not finished yet", "where": "{what} ({page})", "draft": "My suggestion: \u201c{text}\u201d",
         "no_browser": "I did not look at your pages in the browser this time.",
         "go_one": "**Shall we go through the open point?**", "go_many": "**Shall we go through the open points?**",
-        "manual": ("**Please check yourself**", "whether your texts are correct", "whether legal notice and privacy statement are there",
+        "manual": ("**Please check yourself**", "whether your texts are correct",
                    "whether text on pictures is readable, picture descriptions fit and the site feels good to use",
                    "after publishing: whether the site can be reached and is registered with Google and Bing"),
     },
     "de": {
+        "texts": "Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler.", "nothing": " Mir ist nichts aufgefallen.",
+        "unread": "Deine Texte habe ich diesmal nicht gelesen.",
         "head": "**Deine Website wurde gepr\u00fcft. {verdict}**",
         "fine": "Es ist alles in Ordnung.", "one": "Ein Punkt ist noch offen.", "many": "{n} Punkte sind noch offen.",
         "errors": "Es gibt Fehler, die behoben werden sollten.", "incomplete": "Die Pr\u00fcfung ist nicht vollst\u00e4ndig gelaufen, das Ergebnis z\u00e4hlt noch nicht.",
@@ -100,7 +104,7 @@ TEXT = {
         "new": "neu", "approved": "zugesagt, noch nicht fertig", "where": "{what} ({page})", "draft": "Mein Vorschlag: \u201e{text}\u201c",
         "no_browser": "Im Browser habe ich deine Seiten diesmal nicht angesehen.",
         "go_one": "**Wollen wir den offenen Punkt durchgehen?**", "go_many": "**Wollen wir die offenen Punkte durchgehen?**",
-        "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen", "ob Impressum und Datenschutz vorhanden sind",
+        "manual": ("**Bitte selbst pr\u00fcfen**", "ob deine Texte stimmen",
                    "ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt",
                    "nach dem Ver\u00f6ffentlichen: ob die Seite erreichbar ist und bei Google und Bing angemeldet ist"),
     },
@@ -163,6 +167,11 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
     rejected = len(findings) - len(now) - len(later)
     if rejected:
         blocks.append(t["rejected"].format(n=rejected))
+    rechecked = any(run.get("rechecked") for run in runs)
+    if any(run.get("texts_read") for run in runs):             # never claimed unless the run says so (R46)
+        blocks.append(t["texts"] + ("" if any(f["family"] == "editorial" for f in findings) else t["nothing"]))
+    elif not rechecked:
+        blocks.append(t["unread"])
     blocks.append(browser_run["summary"] if browser_run else t["no_browser"])
     head, *points = t["manual"]
     blocks.append("\n".join([head, *(f"- {p}" for p in points)]))
@@ -170,7 +179,7 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(website_messages.screenreader_hint(language, plugin, state["site"]))
     # the answer ends here and the choice comes in the next one; not again right after implementing
     undecided = [f for f in findings if f["status"] == "proposed"]
-    if undecided and not any(run.get("rechecked") for run in runs):
+    if undecided and not rechecked:
         if all(f["criterion"] in FACT for f in undecided):
             blocks += dict.fromkeys(FACT[f["criterion"]][0 if code == "de" else 1] for f in undecided)
         else:
