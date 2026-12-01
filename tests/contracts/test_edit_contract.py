@@ -108,11 +108,13 @@ class SkillTextTests(unittest.TestCase):
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/edit.py")',
                                  'Bash(test -f "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py")',
+                                 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" *)',
+                                 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py")',
                                  'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'])
         for tool in tools:
             self.assertNotRegex(tool, r"python3 \*|python3:\*|Bash\(\*\)|Bash\(sh|Bash\(bash|Bash\(npm|Bash\(git|Bash\(cd|Bash\(rm")
         calls = re.findall(r'(?m)^python3 -B "\$\{CLAUDE_SKILL_DIR\}/((?:\.\./(?:preview|_shared)/)?scripts/\w+\.py)" (\S+)', TEXT)
-        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "scripts/edit.py", "../preview/scripts/control.py", "../_shared/scripts/messages_base.py"})   # every call is covered by exactly one pattern
+        self.assertEqual({c[0] for c in calls}, {"../_shared/scripts/gate.py", "scripts/edit.py", "../preview/scripts/control.py", "../_shared/scripts/messages_base.py", "../_shared/scripts/image_assets.py"})   # every call is covered by exactly one pattern
         python_patterns = [t for t in tools if t.startswith("Bash(python3")]
         for script, _ in calls:
             covering = [t for t in python_patterns if f'"${{CLAUDE_SKILL_DIR}}/{script}" *)' in t]
@@ -121,7 +123,7 @@ class SkillTextTests(unittest.TestCase):
             self.assertTrue(any(f"/{script}\"" in pattern for script, _ in calls), pattern)
         for script in ("scripts/edit.py", "../preview/scripts/control.py"):
             self.assertIn(f'test -f "${{CLAUDE_SKILL_DIR}}/{script}"', TEXT)
-        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 4)
+        self.assertEqual(len(re.findall(r"python3 -B", self.front())), 5)
 
     def test_every_call_form_writes_the_script_path_as_one_quoted_argument_with_python3_dash_B(self):
         for line in TEXT.splitlines():
@@ -166,7 +168,7 @@ class SkillTextTests(unittest.TestCase):
     def test_skill_never_installs_and_does_not_offer_planned_functions(self):
         self.assertIn("Never run `npm install` or `npm ci`", TEXT)
         status = TEXT.split("> **Script location")[0]
-        self.assertIn("**Not available (do not offer, do not work around):** blog, other page types, new sites", status)
+        self.assertIn("**Not available (do not offer, do not work around):** blog, new pages, changes of layout or design", status)
         for word in ("PLANNED", "not implemented yet", "CLAUDE_PLUGIN_ROOT", "contracts/", "unittest", "tests/edit"):
             self.assertNotIn(word, TEXT, word)
 

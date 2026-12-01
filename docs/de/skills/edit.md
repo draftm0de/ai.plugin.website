@@ -6,7 +6,7 @@
 
 ## Beschreibung
 
-Ändert die Startseite einer eingerichteten Website auf einen konkreten Auftrag: die erste Fassung gestalten oder einen benannten Text oder Abschnitt ändern. Nur `src/pages/index.astro` wird geschrieben. Andere Seiten, Blog, neue Sites und Veröffentlichung sind nicht verfügbar.
+Ändert Texte, Abschnitte und Bilder auf einen konkreten Auftrag: auf der Startseite (`src/pages/index.astro`) und auf allen Seiten, die [`implement`](implement.md) gebaut hat, auch etwa „ein neues Hero-Bild“. Neue Seiten, Layoutänderungen, Blog, neue Sites und Veröffentlichung sind nicht verfügbar.
 
 ## Ablauf
 
@@ -31,7 +31,7 @@ Ein Temp-Ordner (`TMPDIR`) innerhalb von Projekt oder Plugin und symbolische Lin
 
 ### Nicht verfügbar
 
-Blog, weitere Seiten, Formulare, neue Sites (das ist [`setup`](setup.md)), Änderungen an Regeln, Manifest, `package.json` oder Lockfile, Installation, Commit, Veröffentlichung. Ein Auftrag mit einer Befund-ID (zum Beispiel SEO-001) läuft über [`review`](review.md).
+Blog, neue Seiten, Layout- oder Designänderungen (das ist [`design`](design.md)), Formulare, neue Sites (das ist [`setup`](setup.md)), Änderungen an Regeln, Manifest, `package.json` oder Lockfile, Installation, Commit, Veröffentlichung. Ein Auftrag mit einer Befund-ID (zum Beispiel SEO-001) läuft über [`review`](review.md).
 
 ### Grenzen
 
@@ -51,8 +51,8 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 ## Liest und schreibt
 
-- **Liest:** `src/pages/index.astro` und was sie einbindet, die Regeln der Site, `.project/brand/`, `package.json`.
-- **Schreibt:** nur `src/pages/index.astro`; der Build erzeugt `dist/` und `.astro/`.
+- **Liest:** die zu ändernde Seite und was sie einbindet, die Regeln der Site, `.project/brand/`, `package.json`.
+- **Schreibt:** je Auftrag genau eine Seite, Vorlage oder Komponente; ein neues Bild als neue Datei nach `public/design/` (das alte bleibt); der Build erzeugt `dist/` und `.astro/`.
 - **Außerhalb von Projekt und Plugin:** die Sicherung mit dem unveränderten Original unter `<TMPDIR>/website-manager/`. Sie wird nur nach vollständigem Erfolg entfernt, sonst bleibt sie und wird genannt.
 - **Für die Sichtprüfung:** startet [`preview`](preview.md) den Server und trägt sich in `.claude/launch.json` ein; der Assistent sagt es.
 - **Nie:** Berichte, Regeln, Manifest, Besitzprotokoll, Installation, Commit.

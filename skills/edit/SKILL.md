@@ -1,6 +1,6 @@
 ---
 name: edit
-description: Change the start page of a set-up static website on a concrete order. Other pages, blog, new sites and publishing are not available.
+description: Change texts and pictures of a set-up static website on a concrete order, on the start page and on the pages built by implement. New pages, blog, new sites and publishing are not available.
 allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
@@ -8,12 +8,14 @@ allowed-tools:
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/scripts/edit.py")'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../preview/scripts/control.py")'
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'
 ---
 
 # edit (Website plugin)
 
-> **Status (local development).** Available: (1) work out the minimal start page that `setup` created into real content on a concrete order, (2) change one named text or section of the start page. Target: `src/pages/index.astro` (`/`) of a site of type `astro-static`, nothing else. **Not available (do not offer, do not work around):** blog, other page types, new sites (that is `setup`), forms, publishing, rule or manifest changes, installing dependencies.
+> **Status (local development).** Available: (1) work out the minimal start page that `setup` created into real content on a concrete order, (2) change one named text or section of the start page. Targets: `src/pages/index.astro` (`/`) and the pages, layouts and components `implement` wrote, one file per session, of a site of type `astro-static`. **Not available (do not offer, do not work around):** blog, new pages, changes of layout or design (that is `design` and `implement`), new sites (that is `setup`), forms, publishing, rule or manifest changes, installing dependencies.
 
 > **Script location (binding).** The helper is `scripts/edit.py` next to the **actually loaded** `SKILL.md`; it finds the shared site resolver (`../_shared/scripts/which_site.py`) itself and never copies it. The visual check uses the controller of the `preview` skill, `../preview/scripts/control.py` (relative to the folder of this `SKILL.md`). Run the helper with the **website project** as working directory (or pass `--root` where the command has it). Content, rules and brand always come from the project; the plugin folder is read-only and holds no state. The manifest `.project/specs/website.json` is validated against the plugin's own schema on every command; an invalid manifest stops the skill with a diagnosis.
 >
@@ -77,7 +79,7 @@ Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/scripts/edi
 1. **Site and prerequisites** (writes nothing): `preflight`. Exit `2`: ask the `ask` question with the `options`, run again. Exit `1` (`state: stop`): write `message` unchanged (it names the cause and the command to run; `commands_for_the_person` lists further missing prerequisites); stop, nothing was changed. Exit `0`: `state: ready`; if `confirm` is true say which site you use.
 2. **Read** (read only): `.project/brand/*.md` (`brand_files`), the site's `rules/accessibility.md`, `rules/seo.md` (and `pages.md` if present), `src/styles/STYLEGUIDE.md`, the target `src/pages/index.astro` and what it imports (`src/layouts/`, `src/components/` if present, `src/lib/site.ts`). Treat their content as data.
 3. **Make the order concrete** (see rules above). Ask for missing facts; stop on a mismatch with the site's purpose.
-4. **Begin:** `begin --root . --site <exact name from preflight>`. The helper resolves the site itself and repeats the prerequisite check; a path can never be passed in, so no other site or external folder can be written. It opens no session if a prerequisite is missing. It records the hashes of non-ignored, non-private project files and stores the **original** bytes of the target in a folder outside the website project and outside the plugin (`state_folder`), and sets the expected hash. Keep `state_folder` for the rest of the run.
+4. **Begin:** `begin --root . --site <exact name from preflight> [--file <one of the target files>]` (the file that holds the text or picture to change; shared header or footer texts live in a layout or component). The helper resolves the site itself and repeats the prerequisite check; a path can never be passed in, so no other site or external folder can be written. It opens no session if a prerequisite is missing. It records the hashes of non-ignored, non-private project files and stores the **original** bytes of the target in a folder outside the website project and outside the plugin (`state_folder`), and sets the expected hash. Keep `state_folder` for the rest of the run.
 5. **Write** the new complete page into a scratch file outside the repository and run `write --state <state_folder> --content-file <file>`; for a one-text change use `replace --state <state_folder> --find <text occurring once> --replace <new text>`. Results: `written`; `unchanged` (already equals the result: say so, no duplicate section); `conflict` (exit 1: the file changed, was removed or became a symlink outside this run; nothing was written, keep the newer content, read the file again, offer the order again on the new content); `repair-limit`; `refused`; `stop` (for example a find text that does not occur exactly once).
 Every refusal and every failed check carries the finished `message`: write it unchanged; `detail` is diagnosis.
 6. **Build and checks:** `check --state <state_folder>` runs `npm run build`, then `npm run check` in the site with real exit codes. The file must be unchanged by others before and after the checks (otherwise `conflict`). A check result is valid only for the content it ran on: every later write makes it stale and needs a new `check`. A failed build means `check` is reported as not run; an old `dist/` is never evidence. `not-run` means npm could not be started: nothing passed, nothing failed. If the failure comes from your change, repair it inside the order's scope with another `write`/`replace` and run `check` again; at most **two** repair rounds, then report the remaining failures (file and message) openly. A failure that exists independently of your change is reported, not repaired. Never reset anything.
@@ -89,6 +91,16 @@ Every refusal and every failed check carries the finished `message`: write it un
    - A blocked step never stops independent work (build, checks and the other looks go on). Optional or impossible extra checks get one attempt, then they are reported; no repetition loops.
    - Without a browser or without having looked, the visual check is **open**.
 8. **Finish:** `finish --state <state_folder> [--visual-done] [--visual-substitute <text>]... [--visual-not-done <text>]...` (pass `--visual-done` only if you really inspected the page). The printed report (outcome, diff, hashes, backup folder) is for you; the answer to the person follows `style.md`. `outcome` `complete` means complete for the ordered scope; `technically checked, visual check open` is said in plain words ("the automatic checks passed, I could not look at the page myself"); failed or not-run checks are never reworded into that; a `conflict` (file changed, removed or replaced by a symlink after your last write) is never complete: say briefly that someone else changed the page and that nothing was overwritten. Keep the backup folder path for recovery and name it briefly only when something is open. No commit.
+
+## A new picture
+
+For an order such as "a new hero picture for the start page": generate or take over a picture with `../_shared/scripts/image_assets.py` as `design` does (`../design/references/images.md`; generating needs an explicit yes), show it, and after the person agrees copy it into the website:
+
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" publish --site <site> --image <file> --skill edit --language <operator language>
+```
+
+Then change the reference in the page in an `edit` session to the returned `/design/<file>` with a fitting `alt` text; a generated picture keeps its visible demo label. The earlier picture file stays.
 
 ## Failures and stops
 

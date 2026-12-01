@@ -15,12 +15,13 @@ It does NOT decide what to write; the model does. It provides what the contract 
              folder this run created, and only after a clean, fully checked, visually inspected end
 
 The site is never taken from the caller: the folder comes from the manifest through the resolver, on every command.
-There is no command that creates files: the first scope only edits the start page that setup created.
+There is no command that creates files: `edit` only changes files that exist.
 
 Every command takes `--language <tag>`, the language of messages and questions.
 Exit codes as in the other skills: 0 ok, 1 stopped (JSON with `state`, `code` and the finished `message`; a bad call has its
 message on stderr), 2 a question (resolver ambiguity).
-First scope: the only writable file is src/pages/index.astro of the site. Everything else is refused.
+Writable are the start page src/pages/index.astro and the pages, layouts and components that `implement` wrote into the
+site (R14); one session changes one of them. Everything else is refused.
 """
 import difflib
 import hashlib
@@ -42,11 +43,11 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(SHARED))
 import website_messages
 from messages_base import Failure
-from site_common import project_files
+from site_common import building, flowstate, project_files
 from site_common.context import context_from
 
 SUPPORTED_TYPE = "astro-static"
-ALLOWED = ("src/pages/index.astro",)                       # first scope: the start page only
+ALLOWED = ("src/pages/index.astro",)                       # always writable; built files are added per site
 BINDING_RULES = ("accessibility.md", "seo.md")
 LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
 REPAIR_LIMIT = 2
@@ -97,12 +98,21 @@ def resolver_stop(state, res, kind=Refused):
     return kind(state, text=(res.stderr or res.stdout).strip(), **extra)
 
 
-def safe_target(root: Path, site_rel: str, rel: str) -> Path:
+def allowed_files(root: Path, site: str) -> tuple:
+    """The start page and the pages, layouts and components `implement` recorded for this site; without a readable record
+    only the start page."""
+    record, problem = flowstate.load_record(Path(root), site)
+    built = (record or {}).get("implementation") or {}
+    more = sorted(rel for rel in built.get("files", {}) if rel.endswith(".astro") and building.ALLOWED_RE.match(rel))
+    return ALLOWED if problem else ALLOWED + tuple(rel for rel in more if rel not in ALLOWED)
+
+
+def safe_target(root: Path, site_rel: str, rel: str, allowed: tuple = ALLOWED) -> Path:
     """rel must be on the allow-list; site_rel (from the manifest) must be relative and inside root;
     no component from the root down to the file may be a symlink."""
     clean = Path(rel).as_posix()
-    if Path(rel).is_absolute() or ".." in Path(rel).parts or clean not in ALLOWED:
-        raise Refused("refused", Failure('EDIT_OUTSIDE_SCOPE', path=rel, value=", ".join(ALLOWED)))
+    if Path(rel).is_absolute() or ".." in Path(rel).parts or clean not in allowed:
+        raise Refused("refused", Failure('EDIT_OUTSIDE_SCOPE', path=rel, value=", ".join(allowed)))
     if not site_rel or Path(site_rel).is_absolute() or ".." in Path(site_rel).parts:
         raise Refused("refused", Failure('EDIT_SITE_PATH_INVALID', path=site_rel))
     cur = root
@@ -262,7 +272,7 @@ def bound_target(st, language="en") -> Path:
     site = site_json(res)
     if site["site"] != st["site"] or site["path"] != st["site_path"] or site.get("type") != SUPPORTED_TYPE:
         raise SiteRefused("refused", Failure('EDIT_SITE_CHANGED'))
-    return safe_target(root, site["path"], st["file"])
+    return safe_target(root, site["path"], st["file"], allowed_files(root, st["site"]))
 
 
 def observe(st, language="en"):
@@ -333,7 +343,7 @@ def preflight(args):
     return out(*check_site(args.context, root, site_json(res), args.language))
 
 
-def check_site(context, root: Path, site: dict, language="en"):
+def check_site(context, root: Path, site: dict, language="en", file=ALLOWED[0]):
     """Everything that must hold before the first content change (flow step 4). Writes nothing."""
     base = {"state": "stop", "site": site["site"], "path": site["path"]}
 
@@ -345,9 +355,10 @@ def check_site(context, root: Path, site: dict, language="en"):
     missing = [r for r in BINDING_RULES if r not in site.get("rule_files", [])]
     if missing:
         return stop(Failure('SITE_RULES_MISSING', path=", ".join(str(sd / "rules" / name) for name in missing)))
-    for rel in ALLOWED:
+    allowed = allowed_files(root, site["site"])
+    for rel in (file,):
         try:
-            if read_regular(safe_target(root, site["path"], rel)) is None:
+            if read_regular(safe_target(root, site["path"], rel, allowed)) is None:
                 return stop(Failure('EDIT_PAGE_MISSING', path=str(sd / rel)))
         except Refused as r:
             return stop(r.failure)
@@ -373,7 +384,7 @@ def check_site(context, root: Path, site: dict, language="en"):
     if problems:
         return stop(problems[0][2], missing=[p[0] for p in problems], commands_for_the_person=[p[1] for p in problems])
     return {"state": "ready", "site": site["site"], "title": site["title"], "path": site["path"], "reason": site["reason"],
-            "confirm": site["confirm"], "target": list(ALLOWED), "rules": site["rules"], "rule_files": site["rule_files"],
+            "confirm": site["confirm"], "target": list(allowed), "rules": site["rules"], "rule_files": site["rule_files"],
             "brand_files": site["brand_files"]}, 0
 
 
@@ -387,11 +398,11 @@ def begin(args):
     site = site_json(res)
     if site["site"] != args.site:
         raise Refused("refused", Failure('EDIT_NOT_EXACT_NAME', value=args.site, site=site["site"]))
-    report, code = check_site(args.context, root, site, args.language)      # prerequisites before any writable session
+    rel = Path(args.file).as_posix()
+    report, code = check_site(args.context, root, site, args.language, rel)      # prerequisites before any writable session
     if code != 0:
         return out(report, code)
-    rel = ALLOWED[0]
-    data = read_regular(safe_target(root, site["path"], rel))
+    data = read_regular(safe_target(root, site["path"], rel, allowed_files(root, site["site"])))
     sources = source_snapshot(root)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     check_state_area(args.context, root)              # before anything is created: outside project and plugin, no symlink
@@ -657,6 +668,7 @@ def configure(p):
     s = sub.add_parser("begin")
     s.add_argument("--root", required=True)
     s.add_argument("--site", required=True, help="exact site name as the resolver reports it")
+    s.add_argument("--file", default=ALLOWED[0], help="one of the `target` files preflight reports")
     for name in ("write", "replace", "check", "diff", "finish"):
         s = sub.add_parser(name)
         s.add_argument("--state", required=True)

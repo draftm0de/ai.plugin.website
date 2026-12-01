@@ -41,7 +41,7 @@ Willst du zuerst nur sehen, was passieren würde: „Zeig mir, was das Anlegen v
 - **Nichts wird „repariert“, indem es überschrieben wird.** Alte oder unbekannte Formate werden abgelehnt; es gibt keine automatische Umwandlung.
 - **Antworten** sind kurz. Technische Details bekommst du auf Nachfrage. „Bestanden“ oder „gebaut“ heißt: In diesem Aufruf gelaufen und erfolgreich.
 - **Deine Daten** liegen im Websiteprojekt (`sites/`, `.project/`, ein Eintrag in `.claude/launch.json`). Serverprotokolle und Sicherungen liegen im Temp-Ordner des Systems, nichts im installierten Plugin. Es wird nur das gewählte Websiteprojekt gelesen.
-- **Grenzen:** `edit` ändert nur die Startseite `src/pages/index.astro`. Nach einer solchen Änderung an einer von `setup` erzeugten Datei meldet `setup create` `conflict`, `setup verify` behält sie (`modified (kept)`). Blog, weitere Seiten, Formulare und Updates bestehender Sites gibt es nicht.
+- **Grenzen:** `edit` ändert Texte und Bilder vorhandener Seiten (`src/pages/index.astro` und gebaute Seiten), legt keine an und baut kein Layout um. Nach einer solchen Änderung an einer von `setup` erzeugten Datei meldet `setup create` `conflict`, `setup verify` behält sie (`modified (kept)`). Blog, Formulare und Updates bestehender Sites gibt es nicht.
 - **Wenn ein Skill meldet, dass eine Datei des Plugins fehlt:** Aktualisiere das Plugin und öffne eine neue Unterhaltung.
 - Aktualisieren oder Entfernen des Plugins ändert und löscht deine Websiteprojekte nicht.
 
@@ -91,7 +91,7 @@ Prüft SEO und Barrierefreiheit, führt eine Arbeitsliste und setzt nur um, was 
 
 ### :edit
 
-Gestaltet die Startseite oder ändert einen benannten Text, mit Sicherung, Build und Prüfung.
+Ändert Texte und Bilder der gebauten Seiten, mit Sicherung, Build und Prüfung.
 
 📖 [:edit – Mehr dazu](docs/de/skills/edit.md)
 

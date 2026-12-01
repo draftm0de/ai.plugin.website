@@ -400,7 +400,7 @@ CATALOGUE = {
     # ---- edit
     'EDIT_OUTSIDE_SCOPE': _entry(
         "{path} lies outside what edit may change ({value})", "{path} außerhalb dessen liegt, was edit ändern darf ({value})",
-        "Please order a change of the start page", "Bitte beauftrage eine Änderung der Startseite"),
+        "Please order a change of one of these pages", "Bitte beauftrage eine Änderung an einer dieser Seiten"),
     'EDIT_SITE_PATH_INVALID': _entry(
         "the website folder {path} is not a folder path inside the project",
         "der Website-Ordner {path} kein Ordnerpfad innerhalb des Projekts ist", *_REPAIR_LIST),

@@ -32,7 +32,7 @@ Develops the design of your start page from the confirmed brief: first three dir
 
 `/website-manager:edit` · Codex: `$website-manager:edit`
 
-Changes the start page of a set-up website on a concrete order: shape the first version or change one named text or section. Only `src/pages/index.astro` is written. Other pages, blog, new sites and publishing are not available.
+Changes texts, sections and pictures on the start page and the built pages. New pages, blog, new sites and publishing are not available.
 
 📖 [/website-manager:edit – More](skills/edit.md)
 

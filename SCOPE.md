@@ -15,14 +15,14 @@ Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „We
 - `implement`: freigegebenes Design auf die Website übertragen
 - `preview`: lokal ansehen
 - `review`: SEO- und Barrierefreiheits-Audit mit einer Arbeitsliste
-- `edit`: Startseite gestalten oder einen Text ändern
+- `edit`: Texte und Bilder der gebauten Seiten ändern
 - `publish`: ehrlicher Platzhalter
 
 Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklungsquelle.
 
 ## Nicht-Ziele
 
-- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine weiteren Seitentypen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine eigene Browserintegration (genutzt wird nur das Browserwerkzeug des Hosts mit der lokalen Vorschau).
+- Keine Erweiterung um geplante Funktionen: keine Blogbearbeitung, keine neuen Seiten oder Layoutänderungen im `edit`, kein GEO, kein Lighthouse, keine Linkgraph-Prüfung, keine isolierte Abhängigkeitskopie mit `npm ci`, keine eigene Browserintegration (genutzt wird nur das Browserwerkzeug des Hosts mit der lokalen Vorschau).
 - Kein `setup update`, kein `--add-missing`, `--regenerate`, `--adopt-edits`, keine Rebaselining-Funktion für Besitz-Hashes, keine Erzeugung eines Workflow-Aufrufs.
 - Keine Veröffentlichung, kein Deployment, keine Schnittstelle zu `draftmode.srv`, keine Formulare.
 - Keine Kompatibilitätsaliases, keine Altformat-Unterstützung und keine automatische Migration von Projektdaten.
@@ -358,10 +358,10 @@ Test: tests/contracts/test_review_contract.py
 
 ## Skill edit
 
-## R14: edit – Umfang Startseite
+## R14: edit – Umfang
 
 Status: confirmed
-Acceptance: `edit` ändert ausschließlich die Startseite `src/pages/index.astro` einer Site vom Typ `astro-static` auf konkreten Auftrag (Startseite gestalten oder genau einen benannten Text/Abschnitt ändern); Blog, andere Seiten, neue Sites, Formulare und Veröffentlichung sind nicht Teil des Skills und werden nicht ausgeführt, sondern benannt; es gibt keinen Befehl, der Dateien anlegt oder einen Zielpfad entgegennimmt.
+Acceptance: `edit` ändert auf konkreten Auftrag Texte, Abschnitte und Bilder einer Site vom Typ `astro-static`: auf der Startseite `src/pages/index.astro` und in den Seiten, Layouts und Komponenten, die `implement` geschrieben hat, je Sitzung genau eine Datei. Neue Seiten, Layout- oder Designänderungen, Blog, neue Sites, Formulare und Veröffentlichung sind nicht Teil des Skills und werden benannt, nicht ausgeführt; es gibt keinen Befehl, der Dateien anlegt, und nur eine dieser Dateien kann Ziel sein. Ein neues Bild wird nach dem Ja der Person als neue Datei nach `public/design/` kopiert; das frühere bleibt, ein erzeugtes bleibt als Demobild gekennzeichnet.
 Source: skills/edit/scripts/edit.py
 Source: skills/edit/SKILL.md
 Source: skills/edit/references/edit.md
@@ -369,6 +369,7 @@ Test: tests/integration/edit/test_writes.py
 Test: tests/integration/edit/test_prerequisites.py
 Test: tests/unit/edit/test_edit_unit.py
 Test: tests/contracts/test_edit_contract.py
+Test: tests/integration/edit/test_built_pages.py
 
 ## R22: edit – Voraussetzungen und Auftragsregeln
 

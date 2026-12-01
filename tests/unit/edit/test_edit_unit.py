@@ -168,8 +168,11 @@ class StateArea(Dirs):
 class ArgumentSurface(unittest.TestCase):
     def test_no_command_takes_a_path_to_write_to(self):
         text = (t.PY / "edit.py").read_text()
-        for flag in ('"--file"', '"--path"', '"--target"', '"--site-path"'):
+        for flag in ('"--path"', '"--target"', '"--site-path"'):
             self.assertNotIn(flag, text)
+        # R14: `--file` only chooses among the listed targets of the site; safe_target refuses every other value
+        self.assertEqual(text.count('"--file"'), 1)
+        self.assertIn("safe_target(root, site[\"path\"], rel, allowed_files(root, site[\"site\"]))", text)
         self.assertEqual(edit.ALLOWED, ("src/pages/index.astro",))
         self.assertEqual(edit.REPAIR_LIMIT, 2)
 

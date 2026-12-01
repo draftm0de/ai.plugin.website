@@ -29,4 +29,4 @@ Take over: a stated domain (`setup --domain`), the business type and place (brie
 `design.state` = `approved` without `stale` entries: continue with the `implement` skill (`../implement/SKILL.md`). The approval is the order for it; do not ask for the same confirmation again. `checks`, `resolve-implementation-conflict` and `resolve-user-change` belong to it as well.
 
 ## Not part of this flow
-Blog, forms, publishing, deployment, changes to `site.ts` or the configuration, git operations.
+New pages outside a design, blog, forms, publishing, deployment, changes to `site.ts` or the configuration, git operations.
