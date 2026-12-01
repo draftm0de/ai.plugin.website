@@ -6,6 +6,8 @@ allowed-tools:
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" *)'
   - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py")'
+  - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" *)'
+  - 'Bash(test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py")'
   - 'Bash(python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/messages_base.py" *)'
 ---
 
@@ -38,6 +40,7 @@ Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 
 `references/design.md`: prototype rules, where drafts live, open facts, the feedback loop, approval wording and staleness.
 `references/rules.md`: the design rules every draft follows and how to look at it before the person does.
+`references/images.md`: where pictures come from, asking before generating, putting them beside a draft.
 
 ## Call
 
@@ -52,11 +55,18 @@ python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" design-approve --rev
 
 A stop of the helper (`state: stop`, or a message on stderr) carries the finished message: write it unchanged; `code` and `detail` are diagnosis (a rejected design names the points to fix in `detail`).
 
+```
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" generate --site <site> --name <label> --alt "<what it shows>" --description "<the picture>" --statement "<the person's own yes>" --skill design --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" add --site <site> --file <path> --name <label> --alt "<what it shows>" [--origin ai] --skill design --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" use --site <site> --image <file name> --into directions|<revision> --skill design --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/image_assets.py" list --site <site> --skill design --language <operator language>
+```
+
 ## Steps
 
 1. `status`. It stops by itself without a confirmed brief or a complete website: write its message unchanged and stop. `page_changed` means the start page was changed after the approval or the building: no reason to stop, because this skill never writes the page; say it once, and before any new approval say that building also replaces those later changes. It reports `direction` and `knowledge`; whatever is in `knowledge` holds for every draft and is never asked again.
-2. **Directions** (only while `direction` is empty). If the person already named a model (a link, a screenshot, a page they like), look at it, skip the three directions and save its look with `direction-choose`. Otherwise `directions-check` creates the folder; write exactly three directions `A.html`, `B.html`, `C.html` into it, each only the upper part of the start page and clearly different in type, colour use, layout and image style. Check again with `directions-check`, look at them (`references/rules.md`), show the comparison page and ask which one they want; mixing is fine ("layout of A, type of C"). Save the answer with `direction-choose`: describe type, colours, layout and image style, so that it is understood without the drafts.
-3. **Work it out.** `design-new` (creates or resumes the next revision folder and returns its path, the website language, the palette, the chosen direction and the knowledge). Write **one** strong variant `A.html` in that direction; more variants only when the person asks, then clearly different. Look at it and improve it as `references/rules.md` says, then `design-register --revision <n>`; fix what it reports and register again.
+2. **Directions** (only while `direction` is empty). If the person already named a model (a link, a screenshot, a page they like), look at it, skip the three directions and save its look with `direction-choose`. Otherwise `directions-check` creates the folder; write exactly three directions `A.html`, `B.html`, `C.html` into it, each only the upper part of the start page and clearly different in type, colour use, layout and image style, each with its own hero picture (`references/images.md`; ask once for all three before generating). Check again with `directions-check`, look at them (`references/rules.md`), show the comparison page and ask which one they want; mixing is fine ("layout of A, type of C"). Save the answer with `direction-choose`: describe type, colours, layout and image style, so that it is understood without the drafts.
+3. **Work it out.** `design-new` (creates or resumes the next revision folder and returns its path, the website language, the palette, the chosen direction and the knowledge). Write **one** strong variant `A.html` in that direction with the pictures it needs (`references/images.md`); more variants only when the person asks, then clearly different. Look at it and improve it as `references/rules.md` says, then `design-register --revision <n>`; fix what it reports and register again.
 4. Show the comparison page (`index.html` of the revision folder, see the reference for opening it) and ask whether to build it or what to change.
 5. Record the person's feedback with `design-feedback`. A preference such as "B is nicer" is feedback, not an approval. When a change may reflect something that is generally true ("without 'My team'"), ask whether that holds generally ("do you have no team?"); only after a yes `knowledge-add` with the fact and their words. `knowledge-remove` when they take it back. Make the next revision (`design-new`, new files, `design-register`) and show it again. Repeat.
 6. When the person approves one concrete layout of the **shown revision** ("Yes, revision 2, variant A, build it"), `design-approve --revision --variant --statement` with their words. Name revision and variant in your question so the answer can refer to them, and say that building it replaces the content of the current start page.

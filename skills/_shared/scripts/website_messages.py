@@ -518,6 +518,34 @@ CATALOGUE = {
         "{path} der frühere Ablageort für die Entwürfe einer Website ist und nicht mehr gelesen wird",
         "Please move its content to {new} yourself and remove the earlier folder",
         "Bitte verschiebe seinen Inhalt selbst nach {new} und entferne den früheren Ordner"),
+    # ---- pictures
+    'IMAGE_TOOL_MISSING': _entry(
+        "Codex, which creates the pictures, is not installed on this computer", "Codex, das die Bilder erzeugt, auf diesem Rechner nicht installiert ist",
+        "Please either install Codex and sign in there, or give me your own photos", "Bitte installiere entweder Codex und melde dich dort an, oder gib mir eigene Fotos"),
+    'IMAGE_NOT_CREATED': _entry(
+        "Codex did not deliver a picture", "Codex kein Bild geliefert hat",
+        "Please either check in Codex that you are signed in and have usage left, or give me your own photos", "Bitte prüfe entweder in Codex, ob du angemeldet bist und noch Kontingent hast, oder gib mir eigene Fotos"),
+    'IMAGE_INVALID': _entry(
+        "{path} is not a picture that can be used", "{path} kein verwendbares Bild ist",
+        "Please use a PNG, JPEG or WebP file of at most 20 MB", "Bitte nimm eine PNG-, JPEG- oder WebP-Datei mit höchstens 20 MB"),
+    'IMAGE_NAME': _entry(
+        "the picture name {value} cannot be used", "der Bildname {value} nicht verwendbar ist",
+        "Please use lowercase letters, digits and hyphens", "Bitte nimm Kleinbuchstaben, Ziffern und Bindestriche"),
+    'IMAGE_ALT': _entry(
+        "the description of what the picture shows is missing", "die Beschreibung fehlt, was auf dem Bild zu sehen ist",
+        "Please say in one sentence what it shows", "Bitte sage in einem Satz, was es zeigt"),
+    'IMAGE_DESCRIPTION': _entry(
+        "it is not said what the new picture should show", "nicht gesagt ist, was das neue Bild zeigen soll",
+        "Please describe the picture you want", "Bitte beschreibe das gewünschte Bild"),
+    'IMAGE_UNKNOWN': _entry(
+        "there is no saved picture {value} for this website", "es zu dieser Website kein gespeichertes Bild {value} gibt",
+        "Please name one of the saved pictures", "Bitte nenne eines der gespeicherten Bilder"),
+    'IMAGE_TARGET': _entry(
+        "{value} is no place for a draft picture", "{value} kein Ablageort für ein Entwurfsbild ist",
+        "Please name the directions or a design revision", "Bitte nenne die Richtungen oder eine Entwurfsrunde"),
+    'IMAGE_TAKEN': _entry(
+        "{path} already holds another file, which is not overwritten", "{path} bereits eine andere Datei enthält, die nicht überschrieben wird",
+        "Please move that file away yourself", "Bitte verschiebe diese Datei selbst"),
     # ---- optimize
     'REPORT_LINK': _entry(
         "{path} is a symbolic link, and the working files must stay inside the project",
@@ -1003,6 +1031,10 @@ POINTS = {
     'VARIANT_EMPTY_FACT': _both("variant {variant} needs visible text in every place marked as an open fact",
                                 "Variante {variant} braucht an jeder als offene Angabe markierten Stelle sichtbaren Text"),
     'VARIANT_HEADING': _both("variant {variant} needs exactly one main heading", "Variante {variant} braucht genau eine Hauptüberschrift"),
+    'VARIANT_IMAGE': _both("variant {variant} loads a picture that is not stored with it ({quote})",
+                          "die Variante {variant} lädt ein Bild, das nicht bei ihr liegt ({quote})"),
+    'VARIANT_DEMO': _both("variant {variant} shows a generated picture without saying that it is a demo picture",
+                         "die Variante {variant} zeigt ein erzeugtes Bild, ohne zu sagen, dass es ein Demobild ist"),
     'VARIANT_SAME': _both("variants {first} and {second} need clearly different page structures",
                           "die Varianten {first} und {second} brauchen deutlich verschiedene Seitenaufbauten"),
 }

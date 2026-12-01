@@ -14,6 +14,8 @@ Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a f
 
 1. The assistant shows three directions side by side, each the upper part of the start page. You pick one or mix them. If you name a model yourself, this step is skipped.
 2. It works the chosen direction out into one design. More variants come on request.
+Pictures: your own photos come first. Otherwise the assistant creates fitting demo pictures through Codex, only after your yes; they are labelled as demo pictures. This needs Codex installed and signed in, the picture description goes to OpenAI and counts against your quota.
+
 3. Before you see anything, it opens the pages at desktop and phone width and improves them. Without a browser it says so.
 4. Your feedback leads to a new revision. If a change sounds general (“without ‘My team’”), it asks whether that holds in general and remembers it only after your yes.
 5. When you approve one concrete layout of the shown revision (“Yes, revision 2, variant A, build it”), it saves the approval. It says beforehand that building replaces the content of the current start page.
@@ -30,7 +32,7 @@ Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a f
 
 ### Viewing
 
-Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts, external files or web fonts.
+Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts, external files or web fonts; their pictures lie beside them.
 
 ## Example
 
@@ -43,5 +45,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the confirmed brief, the remembered project knowledge and the flow state.
-- **Writes:** `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
+- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction) and `flow.json`. Registered revisions stay unchanged. Nothing is written under `sites/`.
 - **On first use:** your operator language in `.project/operator.json`.

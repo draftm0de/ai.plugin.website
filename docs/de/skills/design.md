@@ -14,6 +14,8 @@ Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetz
 
 1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den oberen Teil der Startseite. Du wählst eine oder mischst sie. Nennst du selbst ein Vorbild, entfällt dieser Schritt.
 2. Er arbeitet die gewählte Richtung zu einem Entwurf aus. Weitere Varianten gibt es auf Wunsch.
+Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Codex passende Demobilder, aber erst nach deinem Ja; sie sind als Demobild gekennzeichnet. Dafür muss Codex installiert und angemeldet sein, die Bildbeschreibung geht an OpenAI und zählt gegen dein Kontingent.
+
 3. Bevor du etwas siehst, öffnet er die Seiten in Desktop- und Handybreite und bessert nach. Ohne Browser sagt er das.
 4. Aus deinem Feedback entsteht eine neue Revision. Klingt eine Änderung grundsätzlich („ohne ‚Mein Team‘“), fragt er, ob das generell gilt, und merkt es sich nur nach deinem Ja.
 5. Gibst du ein konkretes Layout der gezeigten Revision frei („Ja, Revision 2, Variante A bauen“), speichert er die Freigabe. Er sagt vorher, dass der Bau den Inhalt der jetzigen Startseite ersetzt.
@@ -30,7 +32,7 @@ Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetz
 
 ### Ansehen
 
-Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte, keine externen Dateien und keine Web-Schriften.
+Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte, keine externen Dateien und keine Web-Schriften; ihre Bilder liegen bei ihnen.
 
 ## Beispiel
 
@@ -43,5 +45,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** das bestätigte Briefing, das gemerkte Projektwissen und den Ablaufstand.
-- **Schreibt:** `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
+- **Schreibt:** `.drafts/<site-id>/images/` (Bilder), `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung) und `flow.json`. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

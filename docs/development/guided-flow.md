@@ -1,6 +1,6 @@
 # Guided flow: state contract (development note)
 
-Scope reference: SCOPE.md (R29 to R33). Implementation: `skills/_shared/scripts/flow.py`, `skills/_shared/scripts/site_common/flowstate.py`.
+Scope reference: SCOPE.md (R29 to R33). Implementation: `skills/_shared/scripts/flow.py`, `skills/_shared/scripts/site_common/flowstate.py`; pictures (R47): `skills/_shared/scripts/image_assets.py`, `site_common/media.py`.
 Tests: `tests/integration/flow/test_flow_state.py` (structural and deterministic; no conversation behaviour, no design quality).
 
 ## Files (selected website project only)

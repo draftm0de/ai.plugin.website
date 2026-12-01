@@ -613,6 +613,14 @@ def _variant_problems(root, site, revision) -> list:
             out.append(f"design revision {revision['revision']}: variant {name} ({entry['file']}) is missing")
         elif sha256(raw) != entry["sha256"]:
             out.append(f"design revision {revision['revision']}: variant {name} was changed after it was registered")
+        else:
+            try:
+                lost = [ref for ref in page_references(raw.decode("utf-8", "replace"))
+                        if ref.startswith("assets/") and _asset(root, folder, ref) is None]
+            except Failure as error:
+                out.append(_reason(error))
+                continue
+            out += [f"design revision {revision['revision']}: the image {ref} of variant {name} is missing or changed" for ref in lost]
     for label, name, expected in (("comparison page", "index.html", revision["comparison_sha256"]), ("revision manifest", "manifest.json", None)):
         try:
             raw = read_bytes(root, folder / name)
@@ -956,8 +964,9 @@ def directions_check(context, root: Path, site: str) -> dict:
         if len(raw) > MAX_BYTES:
             problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
             continue
-        result = validate_variant(raw.decode("utf-8", "replace"), document)
-        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in result["problems"]]
+        page = raw.decode("utf-8", "replace")
+        found = validate_variant(page, document)["problems"] + _asset_problems(root, folder, page)
+        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in found]
         if raw in seen:
             problems.append(_point(f"directions {seen[raw]} and {name} are the same file", "VARIANT_SAME", first=seen[raw], second=name))
         seen[raw] = name
@@ -1015,6 +1024,7 @@ class _Scan(HTMLParser):
         self.skeleton, self.stack, self.unmarked, self.open_texts = [], [], [], []
         self.lang, self.scripts, self.external, self.css, self._in_style = None, 0, [], [], False
         self.void = {"br", "img", "meta", "link", "hr", "input", "source"}
+        self.files, self.demo, self.demo_texts = [], [], []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -1030,10 +1040,15 @@ class _Scan(HTMLParser):
                 self.external.append(f"<{tag} {key}=...>")
         if "style" in attrs:
             self.css.append(attrs["style"])
+        for key in ("src", "poster"):
+            if attrs.get(key):
+                self.files.append(attrs[key].strip())
+        if attrs.get("srcset"):
+            self.files += [part.split()[0] for part in attrs["srcset"].split(",") if part.split()]
         if tag in self.STRUCT:
             self.skeleton.append(tag)
         if tag not in self.void:
-            self.stack.append("open" if "data-open-fact" in attrs else tag)
+            self.stack.append("open" if "data-open-fact" in attrs else "demo" if "data-demo-image" in attrs else tag)
 
     def handle_endtag(self, tag):
         if tag == "style":
@@ -1041,7 +1056,7 @@ class _Scan(HTMLParser):
         if tag in self.void:
             return
         while self.stack:
-            if self.stack.pop() in ("open", tag):
+            if self.stack.pop() in ("open", "demo", tag):
                 break
 
     def handle_data(self, data):
@@ -1051,6 +1066,8 @@ class _Scan(HTMLParser):
         text = " ".join(data.split())
         if not text:
             return
+        if "demo" in self.stack:
+            self.demo_texts.append(text)
         if "open" in self.stack:
             self.open_texts.append(text)
         elif "title" not in self.stack:
@@ -1069,6 +1086,47 @@ _RISKY = [
 
 _RISK_TERMS = {"a price": "price", "a percentage": "percentage", "a founding year": "year", "a count or duration": "count",
                "a qualification, award or guarantee": "claim", "a phone number": "phone"}
+
+
+CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)""")
+
+
+def _references(scan) -> list:
+    """Every file a page loads: sources of its elements and of its styles. Inline data and fragments are no files."""
+    found = scan.files + [value.strip() for value in CSS_URL_RE.findall(" ".join(scan.css))]
+    return sorted({value for value in found if not value.lower().startswith(("data:", "#", "http:", "https:", "//"))})
+
+
+def page_references(text: str) -> list:
+    scan = _Scan()
+    scan.feed(text)
+    scan.close()
+    return _references(scan)
+
+
+def _asset(root, folder: Path, reference: str):
+    """The bytes of `assets/<image>` beside a draft page when they still are what the name says, else None."""
+    from . import media      # media builds on this module
+    name = reference[len("assets/"):]
+    if not reference.startswith("assets/") or not media.FILE_RE.match(name):
+        return None
+    raw = media.read_image(root, folder / "assets" / name)
+    return raw if media.matches_name(name, raw) else None
+
+
+def _asset_problems(root, folder: Path, text: str) -> list:
+    scan = _Scan()
+    scan.feed(text)
+    scan.close()
+    problems, generated = [], False
+    for reference in _references(scan):
+        if _asset(root, folder, reference) is None:
+            line = f"loads '{reference[:60]}', which is no image of the library beside this page (image_assets.py use)"
+            problems.append(_point(line, "VARIANT_IMAGE", quote=reference[:60]))
+        generated = generated or reference.startswith("assets/ki-")
+    if generated and not scan.demo_texts:
+        problems.append(_point("shows a generated picture without a visible label inside an element with data-demo-image", "VARIANT_DEMO"))
+    return problems
 
 
 def validate_variant(text: str, brief: dict) -> dict:
@@ -1144,9 +1202,11 @@ def design_register(root: Path, site: str, revision: int) -> dict:
         if len(raw) > MAX_BYTES:
             problems.append(_point(f"{name}.html is larger than {MAX_BYTES} bytes", "VARIANT_SIZE", variant=name))
             continue
-        result = validate_variant(raw.decode("utf-8", "replace"), document)
+        page = raw.decode("utf-8", "replace")
+        result = validate_variant(page, document)
         scans[name] = result["skeleton"]
-        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in result["problems"]]
+        found = result["problems"] + _asset_problems(root, folder, page)
+        problems += [_point(f"{name}.html: {p}", p.point, variant=name, **p.facts) for p in found]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if a in scans and b in scans and not _distinct(scans[a], scans[b]):
@@ -1228,11 +1288,38 @@ def _valid_approval(context, root, site, record):
     return record["design"]["approval"], derived_result["setup"]["component"]
 
 
+def _publish_images(root: Path, component: dict, approval: dict, site: str) -> list:
+    """Copy the pictures of the approved page into the website. Only new files: a different file of that name stops."""
+    from . import media
+    folder = revision_dir(root, site, approval["revision"])
+    page = read_bytes(root, folder / f"{approval['variant']}.html").decode("utf-8", "replace")
+    plan = []
+    for reference in page_references(page):
+        raw = _asset(root, folder, reference)
+        if raw is None:
+            raise Failure('DESIGN_VARIANTS_DIFFER', detail=f"the image {reference} of the approved page is missing or changed")
+        name = reference[len("assets/"):]
+        target_path = Path(root) / component["path"] / "public" / "design" / name
+        kept = media.read_image(root, target_path)
+        if kept is not None and kept != raw:
+            raise Failure('IMAGE_TAKEN', path=str(target_path), detail=f"{target_path} holds something else and is not overwritten")
+        plan.append((name, target_path, raw, kept))
+    with _tracked() as done:
+        for _, target_path, raw, kept in plan:
+            if kept is None:
+                write_atomic(root, target_path, raw)
+                done.append(target_path)
+    return [f"/design/{name}" for name, *_ in plan]
+
+
 def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:
     record = _require_writable(root, site)
     approval, component = _valid_approval(context, root, site, record)
     current = _index_sha(root, component)
     impl = record["implementation"]
+
+    def images():
+        return _publish_images(root, component, approval, site)
     same = impl and impl["approval_revision"] == approval["revision"] and impl["variant_sha256"] == approval["variant_sha256"]
     if same and impl["status"] == "done":
         if current == impl["result_sha256"]:
@@ -1242,11 +1329,11 @@ def implement_start(context, root: Path, site: str, accept_current_page: bool = 
     if same and impl["status"] == "started":
         variant_file = str((revision_dir(root, site, approval["revision"]) / f"{approval['variant']}.html").relative_to(root))
         if current == impl["base_sha256"]:
-            return {"state": "resumed", "base_sha256": current, "variant_file": variant_file}
+            return {"state": "resumed", "base_sha256": current, "variant_file": variant_file, "images": images()}
         if accept_current_page:      # the person agreed that the current page is the new starting point; the design approval stays valid
             impl["base_sha256"] = current
             save_record(root, site, record)
-            return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True}
+            return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True, "images": images()}
         return {"state": "resumed-changed", "base_sha256": impl["base_sha256"], "current_sha256": current, "variant_file": variant_file,
                 "detail": "src/pages/index.astro differs from the start state. If an `edit` session wrote it, record that session with "
                            "implement-finish --edit-state <folder of that edit session>. Otherwise it may be the person's own change: "
@@ -1254,12 +1341,14 @@ def implement_start(context, root: Path, site: str, accept_current_page: bool = 
     if current != approval["index_sha256_at_approval"] and not accept_current_page:
         raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
                    "Show the person the difference; continue with --accept-current-page only after they agree.")
+    published = images()
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
                                 "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None}
     record["checks"] = None
     save_record(root, site, record)
     folder = revision_dir(root, site, approval["revision"])
-    return {"state": "started", "base_sha256": current, "variant_file": str((folder / f"{approval['variant']}.html").relative_to(root)),
+    return {"state": "started", "images": published, "base_sha256": current,
+            "variant_file": str((folder / f"{approval['variant']}.html").relative_to(root)),
             "prototype_dir": str(folder.relative_to(root))}
 
 

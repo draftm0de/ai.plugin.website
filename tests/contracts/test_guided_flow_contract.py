@@ -20,7 +20,7 @@ class SkillContractTests(unittest.TestCase):
             body = text(name)
             self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "), name)
             for call in re.findall(r'python3 -B "([^"]+)"', body):
-                allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py")      # R35: the writing skills ask the gate
+                allowed = ("flow.py", "messages_base.py") if name == "start" else ("flow.py", "gate.py", "messages_base.py") + (("image_assets.py",) if name == "design" else ())      # R35: the writing skills ask the gate
                 self.assertIn(call, ["${CLAUDE_SKILL_DIR}/../_shared/scripts/" + script for script in allowed], name)
             self.assertEqual(sorted(p.name for p in (SKILLS / name).iterdir()), ["SKILL.md", "references"], name)
 
@@ -53,6 +53,12 @@ class SkillContractTests(unittest.TestCase):
         self.assertRegex(skill, r"[Aa]sk whether (that|this) holds (generally|for good)")
         for part in ("desktop", "phone width", "screenshot", "no browser", "never claim"):
             self.assertIn(part, rules)
+
+    def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
+        images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
+        for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):
+            self.assertIn(part, images)
+        self.assertIn("image_assets.py", text("design"))
 
     def test_edit_scope_is_unchanged_and_publish_is_untouched(self):
         edit = (SKILLS / "edit/scripts/edit.py").read_text(encoding="utf-8")
