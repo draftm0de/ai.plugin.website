@@ -145,13 +145,32 @@ class SetDomainTests(unittest.TestCase):
         self.assertEqual(self.set_domain(plan=True)["state"], "planned")
         self.assertEqual(h.snapshot(self.root), before)
 
-    def test_modified_generated_file_is_a_conflict_without_any_write(self):
+    def test_an_adapted_site_gets_only_the_address_line_and_keeps_every_other_byte(self):
         lib = self.root / "sites/physio-wien/src/lib/site.ts"
-        lib.write_text(lib.read_text() + "// my edit\n")
-        before = h.snapshot(self.root)
-        result = self.set_domain()
-        self.assertEqual(result["state"], "conflict", result)
-        self.assertEqual(h.snapshot(self.root), before)
+        config = self.root / "sites/physio-wien/astro.config.mjs"
+        lib.write_bytes((lib.read_bytes() + b"export const MINE = '#006c61'; // my edit\n").replace(b"\n", b"\r\n"))
+        config.write_bytes(config.read_bytes() + b"// mine\n")
+        before = {p: p.read_bytes() for p in (lib, config)}
+        recorded = h.record_of(self.root)["sites"]["physio-wien"]["files"]
+        self.assertEqual(self.set_domain()["state"], "updated")
+        self.assertEqual(lib.read_bytes(), before[lib].replace(b"= null;", b'= "https://demo-a.com";', 1))
+        self.assertEqual(config.read_bytes(), before[config].replace(b"defineConfig({\n", b"defineConfig({\n  site: 'https://demo-a.com',\n", 1))
+        after = h.record_of(self.root)["sites"]["physio-wien"]["files"]
+        for rel in ("astro.config.mjs", "src/lib/site.ts"):
+            self.assertEqual(after[rel], recorded[rel], rel)           # still counts as changed by the person
+
+    def test_an_address_line_that_is_not_unambiguous_is_a_conflict_without_any_write(self):
+        for rel, change in (("src/lib/site.ts", lambda text: text.replace("export const SITE: string | null = null;", "export const SITE: string | null =\n  null;")),
+                            ("astro.config.mjs", lambda text: text.replace("export default defineConfig({", "const config = defineConfig({") + "export default config;\n"),
+                            ("src/lib/site.ts", lambda text: None)):
+            self.setUp()
+            path = self.root / "sites/physio-wien" / rel
+            changed = change(path.read_text())
+            path.unlink() if changed is None else path.write_text(changed)
+            before = h.snapshot(self.root)
+            result = self.set_domain()
+            self.assertIn(result["state"], ("conflict", "invalid"), (rel, result))
+            self.assertEqual(h.snapshot(self.root), before, rel)
 
     def test_a_decided_domain_cannot_be_changed_here(self):
         self.set_domain("demo-a.com")

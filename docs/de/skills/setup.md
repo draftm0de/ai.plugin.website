@@ -18,7 +18,7 @@ Aufruf: `/website-manager:setup` (Codex: `$website-manager:setup`).
 | vorhandenen statischen Ordner übernehmen | `adopt` | trägt ihn nur ein und ändert darin keine Datei |
 | vorher sehen, was sich ändern würde | `plan create` oder `plan adopt` | schreibt, installiert und baut nichts; verspricht nicht, dass ein späterer Lauf gelingt |
 | bauen und prüfen | `verify` (oder `--build`) | Installation, Build und Check mit echten Ergebnissen |
-| Domain nachtragen | `set-domain` | ergänzt die Domain; ID, Ordner, Port und Zuordnungen bleiben |
+| Domain nachtragen | `set-domain` | ergänzt die Domain; ID, Ordner, Port und Zuordnungen bleiben, auch eigene Änderungen an der Website |
 
 1. Der Assistent nennt Befehl und Site. Fehlt eine Angabe, fragt er genau danach.
 2. Er führt den Befehl aus und sagt dir, was sich geändert hat, auch außerhalb des Site-Ordners.

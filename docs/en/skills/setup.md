@@ -18,7 +18,7 @@ Call: `/website-manager:setup` (Codex: `$website-manager:setup`).
 | adopt an existing static folder | `adopt` | only registers it and changes no file in it |
 | see beforehand what would change | `plan create` or `plan adopt` | writes, installs and builds nothing; does not promise that a later run succeeds |
 | build and check | `verify` (or `--build`) | install, build and check with real results |
-| add a domain later | `set-domain` | adds the domain; ID, folder, port and assignments stay |
+| add a domain later | `set-domain` | adds the domain; ID, folder, port and assignments stay, and so do your changes to the website |
 
 1. The assistant names command and site. If a fact is missing, it asks exactly for that.
 2. It runs the command and tells you what changed, also outside the site folder.
