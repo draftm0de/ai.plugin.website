@@ -1,5 +1,7 @@
 // Run after one real Tab key press: what has the focus now and can it be seen? Returns a JSON string; changes nothing visible.
-(() => {
+// It keeps its own text in the tab's session storage, so that every later run is the short call eval(sessionStorage.getItem('wm-focus')).
+(function wmFocus() {
+  try { sessionStorage.setItem('wm-focus', '(' + wmFocus + ')()'); } catch { /* no storage: the whole script is passed again */ }
   const element = document.activeElement;
   if (!element || element === document.body || element === document.documentElement) return JSON.stringify({ selector: null });
   const part = (node) => {

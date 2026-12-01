@@ -65,7 +65,7 @@ Classes are never mixed:
 
 The adapter (`findings.py`) adds no criteria: it reads the output of the site's own check scripts, verifies shape and agreement with the real exit code, and maps each message to a stable criterion. An unknown shape is `unparsed` (the check is incomplete), an unknown message stays visible as `<family>.unclassified`. The site's check scripts are never edited, wrapped or filtered. A changed script format needs an adapter update.
 
-**Browser checks** (R38), judged by `scripts/browser.py` from what `resources/collect.js` and `focus.js` read, each per page and only with its data:
+**Browser checks** (R38), judged by `scripts/browser.py` from what `resources/collect.js` and `focus.js` read (each passed whole once, then run from the tab's session storage), each per page and only with its data:
 
 | Check | Data | Findings (`browser.<check>.*`, IDs `A11Y-…`) |
 |---|---|---|
