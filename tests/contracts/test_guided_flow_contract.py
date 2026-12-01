@@ -76,6 +76,11 @@ class SkillContractTests(unittest.TestCase):
         for part in ("with its submenu", "kept_in_step", "never write `lang="):
             self.assertIn(part, reference)
 
+    def test_design_gives_an_address_the_person_can_open(self):
+        reference = (SKILLS / "design/references/design.md").read_text(encoding="utf-8")
+        for part in ("is not an address a person can open", "full `file://` address", "http://127.0.0.1:<port>/index.html"):
+            self.assertIn(part, reference)
+
     def test_design_measures_its_pages_with_the_layout_check(self):
         rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
         for part in ("layout-check.js", "headings of cards in one row stand on one line", "was not measured"):
