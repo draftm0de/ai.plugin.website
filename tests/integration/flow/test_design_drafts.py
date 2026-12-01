@@ -137,6 +137,18 @@ class DirectionTests(unittest.TestCase):
         self.assertEqual(flowstate.design_new(CONTEXT, root, SITE)["direction"], "Layout von A, Schrift von C")
 
 
+class SampleTextTests(unittest.TestCase):
+    def test_directions_and_revisions_say_that_their_texts_are_samples(self):
+        root = f.confirmed_project()
+        flowstate.design_new(CONTEXT, root, SITE)
+        f.write_variants(root, 1, a=f.page_a().replace("<p data-sample-text>Beispieltext</p>", ""), names=("A",))
+        with self.assertRaises(Failure) as stop:
+            flowstate.design_register(root, SITE, 1)
+        self.assertIn("data-sample-text", stop.exception.facts["detail"])
+        f.write_variants(root, 1, names=("A",))
+        self.assertEqual(flowstate.design_register(root, SITE, 1)["state"], "registered")
+
+
 class ChangedPageTests(unittest.TestCase):
     def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
         root = f.approved_project()

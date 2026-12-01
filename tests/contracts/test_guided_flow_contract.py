@@ -54,6 +54,12 @@ class SkillContractTests(unittest.TestCase):
         for part in ("desktop", "phone width", "screenshot", "no browser", "never claim"):
             self.assertIn(part, rules)
 
+    def test_design_writes_sample_text_chooses_patterns_and_reuses_pictures(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("data-sample-text", "No invented reviews", "Tiles", "at least four different patterns", "three directions use different patterns"):
+            self.assertIn(part, rules)
+        self.assertIn("Reuse them", (SKILLS / "design/references/images.md").read_text(encoding="utf-8"))
+
     def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
         images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
         for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):

@@ -2,7 +2,7 @@
 
 ## Where they come from, in this order
 1. **The person's own photos.** Ask once whether there are any, and take them with `image_assets.py add`; the source file stays as it is.
-2. **Pictures already in the library** (`image_assets.py list`). Generate nothing that exists.
+2. **Pictures already in the library** (`image_assets.py list`, each with its description). Reuse them across directions, revisions and later layout proposals whenever subject and shape fit; generating costs quota. Say which pictures you reuse and how many new ones are needed, and generate a new one only when none fits or the person wants a new one.
 3. **Generated pictures.** In Claude: `image_assets.py generate`, which uses Codex on this computer; let the command run (it can take several minutes). In Codex: create the picture with your own image generation and take the file with `add --origin ai`.
 4. Without any picture, design with type and colour areas. Never draw people, silhouettes or icons in place of a photo.
 

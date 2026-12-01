@@ -12,7 +12,7 @@ Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst d
 
 Aufruf: `/website-manager:design` (Codex: `$website-manager:design`). Voraussetzung sind eine fertig eingerichtete Site und ein bestätigtes Briefing ([`brief`](brief.md)).
 
-1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den oberen Teil der Startseite. Du wählst eine oder mischst sie. Nennst du selbst ein Vorbild, entfällt dieser Schritt.
+1. Der Assistent zeigt drei Richtungen nebeneinander, jeweils den ersten Bildschirm und zwei weitere Abschnitte, mit unterschiedlichen Gestaltungsmustern wie Kacheln oder Schritten. Vorhandene Bilder verwendet er wieder. Du wählst eine oder mischst sie. Nennst du selbst ein Vorbild, entfällt dieser Schritt.
 2. Er arbeitet die gewählte Richtung zu einem Entwurf aus. Weitere Varianten gibt es auf Wunsch.
 Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Codex passende Demobilder, aber erst nach deinem Ja; sie sind als Demobild gekennzeichnet. Dafür muss Codex installiert und angemeldet sein, die Bildbeschreibung geht an OpenAI und zählt gegen dein Kontingent.
 
@@ -25,7 +25,7 @@ Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Cod
 
 - Eine vollständige Startseite in einer HTML-Datei in der Sprache der Website, mit der bestätigten Hauptfarbe und genau einer Hauptüberschrift.
 - Gibt es mehrere Varianten, unterscheiden sie sich deutlich im Aufbau. Ein Farbwechsel ist keine zweite Variante.
-- Echte Textentwürfe, kein Blindtext.
+- Ausführliche Beispieltexte, auch erfunden, sichtbar als Beispieltext gekennzeichnet; keine erfundenen Kundenstimmen.
 - Keine erfundenen Fakten. Preise, Zahlen, Jahre oder Auszeichnungen stehen nur als gekennzeichnete offene Angaben da. Diese Prüfung findet Muster und beweist nicht, dass nichts erfunden ist.
 
 „Variante A gefällt mir“ ist Feedback, keine Freigabe. Eine neuere Revision macht eine ältere Freigabe veraltet.

@@ -1038,6 +1038,8 @@ POINTS = {
     'VARIANT_EMPTY_FACT': _both("variant {variant} needs visible text in every place marked as an open fact",
                                 "Variante {variant} braucht an jeder als offene Angabe markierten Stelle sichtbaren Text"),
     'VARIANT_HEADING': _both("variant {variant} needs exactly one main heading", "Variante {variant} braucht genau eine Hauptüberschrift"),
+    'VARIANT_SAMPLE': _both("variant {variant} needs a visible note that its texts are samples",
+                           "die Variante {variant} braucht einen sichtbaren Hinweis, dass ihre Texte Beispiele sind"),
     'VARIANT_IMAGE': _both("variant {variant} loads a picture that is not stored with it ({quote})",
                           "die Variante {variant} lädt ein Bild, das nicht bei ihr liegt ({quote})"),
     'VARIANT_DEMO': _both("variant {variant} shows a generated picture without saying that it is a demo picture",

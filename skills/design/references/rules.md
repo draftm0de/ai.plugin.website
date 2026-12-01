@@ -7,8 +7,23 @@ The goal is a page that looks made for this website, not a generic template.
 - **Spacing with rhythm.** One spacing scale, generous space between sections (about 5rem or more on desktop), related things close together.
 - **Few colours.** Background, text and one accent for actions, from the confirmed palette. Dark and light areas may alternate to separate sections.
 - **Changing layout.** Neighbouring sections are built differently (split image and text, numbered list, wide band, cards). Not three equal cards after another, no default gradients, no decorative icon rows, no heavy shadows.
-- **Real content.** Text drafts from the brief and the knowledge. No invented facts, no sections about things that do not exist (no team section without a team).
+- **Plenty of text.** Pages read like a finished website: write full sample text from the brief and the knowledge, also invented descriptions, how a visit or order goes, common questions, what to bring. A visible note in an element with `data-sample-text` (for example "Beispieltext") says that the texts are samples. What someone could check stays a marked open item (`data-open-fact`): prices, address, phone, qualifications, counts, results and promises of healing. No invented reviews or quotes of customers or patients, no sections about things that do not exist (no team section without a team).
 - **Phones count too.** Everything works at 375 px without sideways scrolling; tap targets are large enough.
+
+## Patterns
+Choose by content and audience, not by habit; these are the building blocks.
+
+| Pattern | Fits when | Example |
+| --- | --- | --- |
+| Tiles, equal or of different sizes (bento) | several offers of the same weight | focus areas of a practice, product features |
+| Numbered steps | something has an order | from the first request to the end of a treatment |
+| Image and text in alternation | something is worth showing | treatments, rooms, work samples |
+| Wide statement band | one message should stay | "one contact person" |
+| Questions that open (`details`, no scripts) | visitors are unsure | prescription, first visit |
+| Info cards | quick facts are looked for | hours, place, contact |
+| Table or comparison | values are compared | mostly technical and software pages |
+
+A worked-out page uses at least four different patterns after the first screen and never the same one twice in a row. The three directions use different patterns. When the person names a pattern ("focus areas as tiles"), use it.
 
 ## Look before the person does
 Open every page with the host's browser tool, once at desktop width (about 1440 px) and once at phone width (375 px), scroll through it and look at a screenshot of each part. Check: hierarchy visible at first glance, spacing even, text readable on its background and on images, nothing cut off or overlapping, no face or subject cropped by the layout at either width, no sideways scrolling, the action easy to find. Then judge the whole: would this page stand next to a good agency's work, or does it look like an early template? If the latter, change layout, type or picture, not only details. Fix what fails and look again before registering or showing it.

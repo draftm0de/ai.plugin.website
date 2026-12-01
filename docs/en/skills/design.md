@@ -12,7 +12,7 @@ Develops the design of your start page from the confirmed brief: first three dir
 
 Call: `/website-manager:design` (Codex: `$website-manager:design`). It needs a fully set-up site and a confirmed brief ([`brief`](brief.md)).
 
-1. The assistant shows three directions side by side, each the upper part of the start page. You pick one or mix them. If you name a model yourself, this step is skipped.
+1. The assistant shows three directions side by side, each the first screen and two further sections, with different patterns such as tiles or steps. Pictures you already have are reused. You pick one or mix them. If you name a model yourself, this step is skipped.
 2. It works the chosen direction out into one design. More variants come on request.
 Pictures: your own photos come first. Otherwise the assistant creates fitting demo pictures through Codex, only after your yes; they are labelled as demo pictures. This needs Codex installed and signed in, the picture description goes to OpenAI and counts against your quota.
 
@@ -25,7 +25,7 @@ Pictures: your own photos come first. Otherwise the assistant creates fitting de
 
 - A complete start page in one HTML file in the language of the website, with the confirmed primary colour and exactly one main heading.
 - Several variants differ clearly in structure. A colour change is not a second variant.
-- Real draft texts, no filler text.
+- Full sample texts, which may be invented, visibly marked as samples; no invented customer reviews.
 - No invented facts. Prices, numbers, years or awards appear only as marked open items. This check looks for patterns and does not prove that nothing was invented.
 
 “I like variant A” is feedback, not an approval. A newer revision makes an older approval outdated.

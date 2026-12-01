@@ -1024,7 +1024,7 @@ class _Scan(HTMLParser):
         self.skeleton, self.stack, self.unmarked, self.open_texts = [], [], [], []
         self.lang, self.scripts, self.external, self.css, self._in_style = None, 0, [], [], False
         self.void = {"br", "img", "meta", "link", "hr", "input", "source"}
-        self.files, self.demo, self.demo_texts = [], [], []
+        self.files, self.demo_texts, self.sample_texts = [], [], []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -1048,7 +1048,8 @@ class _Scan(HTMLParser):
         if tag in self.STRUCT:
             self.skeleton.append(tag)
         if tag not in self.void:
-            self.stack.append("open" if "data-open-fact" in attrs else "demo" if "data-demo-image" in attrs else tag)
+            marks = {"data-open-fact": "open", "data-demo-image": "demo", "data-sample-text": "sample"}
+            self.stack.append(next((mark for name, mark in marks.items() if name in attrs), tag))
 
     def handle_endtag(self, tag):
         if tag == "style":
@@ -1056,7 +1057,7 @@ class _Scan(HTMLParser):
         if tag in self.void:
             return
         while self.stack:
-            if self.stack.pop() in ("open", "demo", tag):
+            if self.stack.pop() in ("open", "demo", "sample", tag):
                 break
 
     def handle_data(self, data):
@@ -1066,6 +1067,8 @@ class _Scan(HTMLParser):
         text = " ".join(data.split())
         if not text:
             return
+        if "sample" in self.stack:
+            self.sample_texts.append(text)
         if "demo" in self.stack:
             self.demo_texts.append(text)
         if "open" in self.stack:
@@ -1156,6 +1159,8 @@ def validate_variant(text: str, brief: dict) -> dict:
                 problems.append(_point(line, "VARIANT_UNMARKED", what=website_messages.term(_RISK_TERMS[label]), quote=chunk[:60]))
     if any(not t.strip() for t in scan.open_texts) or ("data-open-fact" in text and not scan.open_texts):
         problems.append(_point("a data-open-fact element has no visible text", "VARIANT_EMPTY_FACT"))
+    if not scan.sample_texts:
+        problems.append(_point("needs a visible note inside an element with data-sample-text saying that texts are samples", "VARIANT_SAMPLE"))
     for required in ("h1",):
         if required not in scan.skeleton:
             problems.append(_point("needs exactly one visible h1", "VARIANT_HEADING"))

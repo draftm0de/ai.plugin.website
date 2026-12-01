@@ -10,7 +10,7 @@ Open the `index.html` of the folder (side by side) or a single `X.html` in the h
 ## What a variant must be (checked by `design-register`; structural, not a design review)
 - A full start page as one self-contained HTML file, `<html lang>` = the brief's website language, the confirmed primary colour used in its styles, exactly one `h1`.
 - One variant is enough; several variants must have a page structure that clearly differs (header/navigation placement, section order and kinds, grid vs single column, hero vs split ...). A colour change is not a second direction and is refused.
-- A real text draft from the brief; no lorem ipsum.
+- Full sample text (`rules.md`) with a visible note in an element with `data-sample-text`; no lorem ipsum.
 - No invented facts: prices, percentages, founding years, counts, phone numbers, qualifications, awards, guarantees and treatment results may appear **only** inside an element with `data-open-fact` that reads as an open item ("Preis pro Stunde: offene Angabe"). This is a pattern check; it does not prove the absence of other invented claims, so write conservatively.
 
 ## Loop

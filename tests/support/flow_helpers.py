@@ -51,7 +51,7 @@ def page_a(extra="", lang="de", primary="#2f6f5e"):
 <p><a href="#kontakt">Termin anfragen</a></p></section>
 <section><h2>Angebot</h2><ul><li>Physiotherapie</li><li>Rückenkurse</li></ul></section>
 <section id="kontakt"><h2>Kontakt</h2><p data-open-fact>Adresse und Telefon: offene Angabe</p></section>{extra}</main>
-<footer><p>Praxis in Wien</p></footer></body></html>
+<footer><p>Praxis in Wien</p><p data-sample-text>Beispieltext</p></footer></body></html>
 """
 
 
@@ -63,7 +63,7 @@ def page_b(extra="", lang="de", primary="#2f6f5e"):
 <main><article><h1>Rückenkurse und Physiotherapie in Wien</h1><blockquote>Im eigenen Tempo.</blockquote></article>
 <article><h2>Termin</h2><form><p>Terminanfrage folgt</p></form></article>
 <article><h2>Über die Praxis</h2><p data-open-fact>Qualifikationen der Therapeutin: offene Angabe</p></article>
-<figure><p>Bild folgt</p></figure>{extra}</main></body></html>
+<figure><p>Bild folgt</p></figure><p data-sample-text>Beispieltext</p>{extra}</main></body></html>
 """
 
 
