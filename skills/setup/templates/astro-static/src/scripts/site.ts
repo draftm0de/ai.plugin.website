@@ -1,4 +1,3 @@
-import './form';
 // Site-wide progressive enhancement: mobile navigation and external links.
 
 const toggle = document.querySelector<HTMLButtonElement>('.site-header__toggle');

@@ -53,6 +53,14 @@ class CompleteTests(unittest.TestCase):
         self.assertEqual(after, complete)
         self.assertEqual(self.run_setup("complete")[1]["state"], "unchanged")
 
+    def test_a_plan_adds_nothing_that_is_missing(self):
+        self.create("demo-a")
+        shutil.rmtree(self.root / ".project" / "sites")
+        before = self.tree()
+        self.run_setup("plan", "create", "demo-b", "--type", "astro-static")
+        self.run_setup("set-domain", "demo-a", "demo-a.example", "--plan")
+        self.assertEqual(self.tree(), before)
+
     def test_an_existing_file_is_kept_even_when_it_is_not_readable_as_a_work_list(self):
         self.create("demo-a")
         path = self.root / ".project" / "sites" / "demo-a" / "optimize.json"

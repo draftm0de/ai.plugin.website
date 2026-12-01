@@ -25,6 +25,11 @@ class DotFiles(unittest.TestCase):
         template = SKILLS / "setup" / "templates" / "astro-static"
         self.assertTrue((template / ".gitignore.tpl").is_file())
 
+    def test_a_new_website_gets_no_form_script(self):
+        scripts = SKILLS / "setup" / "templates" / "astro-static" / "src" / "scripts"
+        self.assertEqual(sorted(p.name for p in scripts.iterdir()), ["site.ts"])
+        self.assertNotIn("import './form'", (scripts / "site.ts").read_text(encoding="utf-8"))
+
     def test_no_key_or_environment_files_in_the_sources(self):
         for path in shipped():
             self.assertNotIn(path.suffix, (".pem", ".key"), path.as_posix())

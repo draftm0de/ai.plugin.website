@@ -15,6 +15,8 @@ No release version and no publication date have been chosen. Host acceptance is 
 ### Changed
 
 - Skill `optimize` renamed to `review` (`/website-manager:review`), with no alias for the former name. The work list `.project/sites/<site>/optimize.json` and its format are unchanged.
+- New sites no longer contain the form script `src/scripts/form.ts`; publishing and forms are not available. Existing sites keep their copy.
+- `setup` no longer adds missing plugin files before a call that only plans (`plan`, `set-domain --plan`).
 - New sites no longer contain `public/.gitkeep`; the template folder `public/` already holds other files.
 - The guided entry `plugin-website` is now `start` (`/website-manager:start`, Codex `$website-manager:start`); no alias for the former name.
 - Failures and stops of the scripts come as two short paragraphs from one message catalogue in German and English; a bad script call ends with exit 1 (exit 2 is only a question).

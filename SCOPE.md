@@ -311,7 +311,7 @@ Test: tests/contracts/test_style_contract.py
 ## R40: setup – Fehlendes ergänzen
 
 Status: confirmed
-Acceptance: Jeder Aufruf von `setup` außer `plan` (R8) beginnt mit `complete`: In einem eingerichteten Projekt wird ohne Rückfrage angelegt, was an eigenen Dateien des Plugins fehlt (die Schemakopie, je registrierter Website die leere `.project/sites/<site-id>/optimize.json`). Vorhandenes wird nie überschrieben, es wird keine Datei der Website, kein Manifest und keine `.gitignore` geändert und nichts installiert. Fehlt nichts oder ist keine Website eingerichtet, wird nichts geschrieben. Installieren und Prüfen bleiben eine eigene Frage (R9).
+Acceptance: Jeder Aufruf von `setup`, der nicht nur plant (`plan create|adopt`, R8, und `set-domain --plan`, R29), beginnt mit `complete`: In einem eingerichteten Projekt wird ohne Rückfrage angelegt, was an eigenen Dateien des Plugins fehlt (die Schemakopie, je registrierter Website die leere `.project/sites/<site-id>/optimize.json`). Vorhandenes wird nie überschrieben, es wird keine Datei der Website, kein Manifest und keine `.gitignore` geändert und nichts installiert. Fehlt nichts oder ist keine Website eingerichtet, wird nichts geschrieben. Installieren und Prüfen bleiben eine eigene Frage (R9).
 Source: skills/setup/scripts/static_setup.py
 Source: skills/setup/scripts/site_setup.py
 Source: skills/setup/SKILL.md
