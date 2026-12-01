@@ -106,7 +106,7 @@ EXTERNAL = {
 
 TEXT = {
     "en": {
-        "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I noticed nothing.",
+        "texts": "I read your texts for tone, clarity, contradictions and spelling.", "nothing": " I found no mistakes.",
         "unread": "I did not read your texts this time.",
         "head": "**Your website was checked. {verdict}**",
         "fine": "Everything is fine.", "one": "One point is still open.", "many": "{n} points are still open.",
@@ -121,7 +121,7 @@ TEXT = {
         "unheard": "whether your site works with a reading program (screen reader)",
     },
     "de": {
-        "texts": "Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler.", "nothing": " Mir ist nichts aufgefallen.",
+        "texts": "Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler.", "nothing": " Fehler habe ich keine gefunden.",
         "unread": "Deine Texte habe ich diesmal nicht gelesen.",
         "head": "**Deine Website wurde gepr\u00fcft. {verdict}**",
         "fine": "Es ist alles in Ordnung.", "one": "Ein Punkt ist noch offen.", "many": "{n} Punkte sind noch offen.",
@@ -229,7 +229,9 @@ def render(language: str, state: dict, runs: list, browser_run, plugin: str) -> 
         blocks.append(t["rejected"].format(n=rejected))
     rechecked = any(run.get("rechecked") for run in runs)
     if any(run.get("texts_read") for run in runs):             # never claimed unless the run says so (R46)
-        blocks.append(t["texts"] + ("" if open_facts or any(f["family"] == "editorial" for f in findings) else t["nothing"]))
+        # a suggestion about a missing detail is no mistake in a text
+        mistaken = any(f["family"] == "editorial" and f["criterion"] != "editorial.missing" for f in findings)
+        blocks.append(t["texts"] + ("" if mistaken else t["nothing"]))
     elif not rechecked:
         blocks.append(t["unread"])
     found = next((run["external"] for run in reversed(runs) if "external" in run), None)

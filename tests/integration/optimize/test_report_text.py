@@ -80,7 +80,7 @@ class Report(h.AuditCase):
         empty.write_text("[]")
         run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(empty))
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
-        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Mir ist nichts aufgefallen.", text)
+        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Fehler habe ich keine gefunden.", text)
         self.assertNotRegex(text, "Impressum|Datenschutz")
         run = self.save("plain.json", "audit", "--npm", str(self.npm))
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
@@ -102,6 +102,12 @@ class Report(h.AuditCase):
         self.assertEqual(sorted(editorial), [(False, "proposed"), (True, "wont-do")])
         text = run_report.render("de", self.state(), [{"site": "fx.test"}], None, "website-manager")
         self.assertIn("- **Telefonnummer fehlt**", text)
+        read = [{"site": "fx.test", "texts_read": True}]
+        self.assertIn("Fehler habe ich keine gefunden.", run_report.render("de", self.state(), read, None, "website-manager"))
+        spelling = {"id": "ED-902", "family": "editorial", "criterion": "editorial.spelling", "status": "wont-do", "title": "Tippfehler", "location": "/", "proposal": {}}
+        state = self.state()
+        state["findings"].append(spelling)
+        self.assertNotIn("keine gefunden", run_report.render("de", state, read, None, "website-manager"))
         self.assertNotIn("\u00d6ffnungszeiten", text)
 
     def test_placeholders_a_visitor_sees_are_open_and_the_facts_are_asked_for(self):
@@ -123,7 +129,7 @@ class Report(h.AuditCase):
                                                        "Auf der Seite \u201eNicht gefunden\u201c fehlen noch:\n- Telefon"])
         point = {"id": "ED-901", "family": "editorial", "criterion": "editorial.tone", "status": "approved", "title": "Einleitung", "location": "/", "proposal": {"summary": "K\u00fcrzen"}}
         self.assertIn("- E-Mail-Adresse\n\nAu\u00dferdem:\n- **Einleitung", run_report.render("de", dict(state, findings=[point]), [run], None, "website-manager"))
-        self.assertNotIn("nichts aufgefallen", text)
+        self.assertIn("Fehler habe ich keine gefunden.", text)
         self.assertTrue(text.endswith("Schreib einfach, was du hast; der Rest bleibt offen."), text[-200:])
         other = {"id": "ED-900", "family": "editorial", "criterion": "editorial.tone", "status": "proposed", "title": "Einleitung", "location": "/", "proposal": {"summary": "K\u00fcrzen"}}
         text = run_report.render("de", dict(state, findings=[other]), [run], None, "website-manager")
