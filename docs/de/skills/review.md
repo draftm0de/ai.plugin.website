@@ -13,9 +13,9 @@ Prüft eine Website: Auffindbarkeit in Suchmaschinen (SEO), Barrierefreiheit, Te
 Aufruf: `/website-manager:review` (Codex: `$website-manager:review`). Voraussetzung: Site eingerichtet, mit `rules/seo.md` und `rules/accessibility.md`, installierten Abhängigkeiten, Lockfile und Node 22.23.4 oder neuer mit npm. Der Skill installiert nie, auch nicht bei der Umsetzung.
 
 1. **Prüfen (Audit):** Build in das ignorierte `dist/`, danach SEO- und Barrierefreiheitsprüfung unabhängig voneinander. Bricht ein Schritt ab, wiederholt er ihn einmal und sagt es dir. Ein Aufruf nur mit „prüfe“ prüft, schreibt Vorschläge und aktualisiert die Arbeitsliste, repariert aber nichts.
-2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung (beides in heller und dunkler Darstellung) und 200 % Zoom. Gefundenes sind normale Befunde. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
+2. **Im Browser prüfen:** Bei jedem Audit öffnet er die lokale Vorschau und prüft Farbkontrast, Tastaturbedienung (beides in heller und dunkler Darstellung) und 200 % Zoom. Gefundenes sind normale Befunde. Eine Prüfung gilt für eine Seite erst als erfolgt, wenn er beide Darstellungen gesehen hat; fehlt eine, nennt er sie und beendet keinen Befund dieser Prüfung. Bricht ein Schritt im Browser ab, wiederholt er ihn einmal und sagt es dir; bricht er wieder ab, nennt er die Prüfung als abgebrochen. Ohne Browser oder Vorschau nennt er diese Prüfungen als offen.
    Die Screenreader-Prüfung läuft nur, wenn du sie verlangst: `/website-manager:review <site> screenreader`. Selbst anhören: Seite mit [`preview`](preview.md) öffnen, dann VoiceOver (macOS `Cmd+F5`) oder die Windows-Sprachausgabe (`Strg+Windows+Eingabe`) starten.
-3. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Der Bericht endet mit der Frage, ob ihr die offenen Punkte durchgehen wollt (zum Anklicken, wo die Oberfläche das kann; fehlt nur deine Internetadresse, fragt er direkt danach). Nach deinem Ja fragt er je Befund einmal, ob er ihn umsetzen, offen lassen oder nie umsetzen soll, zum Anklicken, wo die Oberfläche das kann. Ohne Antwort bleibt der Befund offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“).
+3. **Entscheiden:** Er zeigt neue und noch offene Befunde, Abgelehntes nur als Anzahl. Der Bericht endet mit der Frage, ob ihr die offenen Punkte durchgehen wollt (zum Anklicken, wo die Oberfläche das kann; fehlt nur deine Internetadresse, fragt er direkt danach). Nach deinem Ja fragt er je Befund einmal, ob er ihn umsetzen, offen lassen oder nie umsetzen soll, zum Anklicken, wo die Oberfläche das kann. Ohne Antwort bleibt der Befund offen. Du kannst auch direkt je Befund-ID sagen, was gilt (zum Beispiel „SEO-001 freigeben“). Willst du bei einem Vorschlag etwas so lassen, ändert er zuerst den Vorschlag und zeigt ihn dir.
 4. **Umsetzen:** Nur freigegebene Vorschläge, danach prüft er selbst noch einmal.
 
 | Entscheidung | Bedeutung |
@@ -39,12 +39,12 @@ Eine getroffene Entscheidung ändert sich nur auf deinen ausdrücklichen Wunsch.
 ### Befunde
 
 - Technische Fehler, Warnungen und redaktionelle Empfehlungen bleiben getrennt.
-- Bei jedem Lauf liest der Assistent deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Er schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir.
+- Bei jedem Lauf liest der Assistent deine Texte: Ton, Verständlichkeit, Widersprüche und Schreibfehler. Was auffällt, ist ein Vorschlag, den du entscheidest. Ob eine Angabe wahr ist, wird nicht geprüft. Er schlägt auch Angaben vor, die Besucher üblicherweise erwarten und nicht finden, etwa Öffnungszeiten; die Angaben selbst kommen von dir. Impressum, Datenschutz und Rechtsfragen prüft er nicht. Der Bericht sagt, ob die Texte diesmal gelesen wurden.
 - Der Bericht nennt, was deine Website von fremden Anbietern lädt und ob sie etwas im Browser speichert. Ob du dafür einen Cookie-Banner brauchst, entscheidet er nicht und legt keinen an.
 - Zeigt deine Website noch Platzhalter, nennt der Bericht jeden als offen und fragt nach den Angaben.
 - IDs bleiben stabil, Entscheidungen bleiben über Läufe erhalten.
 - Erledigtes wird ganz entfernt, sobald ein vollständiger Lauf nach erfolgreichem Build es nicht mehr meldet. Kommt das Problem wieder, ist es ein neuer Befund.
-- Bei dir bleiben: Text auf Bildern und Verläufen, das Anhören mit einem Screenreader, das Gefühl bei Tastatur und Zoom und der Wahrheitsgehalt. Diese Punkte gelten nie als bestanden.
+- Bei dir bleiben: Text auf Bildern und Verläufen, das Anhören mit einem Screenreader, das Gefühl bei Tastatur und Zoom und der Wahrheitsgehalt. Diese Punkte gelten nie als bestanden. Als gut lesbar nennt er eine Seite nur, wenn er jeden ihrer Texte gemessen hat; sonst sollst du selbst hinsehen.
 - Vorschläge erfinden keine Fakten, Bewertungen oder strukturierten Daten.
 - Suchmaschinen-Registrierung, DNS und Weiterleitungen machst du selbst.
 
