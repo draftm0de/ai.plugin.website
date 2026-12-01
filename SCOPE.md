@@ -33,7 +33,7 @@ Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklung
 ## R1: Plugin-Identität und Skills
 
 Status: confirmed
-Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `start`, `setup`, `brief`, `design`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`.
+Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `start`, `setup`, `brief`, `design`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`. Der Skill `review` hieß früher `optimize`; es gibt keinen Ersatznamen.
 Source: skills/start/SKILL.md
 Source: skills/setup/SKILL.md
 Source: skills/brief/SKILL.md
@@ -126,7 +126,7 @@ Test: tests/integration/edit/test_manifest_contract.py
 ## R41: Einfache Sprache für Menschen ohne Technikwissen
 
 Status: confirmed
-Acceptance: Wer das Plugin benutzt, ist keine Technikerin und kein Techniker. Alles, was die Person liest (Berichte, Fragen, Zwischenmeldungen, Abschlussantworten und Meldungen), ist in einfacher Sprache: kurze Sätze, Alltagswörter, keine internen Nummern, Dateinamen, Befehlsnamen von Werkzeugen, Selektoren oder Messwerte; was nötig ist (etwa der Aufruf einer Funktion), wird als genau dieser eine Text genannt. Einzige Ausnahme bei den Dateinamen ist die Frage vor einer Installation (R9), die `package-lock.json` nennt. Technische Einzelheiten gibt es nur auf Nachfrage. Auch was der Host während der Arbeit zeigt (Schrittliste, Beschreibungen der Arbeitsschritte), steht in der Operator-Sprache und in Alltagswörtern; eine Schrittliste, die vor dem Lesen der Sprache angelegt wurde, wird danach ersetzt. Der Bericht von `review` sagt, was offen ist, was die Person tun kann, was erledigt ist, was angesehen wurde und was nicht geprüft wurde. Nichts Ungeprüftes wird als in Ordnung dargestellt.
+Acceptance: Wer das Plugin benutzt, ist keine Technikerin und kein Techniker. Alles, was die Person liest (Berichte, Fragen, Zwischenmeldungen, Abschlussantworten und Meldungen), ist in einfacher Sprache: kurze Sätze, Alltagswörter, keine internen Nummern, Dateinamen, Befehlsnamen von Werkzeugen, Selektoren oder Messwerte; was nötig ist (etwa der Aufruf einer Funktion), wird als genau dieser eine Text genannt. Ausnahmen bei den Dateinamen: die Frage vor einer Installation (R9), die `package-lock.json` nennt, und die Fehler- und Stoppmeldungen nach `docs/standards/messages.md`, deren Ursache den betroffenen Ordner oder die Datei mit Pfad nennt. Befehle, die die Person kopieren soll (etwa `brew install node`, `npm install` im Site-Ordner), stehen als genau dieser Text in der Meldung. Technische Einzelheiten gibt es nur auf Nachfrage. Auch was der Host während der Arbeit zeigt (Schrittliste, Beschreibungen der Arbeitsschritte), steht in der Operator-Sprache und in Alltagswörtern; eine Schrittliste, die vor dem Lesen der Sprache angelegt wurde, wird danach ersetzt. Der Bericht von `review` sagt, was offen ist, was die Person tun kann, was erledigt ist, was angesehen wurde und was nicht geprüft wurde. Nichts Ungeprüftes wird als in Ordnung dargestellt.
 Source: skills/_shared/references/style.md
 Source: skills/review/scripts/run_report.py
 Source: skills/_shared/scripts/website_messages.py
@@ -155,7 +155,7 @@ Test: tests/integration/edit/test_checks_and_finish.py
 ## R17: Kommunikation mit der Person
 
 Status: confirmed
-Acceptance: Wie mit der Person gesprochen wird, steht einmal in der gemeinsamen Referenz `skills/_shared/references/style.md`; jeder Skill liest sie nach den Sprachregeln und führt keine Kopie davon. Die Antwortsprache kommt ausschließlich aus der gespeicherten Operatorsprache (R27). Die Person wird in jeder Antwort geduzt (deutsch „du“, nie „Sie“; in anderen Sprachen die vertraute Form), nicht nur in Fehlermeldungen. Die Referenz verlangt eigenständiges Erledigen des Auftrags, Rückfragen nur bei ergebnisrelevanten Lücken, eine kurze Schlussantwort ohne technische Details (Prozess-IDs, Ports, Exit-Codes, Hashes, Diffs) und dass eine fehlende Pflichtprüfung nie nachträglich zu „optional“ umgedeutet wird.
+Acceptance: Wie mit der Person gesprochen wird, steht einmal in der gemeinsamen Referenz `skills/_shared/references/style.md`; jeder Skill liest sie nach den Sprachregeln und führt keine Kopie davon. Die Antwortsprache kommt ausschließlich aus der gespeicherten Operatorsprache (R27); einzige Ausnahme ist ein Fehler des Sprach-Helfers selbst, bevor eine Sprache gespeichert ist: dann gilt die Sprache des Textes der Person. Die Person wird in jeder Antwort geduzt (deutsch „du“, nie „Sie“; in anderen Sprachen die vertraute Form), nicht nur in Fehlermeldungen. Die Referenz verlangt eigenständiges Erledigen des Auftrags, Rückfragen nur bei ergebnisrelevanten Lücken, eine kurze Schlussantwort ohne technische Details (Prozess-IDs, Ports, Exit-Codes, Hashes, Diffs) und dass eine fehlende Pflichtprüfung nie nachträglich zu „optional“ umgedeutet wird.
 Source: skills/_shared/references/style.md
 Test: tests/contracts/test_style_contract.py
 Test: tests/contracts/test_setup_contract.py
@@ -221,7 +221,7 @@ Test: tests/integration/edit/test_manifest_contract.py
 ## R29: Manifest Version 2, Site-ID und optionale Domain
 
 Status: confirmed
-Acceptance: Das Manifest hat `version` 2. `name` ist die stabile interne Site-ID (zugleich Ordnername und Besitzschlüssel), keine Domain; `domain` ist optional und enthält ausschließlich eine ausdrücklich angegebene Domain; fehlendes `domain` heißt „Domain noch nicht festgelegt“. Aus `name`, `site.ts` oder `astro.config.mjs` wird nie eine Domain abgeleitet oder übernommen. Ohne Domain entstehen keine absoluten Canonical-, Social-, Sitemap- oder robots-Adressen und keine Platzhalterdomain. `setup create|adopt <site-id> [--domain D]`; `setup set-domain <site-id> <domain>` trägt eine Domain später nach (ID, Pfad, Port und Zuordnungen bleiben; in den beiden Adressdateien wird nur die Adresszeile gesetzt, alles übrige bleibt unverändert, auch bei seither angepassten Websites; ist die Stelle nicht eindeutig oder fehlt die Datei, Konflikt ohne Schreibzugriff; das Besitzprotokoll führt eine zuvor schon geänderte Datei weiter als geändert). Bei einer übernommenen Site (`adopt`) lehnt `set-domain` ohne Schreibzugriff ab, weil deren Dateien nicht dem Plugin gehören; die Person trägt die Domain dort selbst ein. Manifest und domainabhängige Konfiguration müssen übereinstimmen (`site_common/consistency.py`: Textprüfung ohne Ausführung von Code, Kommentare zählen nicht, Symlinks werden nie gefolgt; nicht erkennbare oder dynamische Konfiguration ist „nicht zuverlässig prüfbar“, nie „domainlos“); Widersprüche stoppen `setup` (Plan und `verify`), `preview` (Startpfade), `review`, `edit` und den Resolver vor Änderungen, Builds und Prozessen und werden konkret gemeldet, nie repariert.
+Acceptance: Das Manifest hat `version` 2. `name` ist die stabile interne Site-ID (zugleich Ordnername und Besitzschlüssel), keine Domain; `domain` ist optional und enthält ausschließlich eine ausdrücklich angegebene Domain; fehlendes `domain` heißt „Domain noch nicht festgelegt“. Aus `name`, `site.ts` oder `astro.config.mjs` wird nie eine Domain abgeleitet oder übernommen. Ohne Domain entstehen keine absoluten Canonical-, Social-, Sitemap- oder robots-Adressen und keine Platzhalterdomain. `setup create|adopt <site-id> [--domain D]`; `setup set-domain <site-id> <domain> [--plan]` trägt eine Domain später nach (mit `--plan` wird nur gezeigt, was sich ändern würde, ohne Schreibzugriff; ID, Pfad, Port und Zuordnungen bleiben; in den beiden Adressdateien wird nur die Adresszeile gesetzt, alles übrige bleibt unverändert, auch bei seither angepassten Websites; ist die Stelle nicht eindeutig oder fehlt die Datei, Konflikt ohne Schreibzugriff; das Besitzprotokoll führt eine zuvor schon geänderte Datei weiter als geändert). Bei einer übernommenen Site (`adopt`) lehnt `set-domain` ohne Schreibzugriff ab, weil deren Dateien nicht dem Plugin gehören; die Person trägt die Domain dort selbst ein. Manifest und domainabhängige Konfiguration müssen übereinstimmen (`site_common/consistency.py`: Textprüfung ohne Ausführung von Code, Kommentare zählen nicht, Symlinks werden nie gefolgt; nicht erkennbare oder dynamische Konfiguration ist „nicht zuverlässig prüfbar“, nie „domainlos“); Widersprüche stoppen `setup` (Plan und `verify`), `preview` (Startpfade), `review`, `edit` und den Resolver vor Änderungen, Builds und Prozessen und werden konkret gemeldet, nie repariert.
 Source: skills/_shared/scripts/site_common/manifest.py
 Source: skills/_shared/scripts/site_common/consistency.py
 Source: skills/setup/scripts/static_setup.py
@@ -254,7 +254,7 @@ Test: tests/integration/edit/test_prerequisites.py
 ## R27: Persistente Operatorsprache pro Projekt
 
 Status: confirmed
-Acceptance: Alle Skills lesen vor fachlichen Rückfragen oder Aktionen die Operatorsprache aus dem ausgewählten Projekt. Fehlt sie, wird zuerst allein nach der bevorzugten Sprache gefragt und die explizite Antwort persistiert. Spätere Aufrufe und neue Sitzungen verwenden diese Sprache ohne erneute Frage. Ein ausdrücklicher Änderungswunsch aktualisiert nur dieses Projekt. Website- und Dokumentationssprache bleiben unabhängig. Ungültige Formate werden ohne Überschreiben abgelehnt. Das bestimmt die Sprachauswahl von R17; der übrige Kommunikationsvertrag bleibt erhalten. Der `publish`-Platzhalter nutzt dafür ausschließlich den gemeinsamen Helper und den gewählten Projektordner und liest weder Manifest noch Site-Inhalte.
+Acceptance: Alle Skills lesen vor fachlichen Rückfragen oder Aktionen die Operatorsprache aus dem ausgewählten Projekt. Fehlt sie, wird zuerst allein nach der bevorzugten Sprache gefragt und die explizite Antwort persistiert. Spätere Aufrufe und neue Sitzungen verwenden diese Sprache ohne erneute Frage. Fällt der Helfer selbst aus, bevor eine Sprache gespeichert ist, gilt für diese eine Meldung die Sprache des Textes der Person. Ein ausdrücklicher Änderungswunsch aktualisiert nur dieses Projekt. Website- und Dokumentationssprache bleiben unabhängig. Ungültige Formate werden ohne Überschreiben abgelehnt. Das bestimmt die Sprachauswahl von R17; der übrige Kommunikationsvertrag bleibt erhalten. Der `publish`-Platzhalter nutzt dafür ausschließlich den gemeinsamen Helper und den gewählten Projektordner und liest weder Manifest noch Site-Inhalte.
 Source: skills/_shared/references/operator-language.md
 Source: skills/_shared/scripts/operator_language.py
 Source: skills/setup/SKILL.md
@@ -302,7 +302,7 @@ Test: tests/native/website/test_real_tools.py
 ## R9: setup – übernehmen, prüfen, Ablehnungen
 
 Status: confirmed
-Acceptance: `setup adopt <site-id>` registriert einen vorhandenen statischen Ordner und ändert keine Datei darin (Baumhash vor und nach dem Lauf gleich); blockierende Befunde (fehlende oder ungültige `package.json`, kein `build`-Skript, nicht ignorierte Build-Ausgabe, fehlender Ordner oder Symlink) ergeben `invalid` ohne Änderung, Warnungen werden gemeldet und nicht repariert; `setup verify <site-id>` führt Installation, Build und Prüfung mit echten Exit-Codes aus, regeneriert und überschreibt keine Site-Datei und meldet geänderte erzeugte Dateien als `modified (kept)`; mit `--build` laufen dieselben drei Schritte; `update`, `--add-missing`, `--regenerate`, `--adopt-edits`, `plan` ohne Operation sowie der Typ `astro` und die entfernten Docker-Optionen werden abgelehnt und nie übersetzt. Nennt der Auftrag die Installation nicht, nennt der Skill vor `verify` bzw. `--build` die Installation und `package-lock.json` und wartet auf ein Ja; Zustände und Exit-Codes des Befehls bleiben. Vor jedem Lauf mit Installation (`verify`, `--build`) prüft `setup`, ob Node und npm vorhanden sind; fehlt eines, ergibt der Lauf `invalid`, schreibt und startet nichts (das vorausgehende Ergänzen nach R40 ausgenommen) und nennt zum Kopieren den Befehl für das laufende System (macOS `brew install node`, Windows `winget install OpenJS.NodeJS.LTS`, sonst den Download von nodejs.org). Die Voraussetzung mit beiden Befehlen steht in der Dokumentation.
+Acceptance: `setup adopt <site-id>` registriert einen vorhandenen statischen Ordner und ändert keine Datei darin (Baumhash vor und nach dem Lauf gleich); außerhalb des Site-Ordners legt es wie `create` den Zustandsordner mit der leeren Arbeitsliste an (R36); blockierende Befunde (fehlende oder ungültige `package.json`, kein `build`-Skript, nicht ignorierte Build-Ausgabe, fehlender Ordner oder Symlink) ergeben `invalid` ohne Änderung, Warnungen werden gemeldet und nicht repariert; `setup verify <site-id>` führt Installation, Build und Prüfung mit echten Exit-Codes aus, regeneriert und überschreibt keine Site-Datei und meldet geänderte erzeugte Dateien als `modified (kept)`; mit `--build` laufen dieselben drei Schritte; `update`, `--add-missing`, `--regenerate`, `--adopt-edits`, `plan` ohne Operation sowie der Typ `astro` und die entfernten Docker-Optionen werden abgelehnt und nie übersetzt. Nennt der Auftrag die Installation nicht, nennt der Skill vor `verify` bzw. `--build` die Installation und `package-lock.json` und wartet auf ein Ja; Zustände und Exit-Codes des Befehls bleiben. Vor jedem Lauf mit Installation (`verify`, `--build`) prüft `setup`, ob Node und npm vorhanden sind; fehlt eines, ergibt der Lauf `invalid`, schreibt und startet nichts (das vorausgehende Ergänzen nach R40 ausgenommen) und nennt zum Kopieren den Befehl für das laufende System (macOS `brew install node`, Windows `winget install OpenJS.NodeJS.LTS`, sonst den Download von nodejs.org). Die Voraussetzung mit beiden Befehlen steht in der Dokumentation.
 Source: skills/setup/scripts/static_setup.py
 Source: skills/setup/SKILL.md
 Test: tests/integration/setup/test_tool_precheck.py
@@ -314,7 +314,7 @@ Test: tests/contracts/test_style_contract.py
 ## R40: setup – Fehlendes ergänzen
 
 Status: confirmed
-Acceptance: Jeder Aufruf von `setup`, der nicht nur plant (`plan create|adopt`, R8, und `set-domain --plan`, R29), beginnt mit `complete`: In einem eingerichteten Projekt wird ohne Rückfrage angelegt, was an eigenen Dateien des Plugins fehlt (die Schemakopie, je registrierter Website die leere `.project/sites/<site-id>/optimize.json`). Vorhandenes wird nie überschrieben (nur das eigene Besitzprotokoll erhält den Eintrag einer wiederhergestellten Schemakopie), es wird keine Datei der Website, kein Manifest und keine `.gitignore` geändert und nichts installiert. Fehlt nichts oder ist keine Website eingerichtet, wird nichts geschrieben. Installieren und Prüfen bleiben eine eigene Frage (R9).
+Acceptance: Jeder Aufruf von `setup`, der nicht nur plant (`plan create|adopt`, R8, und `set-domain --plan`, R29), beginnt mit `complete`: In einem eingerichteten Projekt wird ohne Rückfrage angelegt, was an eigenen Dateien des Plugins fehlt (die Schemakopie, je registrierter Website die leere `.project/sites/<site-id>/optimize.json`); das ist eine bewusste Festlegung dieses Plugins, weil es nur eigene Dateien betrifft und nichts überschrieben wird. Vorhandenes wird nie überschrieben (nur das eigene Besitzprotokoll erhält den Eintrag einer wiederhergestellten Schemakopie), es wird keine Datei der Website, kein Manifest und keine `.gitignore` geändert und nichts installiert. Fehlt nichts oder ist keine Website eingerichtet, wird nichts geschrieben. Installieren und Prüfen bleiben eine eigene Frage (R9).
 Source: skills/setup/scripts/static_setup.py
 Source: skills/setup/scripts/site_setup.py
 Source: skills/setup/SKILL.md
@@ -349,31 +349,63 @@ Test: tests/contracts/test_preview_contract.py
 
 ## Skill review
 
-## R12: review – Audit und Arbeitsliste
-
+## R12: review – Audit-Lauf und Ergebnis
 Status: confirmed
-Acceptance: Der Skill heißt `review` (früher `optimize`; es gibt keinen Ersatznamen). Die Arbeitsliste behält Dateiname und Format. `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus, liest die echten Exit-Codes und vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`; eine abgebrochene Prüfung (auch der Bau) wird genau einmal automatisch wiederholt; bricht sie wieder ab, gilt sie als nicht erledigt, und der Bericht nennt jede abgebrochene Prüfung, auch eine, die erst beim zweiten Versuch durchlief; der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt. Als Arbeitsstand schreibt `audit` ausschließlich die eine Arbeitsliste `.project/sites/<site>/optimize.json` (die Vorschau für die Browserprüfung nach R38 führt ihren eigenen Zustand nach R10); es gibt keine Laufberichte und keine Historie, und die Datei wächst nur mit der Zahl der nicht erledigten Befunde, nicht mit der Zahl der Läufe. Sie enthält nur Nicht-Erledigtes mit Status und Erfassungsdatum. Ein Befund, den eine vollständige Prüfung nach erfolgreichem Build nicht mehr meldet, wird unabhängig von seinem Status ganz entfernt; kehrt das Problem zurück, ist es ein neuer Befund mit neuer ID (IDs werden nie wiederverwendet). Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt; redaktionelle Empfehlungen werden nie durch fehlende Prüfung entfernt: eine mit benannter Kontrollbedingung endet, wenn diese zutrifft, eine ohne Kontrollbedingung, wenn die Person sie freigegeben hat, `review` sie umgesetzt hat (`apply` oder `--applied`) und die Nachprüfung vollständig durchläuft; manuelle Prüfpunkte stehen in jedem Laufergebnis und gelten nie als bestanden (was der Browser prüft, regelt R38). Befunde behalten stabile IDs (Site + Kriterium + Ort; redaktionelle Empfehlungen zusätzlich über ihren Ausgangstext am selben Ort), Entscheidungen bleiben über Läufe erhalten. Ausgaben fehlgeschlagener Schritte und angewendete Änderungen stehen nur im Ergebnis des Laufs. Eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen; Symlinks im Ordner der Arbeitsliste und unsichere Sitenamen werden abgelehnt; Tokenmuster in Werkzeugausgaben werden geschwärzt.
+Acceptance: `audit.py audit` baut in das ignorierte `dist/`, führt `seo:check` und `a11y:check` unabhängig voneinander aus und liest die echten Exit-Codes. Ergebnis ist `clean`, `clean-with-warnings`, `errors`, `incomplete` (fehlendes Werkzeug, Abhängigkeit, Lockfile, Build oder unlesbare Ausgabe, nie als sauber gemeldet) oder `readonly-violated`.
 Source: skills/review/scripts/audit.py
 Source: skills/review/scripts/findings.py
-Source: skills/review/scripts/worklist.py
-Source: skills/review/scripts/store.py
 Source: skills/review/references/review.md
-Source: skills/review/SKILL.md
 Test: tests/integration/review/test_audit.py
 Test: tests/integration/review/test_report_and_guard.py
-Test: tests/integration/review/test_source_state_links.py
-Test: tests/integration/review/test_worklist_bytes.py
-Test: tests/integration/review/test_store.py
 Test: tests/unit/review/test_findings.py
-Test: tests/unit/review/test_findings_templates.py
+Test: tests/native/website/test_real_tools.py
+
+## R55: review – Nur lesende Prüfung
+Status: confirmed
+Acceptance: `audit` vergleicht Pfade und Hashes der nicht ignorierten, nicht privaten Projektdateien vor und nach dem Lauf; eine Abweichung ergibt `readonly-violated`, wird aufgelistet und nicht zurückgesetzt. Erwartete Schreibvorgänge (ignorierte Build-Ausgabe, die Arbeitsliste) sind keine Verletzung. Der Lauf installiert nie (auch nicht in einer Kopie), committet nie und ändert keinen Site-Inhalt. Als Arbeitsstand schreibt `audit` ausschließlich die eine Arbeitsliste `.project/sites/<site>/optimize.json` (die Vorschau für die Browserprüfung nach R38 führt ihren eigenen Zustand nach R10). Symlinks werden nie gefolgt.
+Source: skills/review/scripts/audit.py
+Source: skills/review/scripts/store.py
+Test: tests/integration/review/test_report_and_guard.py
+Test: tests/integration/review/test_source_state_links.py
+Test: tests/integration/review/test_store.py
 Test: tests/integration/review/test_isolated_copy.py
 Test: tests/contracts/test_review_contract.py
-Test: tests/native/website/test_real_tools.py
+
+## R56: review – Abgebrochene Prüfungen
+Status: confirmed
+Acceptance: Eine abgebrochene Prüfung (auch der Bau) wird genau einmal automatisch wiederholt. Bricht sie wieder ab, gilt sie als nicht erledigt. Der Bericht nennt jede abgebrochene Prüfung, auch eine, die erst beim zweiten Versuch durchlief.
+Source: skills/review/scripts/audit.py
+Test: tests/integration/review/test_audit.py
+
+## R57: review – Die Arbeitsliste
+Status: confirmed
+Acceptance: Die Arbeitsliste behält Dateiname und Format. Es gibt keine Laufberichte und keine Historie; die Datei wächst nur mit der Zahl der nicht erledigten Befunde, nicht mit der Zahl der Läufe. Sie enthält nur Nicht-Erledigtes mit Status und Erfassungsdatum. Ausgaben fehlgeschlagener Schritte und angewendete Änderungen stehen nur im Ergebnis des Laufs, nicht in der Datei. Eine von Hand geänderte oder beschädigte Arbeitsliste stoppt jeden Befehl vor dem Bauen. Symlinks im Ordner der Arbeitsliste und unsichere Sitenamen werden abgelehnt.
+Source: skills/review/scripts/worklist.py
+Source: skills/review/scripts/store.py
+Test: tests/integration/review/test_store.py
+Test: tests/integration/review/test_worklist_bytes.py
+Test: tests/integration/review/test_audit.py
+
+## R58: review – Befund-IDs und Ende eines Befunds
+Status: confirmed
+Acceptance: Befunde behalten stabile IDs (Site + Kriterium + Ort; redaktionelle Empfehlungen zusätzlich über ihren Ausgangstext am selben Ort); Entscheidungen bleiben über Läufe erhalten. Ein Befund, den eine vollständige Prüfung nach erfolgreichem Build nicht mehr meldet, wird unabhängig von seinem Status ganz entfernt; kehrt das Problem zurück, ist es ein neuer Befund mit neuer ID (IDs werden nie wiederverwendet).
+Source: skills/review/scripts/findings.py
+Source: skills/review/scripts/worklist.py
+Test: tests/integration/review/test_audit.py
+Test: tests/unit/review/test_findings.py
+
+## R59: review – Befundklassen und redaktionelle Empfehlungen
+Status: confirmed
+Acceptance: Befundklassen (technischer Fehler, Warnung, redaktionelle Empfehlung) werden nie vermischt. Redaktionelle Empfehlungen werden nie durch fehlende Prüfung entfernt: eine mit benannter Kontrollbedingung endet, wenn diese zutrifft, eine ohne Kontrollbedingung, wenn die Person sie freigegeben hat, `review` sie umgesetzt hat (`apply` oder `--applied`) und die Nachprüfung vollständig durchläuft. Manuelle Prüfpunkte stehen in jedem Laufergebnis und gelten nie als bestanden (was der Browser prüft, regelt R38).
+Source: skills/review/scripts/worklist.py
+Source: skills/review/scripts/findings.py
+Test: tests/integration/review/test_report_and_guard.py
+Test: tests/integration/review/test_audit.py
 
 ## R13: review – Entscheidungen und Umsetzung
 
 Status: confirmed
-Acceptance: Befundstatus sind genau `proposed`, `approved`, `deferred`, `wont-do`; `decide` ändert nur die Entscheidung (keinen Site-Inhalt, keinen Build), eine bereits entschiedene Sache nur mit `--change`; ein abgelehnter (`wont-do`) Befund wird nur noch so weit geführt, dass er wiedererkannt wird (ID, Titel, Ort, Status, Erfassungsdatum, Grund, Ausgangstext), erhält keinen neuen Vorschlag, wird nicht erneut vorgelegt und muss vor einer Freigabe wieder geöffnet werden; `apply` setzt nur freigegebene, nicht veraltete Vorschläge mit mechanischem `edit` um (Suchtext genau einmal, nur in einer nicht ignorierten Projektdatei der Site; Pfade außerhalb der Site, `..`, absolute Pfade und Symlinks werden abgelehnt), lehnt alles andere ab, installiert nie und führt die vollständige Neuprüfung selbst aus; ein geänderter Vorschlag oder Ausgangstext macht die Freigabe ungültig; ein Befund wird nur entfernt, wenn ein vollständiger Lauf nach erfolgreichem Build ihn nicht mehr meldet, bei Fehlschlag oder unvollständiger Prüfung bleibt er mit seinem Status und einem Grund; fremde Änderungen im Projekt bleiben erhalten; Vorschläge erfinden keine Fakten, Quellen, Bewertungen oder strukturierten Daten für nicht sichtbare Inhalte und versprechen kein Ranking.
+Acceptance: Befundstatus sind genau `proposed`, `approved`, `deferred`, `wont-do`; `decide` ändert nur die Entscheidung (keinen Site-Inhalt, keinen Build), eine bereits entschiedene Sache nur mit `--change`; ein abgelehnter (`wont-do`) Befund wird nur noch so weit geführt, dass er wiedererkannt wird (ID, Titel, Ort, Status, Erfassungsdatum, Grund, Ausgangstext), erhält keinen neuen Vorschlag, wird nicht erneut vorgelegt und muss vor einer Freigabe wieder geöffnet werden; `apply` setzt nur freigegebene, nicht veraltete Vorschläge mit einer mechanischen Ersetzung (Feld `edit` des Vorschlags, nicht der Skill `edit`) um (Suchtext genau einmal, nur in einer nicht ignorierten Projektdatei der Site; Pfade außerhalb der Site, `..`, absolute Pfade und Symlinks werden abgelehnt), lehnt alles andere ab, installiert nie und führt die vollständige Neuprüfung selbst aus; ein geänderter Vorschlag oder Ausgangstext macht die Freigabe ungültig; wann ein Befund endet, regelt R58; bei Fehlschlag oder unvollständiger Prüfung bleibt er mit seinem Status und einem Grund; fremde Änderungen im Projekt bleiben erhalten; Vorschläge erfinden keine Fakten, Quellen, Bewertungen oder strukturierten Daten für nicht sichtbare Inhalte und versprechen kein Ranking.
 Source: skills/review/scripts/audit.py
 Source: skills/review/scripts/worklist.py
 Source: skills/review/references/review.md
@@ -384,42 +416,137 @@ Test: tests/integration/review/test_report_and_guard.py
 Test: tests/integration/review/test_source_state_links.py
 Test: tests/contracts/test_review_contract.py
 
-## R37: review – Ergebnisanzeige und geführte Auswahl
-
+## R37: review – Ergebnisanzeige
 Status: confirmed
-Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde; im Bericht stehen Vorschläge zu fehlenden Angaben unter einer eigenen Überschrift, die sagt, dass die Person entscheidet; Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet. Den Bericht erzeugt das Skript als fertigen Text (`audit.py report`): Befunde mit Vorschlag und Stand, Erledigtes, Prüfstand des Browsers, eine Aufzählung dessen, was nicht geprüft wurde (darin der Screenreader, wenn er nicht lief) und der Screenreader-Hinweis, nichts über die Zeit nach dem Veröffentlichen; er ist in Deutsch oder Englisch, und der Befehl schreibt nichts. Die Antwort eines Laufs ist dieser Bericht, vollständig und unverändert; ist etwas unentschieden, endet er mit einer Frage in einem Satz, ob die offenen Punkte durchgegangen werden sollen, und im selben Schritt wird nichts weiter gefragt. Kann der Host Antwortknöpfe unter der Antwort zeigen, wird diese Frage anklickbar angeboten, ohne dass etwas getippt werden muss. Ist nur noch eine fehlende Angabe unentschieden (die Internetadresse), fragt der Bericht am Ende direkt nach ihr und nicht, ob die Punkte durchgegangen werden sollen; er bittet nicht zweimal darum. Die Auswahlfragen kommen erst nach einem Ja in der folgenden Antwort; nach einer Umsetzung fragt der Bericht nicht erneut. Ein konkreter Auftrag wird direkt befolgt. Dabei und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Gibt es offene Entscheidungen, fragt der Skill je Befund genau einmal, mit den drei Antworten „Umsetzen“, „Offen lassen“ und „Nie“ (eine davon), über die Auswahl des Hosts und bei einer Höchstzahl an Fragen in Blöcken, sonst durch Nennen der IDs. Kein Befund steht in einer zweiten Frage. Erst wenn alle Antworten da sind, wird gehandelt. „Offen lassen“ und keine Antwort ändern nichts und gelten nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
-Source: skills/review/SKILL.md
+Acceptance: Das Laufergebnis trennt neue, noch offene (einschließlich freigegebener), zurückgestellte und erledigte Befunde. Im Bericht stehen Vorschläge zu fehlenden Angaben (R65) unter einer eigenen Überschrift, die sagt, dass die Person entscheidet. Abgelehntes wird nur als Anzahl gemeldet und erst auf Wunsch aufgelistet.
 Source: skills/review/scripts/audit.py
 Source: skills/review/scripts/run_report.py
 Test: tests/integration/review/test_report_text.py
 Test: tests/integration/review/test_audit.py
-Test: tests/contracts/test_review_contract.py
 
-## R38: review – Barrierefreiheit im Browser
-
+## R62: review – Der Bericht als fertiger Text
 Status: confirmed
-Acceptance: Farbkontrast, Tastaturbedienung, 200 % Zoom und die für Screenreader nötigen Namen gehören zu `review`. Die ersten drei werden bei jedem Audit mit dem Browserwerkzeug des Hosts an der lokalen Vorschau (`preview`-Controller) geprüft, Farbkontrast und Tastaturbedienung jede Seite in heller und in dunkler Darstellung. Welche Darstellung gezeigt wurde, sagt die Seite selbst. Beide Prüfungen gelten für eine Seite erst als erfolgt, wenn beide Darstellungen gesehen wurden; fehlt eine, entstehen Befunde, aber keiner endet, und die fehlende wird genannt. Die Screenreader-Prüfung läuft nur auf ausdrückliche Anfrage der Person; lief sie nicht, endet die Antwort mit einem Hinweis, wie man sie anfordert und wie man den Screenreader des Rechners selbst startet (macOS `Cmd+F5`, Windows `Strg+Windows+Eingabe`), und ohne Anfrage wird dazu weder ein Befund angelegt noch beendet. Die Messwerte stammen nur aus den Werkzeugergebnissen des laufenden Gesprächs; Sitzungsprotokolle, Logs oder andere Dateien des Hosts werden dafür nie gelesen, auch nicht die der eigenen Sitzung. Zwei nur lesende Skripte erfassen die Seite; jedes wird einmal ganz übergeben und danach durch einen kurzen Aufruf aus dem Sitzungsspeicher des Vorschau-Tabs ausgeführt; die Regeln stehen in `scripts/browser.py`, nicht im Ermessen des Modells. Gefundene Probleme sind normale Barrierefreiheitsbefunde mit Status, Entscheidung und Erfassungsdatum. Die Entwicklerleiste, die die lokale Vorschau einblendet, gehört nicht zur Website und erzeugt keine Befunde. Farben werden auch in den Schreibweisen oklab und oklch gelesen. Als gut lesbar wird eine Seite nur genannt, wenn jeder ihrer Texte gemessen wurde; sonst sagt der Bericht, dass die Person selbst hinschauen soll. Ist auf einer Seite kein einziger Text messbar, gilt ihr Kontrast als nicht geprüft, und ein Kontrastbefund zu einem nicht messbaren Text endet nicht. Was geprüft, gefunden, nicht messbar und nicht geprüft ist, steht in fertigen Texten in der Operator-Sprache, die die Antwort unverändert enthält; nicht Messbares und nicht Geprüftes steht beim übrigen nicht Geprüften, nicht bei den Ergebnissen; Geprüftes wird nie als Aufgabe der Person genannt. Seiten werden mit ihrem Pfad benannt; eine andere Angabe wird mit einer Meldung abgelehnt, die das sagt. Als geprüft gilt je Seite nur, wozu in diesem Lauf Daten vorliegen; ein Browserbefund endet nur, wenn dieselbe Prüfung derselben Seite ihn nicht mehr findet oder die Seite nicht mehr gebaut wird. Nicht Messbares (Text auf Bildern oder Verläufen), das Anhören mit einem Screenreader und das Bediengefühl bleiben bei der Person. Bricht ein Schritt im Browser ab, wird er einmal wiederholt und das gesagt; bricht er wieder ab, bleibt die Prüfung offen und wird als abgebrochen genannt. Ohne Browser oder startbare Vorschau bleiben die Prüfungen offen und werden so genannt; `review` installiert dafür nichts und startet keinen eigenen Browser.
-Source: skills/review/scripts/browser.py
+Acceptance: Den Bericht erzeugt das Skript als fertigen Text (`audit.py report`): Befunde mit Vorschlag und Stand, Erledigtes, Prüfstand des Browsers, eine Aufzählung dessen, was nicht geprüft wurde (darin der Screenreader, wenn er nicht lief) und der Screenreader-Hinweis, nichts über die Zeit nach dem Veröffentlichen. Er ist in Deutsch oder Englisch, und der Befehl schreibt nichts. Die Antwort eines Laufs ist dieser Bericht, vollständig und unverändert.
 Source: skills/review/scripts/audit.py
-Source: skills/review/scripts/worklist.py
-Source: skills/review/resources/collect.js
-Source: skills/review/resources/focus.js
-Source: skills/_shared/scripts/website_messages.py
+Source: skills/review/scripts/run_report.py
 Source: skills/review/SKILL.md
-Test: tests/integration/review/test_browser.py
 Test: tests/integration/review/test_report_text.py
 Test: tests/contracts/test_review_contract.py
 
-## R46: review – Textprüfung
-
+## R63: review – Schlussfrage des Berichts
 Status: confirmed
-Acceptance: Bei jedem Audit liest `review` alle Texte, die Besucher oder Suchergebnisse zeigen, und misst sie am Ton und an der Sprache aus dem Briefing und den Markenregeln, ohne diese an den anderen Seiten. Gesucht werden Brüche im Ton (auch „du“ neben „Sie“), unverständliche Sätze, Widersprüche und Schreib- oder Grammatikfehler. Vorgeschlagen wird nur, was klar falsch ist, nie eine Umformulierung nach Geschmack; Gelistetes und Abgelehntes wird nicht erneut vorgeschlagen. Was auffällt, ist eine redaktionelle Empfehlung, die die Person entscheidet; Fehlendes oder Widersprüchliches wird erfragt, nie erfunden. Beim Lesen wird auch vorgeschlagen, was Besucher einer solchen Website üblicherweise erwarten und nirgends finden (Öffnungszeiten, Telefon, E-Mail, Anschrift, Anfahrt, Preise, Terminbuchung, Sprachen, Barrierefreiheit vor Ort), je Angabe ein eigener Vorschlag unter einem festen Namen, damit eine Ablehnung unabhängig vom Wortlaut gilt; ohne eigenen Wert, nie für schon Genanntes oder als Platzhalter Markiertes. Ob Angaben wahr sind, wird nicht beurteilt. Impressum, Datenschutz und Rechtsfragen werden weder geprüft noch als Aufgabe genannt. Der Bericht sagt nur dann, dass die Texte gelesen wurden, wenn das Laufergebnis es trägt (`--editorial`, auch mit leerer Liste); sonst sagt er, dass sie diesmal nicht gelesen wurden (ausgenommen der Bericht allein über eine Umsetzung: er sagt dazu nichts). Gibt es keinen Befund zu einem Fehler in den Texten, sagt er auch das; fehlende Angaben (Platzhalter und Vorschläge dazu) zählen nicht als Textfehler. Platzhalter, die Besucher noch sehen (als offene Angabe markierte Stellen der gebauten Seiten), findet das Skript selbst; der Bericht nennt unter dem Offenen je Seite, was fehlt, als Aufzählung (ohne die Wörter, die nur die offene Stelle markieren), zählt jede Angabe mit und fragt nach den Angaben (zusammen mit anderen offenen Entscheidungen erst nach dem Ja). Eingetragen wird nur, was die Person nennt. Platzhalter werden bei jedem Lauf neu gelesen und nicht in der Arbeitsliste gespeichert.
+Acceptance: Ist etwas unentschieden, endet der Bericht mit einer Frage in einem Satz, ob die offenen Punkte durchgegangen werden sollen, und im selben Schritt wird nichts weiter gefragt. Kann der Host Antwortknöpfe unter der Antwort zeigen, wird diese Frage anklickbar angeboten, ohne dass etwas getippt werden muss. Ist nur noch eine fehlende Angabe unentschieden (die Internetadresse), fragt der Bericht am Ende direkt nach ihr und nicht, ob die Punkte durchgegangen werden sollen; er bittet nicht zweimal darum. Die Auswahlfragen kommen erst nach einem Ja in der folgenden Antwort; nach einer Umsetzung fragt der Bericht nicht erneut. Ein konkreter Auftrag wird direkt befolgt.
+Source: skills/review/scripts/run_report.py
+Source: skills/review/SKILL.md
+Test: tests/integration/review/test_report_text.py
+Test: tests/contracts/test_review_contract.py
+
+## R64: review – Geführte Auswahl
+Status: confirmed
+Acceptance: Gibt es offene Entscheidungen, fragt der Skill je Befund genau einmal, mit den drei Antworten „Umsetzen“, „Offen lassen“ und „Nie“ (eine davon), über die Auswahl des Hosts und bei einer Höchstzahl an Fragen in Blöcken, sonst durch Nennen der IDs. Jede Frage und jede Auswahlmöglichkeit nennt ihren Befund in einfachen Worten. Kein Befund steht in einer zweiten Frage. Erst wenn alle Antworten da sind, wird gehandelt. „Offen lassen“ und keine Antwort ändern nichts und gelten nie als abgelehnt. „Ja, aber etwas so lassen“ ändert zuerst den Vorschlag, der vor der Umsetzung gezeigt wird.
+Source: skills/review/SKILL.md
+Test: tests/contracts/test_review_contract.py
+
+## R38: review – Barrierefreiheit im Browser: Umfang und Messweg
+Status: confirmed
+Acceptance: Farbkontrast, Tastaturbedienung, 200 % Zoom und die für Screenreader nötigen Namen gehören zu `review`. Die ersten drei werden bei jedem Audit mit dem Browserwerkzeug des Hosts an der lokalen Vorschau (`preview`-Controller) geprüft. Zwei nur lesende Skripte erfassen die Seite; jedes wird einmal ganz übergeben und danach durch einen kurzen Aufruf aus dem Sitzungsspeicher des Vorschau-Tabs ausgeführt; die Regeln stehen in `scripts/browser.py`, nicht im Ermessen des Modells.
+Source: skills/review/scripts/browser.py
+Source: skills/review/resources/collect.js
+Source: skills/review/resources/focus.js
+Source: skills/review/SKILL.md
+Test: tests/integration/review/test_browser.py
+Test: tests/contracts/test_review_contract.py
+
+## R50: review – Helle und dunkle Darstellung
+Status: confirmed
+Acceptance: Farbkontrast und Tastaturbedienung werden jede Seite in heller und in dunkler Darstellung geprüft. Welche Darstellung gezeigt wurde, sagt die Seite selbst; eine Ansicht, die das nicht sagt, wird abgelehnt. Beide Prüfungen gelten für eine Seite erst als erfolgt, wenn beide Darstellungen gesehen wurden; fehlt eine, entstehen Befunde, aber keiner endet, und die fehlende Darstellung wird genannt. Ein Befund nennt die Darstellung, in der er gesehen wurde.
+Source: skills/review/scripts/browser.py
+Source: skills/review/scripts/worklist.py
+Test: tests/integration/review/test_browser.py
+
+## R51: review – Messbarkeit des Kontrasts
+Status: confirmed
+Acceptance: Farben werden auch in den Schreibweisen oklab und oklch gelesen. Die Entwicklerleiste der lokalen Vorschau gehört nicht zur Website und erzeugt keine Befunde. Als gut lesbar wird eine Seite nur genannt, wenn jeder ihrer Texte gemessen wurde; sonst sagt der Bericht, dass die Person selbst hinschauen soll. Ist auf einer Seite kein einziger Text messbar, gilt ihr Kontrast als nicht geprüft, und ein Kontrastbefund zu einem nicht messbaren Text endet nicht. Nicht Messbares (Text auf Bildern oder Verläufen) bleibt bei der Person.
+Source: skills/review/scripts/browser.py
+Source: skills/review/resources/collect.js
+Test: tests/integration/review/test_browser.py
+
+## R52: review – Screenreader nur auf Anfrage
+Status: confirmed
+Acceptance: Die Screenreader-Prüfung läuft nur auf ausdrückliche Anfrage der Person. Lief sie nicht, endet die Antwort mit einem Hinweis, wie man sie anfordert und wie man den Screenreader des Rechners selbst startet (macOS `Cmd+F5`, Windows `Strg+Windows+Eingabe`). Ohne Anfrage wird dazu weder ein Befund angelegt noch beendet. Das Anhören mit einem Screenreader und das Bediengefühl bleiben bei der Person.
+Source: skills/review/scripts/browser.py
+Source: skills/review/scripts/audit.py
+Source: skills/_shared/scripts/website_messages.py
+Test: tests/integration/review/test_browser.py
+Test: tests/integration/review/test_report_text.py
+
+## R53: review – Browserbefunde und ihr Ende
+Status: confirmed
+Acceptance: Gefundene Probleme sind normale Barrierefreiheitsbefunde mit Status, Entscheidung und Erfassungsdatum. Seiten werden mit ihrem Pfad benannt; eine andere Angabe wird mit einer Meldung abgelehnt, die das sagt. Als geprüft gilt je Seite nur, wozu in diesem Lauf Daten vorliegen. Ein Browserbefund endet nur, wenn dieselbe Prüfung derselben Seite ihn nicht mehr findet oder die Seite nicht mehr gebaut wird. Ein Audit allein ohne Browserdaten beendet keinen Browserbefund und zählt keine Browserprüfung.
+Source: skills/review/scripts/browser.py
+Source: skills/review/scripts/audit.py
+Source: skills/review/scripts/worklist.py
+Test: tests/integration/review/test_browser.py
+
+## R54: review – Berichtstexte zum Browser
+Status: confirmed
+Acceptance: Was geprüft, gefunden, nicht messbar und nicht geprüft ist, steht in fertigen Texten in der Operator-Sprache, die die Antwort unverändert enthält. Nicht Messbares und nicht Geprüftes steht beim übrigen nicht Geprüften, nicht bei den Ergebnissen. Geprüftes wird nie als Aufgabe der Person genannt.
+Source: skills/_shared/scripts/website_messages.py
+Source: skills/review/scripts/audit.py
+Source: skills/review/scripts/run_report.py
+Source: skills/review/SKILL.md
+Test: tests/integration/review/test_report_text.py
+
+## R60: review – Herkunft der Messwerte
+Status: confirmed
+Acceptance: Die Messwerte der Browserprüfungen stammen nur aus den Werkzeugergebnissen des laufenden Gesprächs. Sitzungsprotokolle, Logs oder andere Dateien des Hosts werden dafür nie gelesen, auch nicht die der eigenen Sitzung. Daten anderer Form als die der beiden Skripte werden abgelehnt, und eine Prüfung ohne ihre Daten zählt nicht.
+Source: skills/review/scripts/browser.py
+Source: skills/review/SKILL.md
+Test: tests/integration/review/test_browser.py
+Test: tests/contracts/test_review_contract.py
+
+## R61: review – Abbruch und fehlender Browser
+Status: confirmed
+Acceptance: Bricht ein Schritt im Browser ab, wird er einmal wiederholt und das gesagt; bricht er wieder ab, bleibt die Prüfung offen und wird als abgebrochen genannt. Ohne Browser oder startbare Vorschau bleiben die Prüfungen offen und werden so genannt. `review` installiert dafür nichts und startet keinen eigenen Browser.
 Source: skills/review/SKILL.md
 Source: skills/review/scripts/audit.py
+Source: skills/_shared/scripts/website_messages.py
+Test: tests/contracts/test_review_contract.py
+Test: tests/integration/review/test_report_text.py
+
+## R46: review – Textprüfung
+Status: confirmed
+Acceptance: Bei jedem Audit liest `review` alle Texte, die Besucher oder Suchergebnisse zeigen, und misst sie am Ton und an der Sprache aus dem Briefing und den Markenregeln, ohne diese an den anderen Seiten. Gesucht werden Brüche im Ton (auch „du“ neben „Sie“), unverständliche Sätze, Widersprüche und Schreib- oder Grammatikfehler. Vorgeschlagen wird nur, was klar falsch ist, nie eine Umformulierung nach Geschmack; Gelistetes und Abgelehntes wird nicht erneut vorgeschlagen. Was auffällt, ist eine redaktionelle Empfehlung, die die Person entscheidet; Fehlendes oder Widersprüchliches wird erfragt, nie erfunden.
+Source: skills/review/SKILL.md
+Source: skills/review/scripts/audit.py
+Source: skills/review/scripts/worklist.py
+Test: tests/integration/review/test_audit.py
+Test: tests/contracts/test_review_contract.py
+
+## R65: review – Fehlende Angaben vorschlagen
+Status: confirmed
+Acceptance: Beim Lesen wird auch vorgeschlagen, was Besucher einer solchen Website üblicherweise erwarten und nirgends finden (Öffnungszeiten, Telefon, E-Mail, Anschrift, Anfahrt, Preise, Terminbuchung, Sprachen, Barrierefreiheit vor Ort), je Angabe ein eigener Vorschlag unter einem festen Namen, damit eine Ablehnung unabhängig vom Wortlaut gilt; ohne eigenen Wert, nie für schon Genanntes oder als Platzhalter Markiertes. Ob Angaben wahr sind, wird nicht beurteilt. Impressum, Datenschutz und Rechtsfragen werden weder geprüft noch als Aufgabe genannt; einzige Ausnahme ist der Hinweis aus R49, dass für Speichern und fremde Anbieter eine Zustimmung nötig sein kann (ohne zu beurteilen, ob sie es ist).
+Source: skills/review/SKILL.md
 Source: skills/review/scripts/worklist.py
 Source: skills/review/scripts/run_report.py
 Test: tests/integration/review/test_report_text.py
 Test: tests/contracts/test_review_contract.py
+
+## R66: review – Platzhalter, die Besucher sehen
+Status: confirmed
+Acceptance: Platzhalter, die Besucher noch sehen (als offene Angabe markierte Stellen der gebauten Seiten), findet das Skript selbst. Der Bericht nennt unter dem Offenen je Seite, was fehlt, als Aufzählung (ohne die Wörter, die nur die offene Stelle markieren), zählt jede Angabe mit und fragt nach den Angaben (Reihenfolge der Fragen siehe R63). Eingetragen wird nur, was die Person nennt. Platzhalter werden bei jedem Lauf neu gelesen und nicht in der Arbeitsliste gespeichert.
+Source: skills/review/scripts/audit.py
+Source: skills/review/scripts/run_report.py
+Source: skills/review/SKILL.md
+Test: tests/integration/review/test_report_text.py
+Test: tests/contracts/test_review_contract.py
+
+## R67: review – Was der Bericht über die Textprüfung sagt
+Status: confirmed
+Acceptance: Der Bericht sagt nur dann, dass die Texte gelesen wurden, wenn das Laufergebnis es trägt (`--editorial`, auch mit leerer Liste); sonst sagt er, dass sie diesmal nicht gelesen wurden (ausgenommen der Bericht allein über eine Umsetzung: er sagt dazu nichts). Gibt es keinen Befund zu einem Fehler in den Texten, sagt er auch das; fehlende Angaben (Platzhalter und Vorschläge dazu) zählen nicht als Textfehler.
+Source: skills/review/scripts/run_report.py
+Source: skills/review/scripts/audit.py
+Test: tests/integration/review/test_report_text.py
 
 ## R49: review – Speichern und fremde Anbieter
 
@@ -616,7 +743,8 @@ Deterministische Tests (fiktive Fixtures, Fake-`npm`, lokale Prozesse) belegen L
 - Ersetzung von `${CLAUDE_PLUGIN_ROOT}`, Wirkung von `allowed-tools` (auch Muster mit `..` zum gemeinsamen Resolver bzw. zu `skills/preview/`) und ob beide Hosts `skills/_shared/` mitinstallieren.
 - Die Browserprüfungen nach R38 in einem Hostlauf (Messskripte nur an einer erfundenen Testseite in der Claude-Desktop-App erprobt).
 - Verfügbarkeit von Browserwerkzeugen je Host, Wirkung von `"autoPort": false` in `.claude/launch.json` (Claude Desktop) und jede tatsächliche Sichtprüfung im Browser.
-- Modellverhalten: Passung eines Auftrags, Rückfragen, keine erfundenen Fakten, Qualität von Vorschlägen und Designs, Befolgen der Gestaltungsregeln und der Selbstprüfung (R45).
+- Modellverhalten: Passung eines Auftrags, Rückfragen, keine erfundenen Fakten, Qualität von Vorschlägen und Designs, Textprüfung von `review` (R46), Befolgen der Gestaltungsregeln und der Selbstprüfung (R45).
+- Das Verhalten des Modells bei der Schlussfrage und der geführten Auswahl von `review` (R63, R64: nichts weiter fragen im selben Schritt, anklickbare Antworten, je Befund genau einmal): nur durch Anweisungstext belegt, nicht durch einen Verhaltenstest.
 - Das Verhalten des echten Codex beim Erzeugen von Bildern (R47: nur in Einzelläufen gesehen, nicht als Test belegt).
 - Das Nachladen weiterer Schriften aus dem Netz (R48) mit echtem Netzwerk.
 - Echte `npm`/Node/Astro-Läufe: belegt nur für eine fiktive Site mit Node v26.12.1/npm 11.20.0 auf Darwin arm64; weitere Versionen und Plattformen sowie die Node-Untergrenze 22.23.4 von `review` sind offen.

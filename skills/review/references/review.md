@@ -1,6 +1,6 @@
 # review: behaviour reference (Website plugin)
 
-Normative behaviour of the `review` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37, R38 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
+Normative behaviour of the `review` skill. Product requirements: `SCOPE.md` R12, R13, R36, R37, R38, R46, R50 to R67 (and R4, R5, R6, R7, R21, R24). Shared rules: [`../../_shared/references/interfaces.md`](../../_shared/references/interfaces.md). Planned functions (GEO, Lighthouse, link-graph checks, an isolated copy with `npm ci`) are **not** part of this plugin and must not be offered. Statements about test results do not belong here.
 
 ## 1. Purpose
 
