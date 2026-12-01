@@ -1134,8 +1134,8 @@ BROWSER_SUMMARY = {
                     "zoom": "The pages stay usable when enlarged a lot", "screenreader": "Buttons and links have names a reading program can say"},
            "bad": {"contrast": "Some text is hard to read", "keyboard": "Not everything works well without a mouse",
                    "zoom": "Something breaks when the page is enlarged a lot", "screenreader": "A reading program cannot name everything"},
-           "see": "see above", "unmeasured": "I could not measure for all text how easy it is to read. Please look at this yourself: {pages}.",
-           "open": "Not checked: {items}.", "what": {"contrast": "readability", "keyboard": "use without a mouse",
+           "see": "see above", "unmeasured": "whether all text is easy to read (could not be measured on: {pages})",
+            "what": {"contrast": "readability", "keyboard": "use without a mouse",
                                                   "zoom": "enlarging", "screenreader": "reading program"},
            "only": "only {scheme} seen"},
     "de": {"head": "**Im Browser angesehen, hell und dunkel**", "none": "Ich konnte deine Seiten nicht im Browser ansehen.",
@@ -1144,8 +1144,8 @@ BROWSER_SUMMARY = {
                     "zoom": "Die Seiten bleiben auch stark vergr\u00f6\u00dfert benutzbar", "screenreader": "Kn\u00f6pfe und Links haben Namen, die ein Vorleseprogramm sagen kann"},
            "bad": {"contrast": "Manche Schrift ist schwer lesbar", "keyboard": "Ohne Maus klappt nicht alles",
                    "zoom": "Stark vergr\u00f6\u00dfert passt etwas nicht", "screenreader": "Ein Vorleseprogramm kann nicht alles benennen"},
-           "see": "siehe oben", "unmeasured": "Nicht bei jeder Schrift konnte ich messen, ob sie gut lesbar ist. Schau dir das bitte selbst an: {pages}.",
-           "open": "Nicht gepr\u00fcft: {items}.", "what": {"contrast": "Lesbarkeit", "keyboard": "Bedienung ohne Maus",
+           "see": "siehe oben", "unmeasured": "ob jede Schrift gut lesbar ist (nicht messbar auf: {pages})",
+            "what": {"contrast": "Lesbarkeit", "keyboard": "Bedienung ohne Maus",
                                                       "zoom": "Vergr\u00f6\u00dfern", "screenreader": "Vorleseprogramm"},
            "only": "nur {scheme} gesehen"},
 }
@@ -1156,7 +1156,8 @@ def page_name(language, url) -> str:
     return t["home"] if url == "/" else t["lost"] if url == "/404" else t["page"].format(url=url)
 
 
-def browser_summary(language, checked, not_checked, half, found, unmeasured) -> str:
+def browser_summary(language, checked, found, unmeasured) -> str:
+    """What was looked at and how it went; "" when there is nothing to say but what stayed open (browser_unchecked)."""
     t = BROWSER_SUMMARY[pick_language(language)]
     names = lambda pages: ", ".join(page_name(language, p) for p in pages)
     blind = list(dict.fromkeys(item.split(" ", 1)[0] for item in unmeasured))
@@ -1167,19 +1168,25 @@ def browser_summary(language, checked, not_checked, half, found, unmeasured) -> 
         if pages:
             word = f"{t['bad'][check]}, {t['see']}" if found.get(check) else t["good"][check]
             lines.append(f"- {word} ({names(pages)}).")
-    lines = [t["head"], *lines] if any(checked.values()) else [t["none"]]
+    if not any(checked.values()):
+        return t["none"]
+    return "\n".join([t["head"], *lines]) if lines else ""
+
+
+def browser_unchecked(language, not_checked, half, unmeasured) -> list:
+    """The points the report adds to what was not checked."""
+    t = BROWSER_SUMMARY[pick_language(language)]
+    points = []
+    blind = list(dict.fromkeys(item.split(" ", 1)[0] for item in unmeasured))
     if blind:
-        lines.append(t["unmeasured"].format(pages=names(blind)))
-    missing = []
+        points.append(t["unmeasured"].format(pages=", ".join(page_name(language, p) for p in blind)))
     for check, pages in not_checked.items():
         if not pages:
             continue
         seen = half.get(check, {})
         where = ", ".join(page_name(language, p) + (f" ({t['only'].format(scheme=t[seen[p]])})" if p in seen else "") for p in pages)
-        missing.append(f"{t['what'][check]}: {where}")
-    if missing:
-        lines.append(t["open"].format(items="; ".join(missing)))
-    return "\n".join(lines)
+        points.append(f"{t['what'][check]}: {where}")
+    return points
 
 
 def changed(key, language, **facts) -> str:

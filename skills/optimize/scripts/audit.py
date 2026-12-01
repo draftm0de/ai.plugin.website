@@ -716,8 +716,8 @@ def main(argv=None, out=None, err=None, context=None) -> int:
         if "on_request" in result:         # the screen reader check did not run in this call (R38)
             result["hint"] = website_messages.screenreader_hint(language, context.plugin, result["site"])
         if "not_checked" in result:        # what the browser part of the answer says, word for word (R38)
-            result["summary"] = website_messages.browser_summary(language, result["checked"], result["not_checked"], result["half"],
-                                                               result["found"], result["unmeasured"])
+            result["summary"] = website_messages.browser_summary(language, result["checked"], result["found"], result["unmeasured"])
+            result["unchecked"] = website_messages.browser_unchecked(language, result["not_checked"], result["half"], result["unmeasured"])
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)

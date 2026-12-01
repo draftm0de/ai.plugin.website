@@ -41,7 +41,7 @@ class Report(h.AuditCase):
         code, text = self.cli("report", "--run", str(run), "--browser-run", str(seen), "--language", "de")
         self.assertEqual((code, self.stored()), (0, before), text)
         for needle in ("**Deine Website wurde geprüft.", "**Offen**", "**Einleitung | doppelt (Startseite)** (neu). Kürzen.", "**Im Browser angesehen, hell und dunkel**",
-                       "- Die Schrift ist gut lesbar (Startseite).", "**Was ich nicht geprüft habe**", "- ob deine Texte stimmen", "- ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert", "Soll ich das Vorleseprogramm prüfen"):
+                       "- Die Schrift ist gut lesbar (Startseite).", "**Was ich nicht geprüft habe**", "- ob deine Angaben wahr sind", "- ob deine Seite mit einem Vorleseprogramm (Screenreader) funktioniert", "Soll ich das Vorleseprogramm prüfen"):
             self.assertIn(needle, text)
         for finding in self.state()["findings"]:
             self.assertNotIn(finding["id"], text)
@@ -80,7 +80,7 @@ class Report(h.AuditCase):
         empty.write_text("[]")
         run = self.save("audit.json", "audit", "--npm", str(self.npm), "--editorial", str(empty))
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
-        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Mir ist nichts aufgefallen.", text)
+        self.assertIn("Deine Texte habe ich gelesen: auf Ton, Verst\u00e4ndlichkeit, Widerspr\u00fcche und Schreibfehler. Fehler habe ich keine gefunden.", text)
         self.assertNotRegex(text, "Impressum|Datenschutz")
         run = self.save("plain.json", "audit", "--npm", str(self.npm))
         text = self.cli("report", "--run", str(run), "--language", "de")[1]
@@ -102,6 +102,16 @@ class Report(h.AuditCase):
         self.assertEqual(sorted(editorial), [(False, "proposed"), (True, "wont-do")])
         text = run_report.render("de", self.state(), [{"site": "fx.test"}], None, "website-manager")
         self.assertIn("- **Telefonnummer fehlt**", text)
+        self.assertIn("**Vorschl\u00e4ge \u2013 du entscheidest**\n- **Telefonnummer fehlt**", text)
+        seen = {"summary": "", "unchecked": ["ob jede Schrift gut lesbar ist (nicht messbar auf: Startseite)"]}
+        self.assertIn("**Was ich nicht gepr\u00fcft habe**\n- ob deine Angaben wahr sind\n- ob Schrift auf Bildern lesbar ist, Bildbeschreibungen passen und sich die Seite gut anf\u00fchlt\n- ob jede Schrift gut lesbar ist (nicht messbar auf: Startseite)\n\n",
+                      run_report.render("de", self.state(), [{"site": "fx.test"}], seen, "website-manager"))
+        read = [{"site": "fx.test", "texts_read": True}]
+        self.assertIn("Fehler habe ich keine gefunden.", run_report.render("de", self.state(), read, None, "website-manager"))
+        spelling = {"id": "ED-902", "family": "editorial", "criterion": "editorial.spelling", "status": "wont-do", "title": "Tippfehler", "location": "/", "proposal": {}}
+        state = self.state()
+        state["findings"].append(spelling)
+        self.assertNotIn("keine gefunden", run_report.render("de", state, read, None, "website-manager"))
         self.assertNotIn("\u00d6ffnungszeiten", text)
 
     def test_placeholders_a_visitor_sees_are_open_and_the_facts_are_asked_for(self):
@@ -123,7 +133,7 @@ class Report(h.AuditCase):
                                                        "Auf der Seite \u201eNicht gefunden\u201c fehlen noch:\n- Telefon"])
         point = {"id": "ED-901", "family": "editorial", "criterion": "editorial.tone", "status": "approved", "title": "Einleitung", "location": "/", "proposal": {"summary": "K\u00fcrzen"}}
         self.assertIn("- E-Mail-Adresse\n\nAu\u00dferdem:\n- **Einleitung", run_report.render("de", dict(state, findings=[point]), [run], None, "website-manager"))
-        self.assertNotIn("nichts aufgefallen", text)
+        self.assertIn("Fehler habe ich keine gefunden.", text)
         self.assertTrue(text.endswith("Schreib einfach, was du hast; der Rest bleibt offen."), text[-200:])
         other = {"id": "ED-900", "family": "editorial", "criterion": "editorial.tone", "status": "proposed", "title": "Einleitung", "location": "/", "proposal": {"summary": "K\u00fcrzen"}}
         text = run_report.render("de", dict(state, findings=[other]), [run], None, "website-manager")
