@@ -46,7 +46,7 @@ Existence check before the first call: `test -f "${CLAUDE_SKILL_DIR}/scripts/sit
 
 ## Site ID and domain (manifest version 2)
 
-The positional argument is the **site ID**: a short internal lowercase name (letters, digits, `-`, `.`), also the folder name; it need not be a domain. Pass `--domain` **only** when the person stated a real domain; never invent or guess one, never use a placeholder domain and never derive it from the site ID. Without a domain the site is built for local work with no public addresses. A domain decided later: `set-domain <site-id> <domain>` (`--plan` first if unsure); it keeps ID, folder, port and assignments and refuses (conflict, nothing written) when a generated address file was modified. Only manifest version 2 is accepted. A contradiction between the manifest `domain` and the site configuration stops the run and is reported, never repaired.
+The positional argument is the **site ID**: a short internal lowercase name (letters, digits, `-`, `.`), also the folder name; it need not be a domain. Pass `--domain` **only** when the person stated a real domain; never invent or guess one, never use a placeholder domain and never derive it from the site ID. Without a domain the site is built for local work with no public addresses. A domain decided later: `set-domain <site-id> <domain>` (`--plan` first if unsure); it keeps ID, folder, port and assignments and fills in only the address line of the two address files, also when the site was adapted since; it refuses (conflict, nothing written) when that line cannot be found unambiguously. Only manifest version 2 is accepted. A contradiction between the manifest `domain` and the site configuration stops the run and is reported, never repaired.
 
 ## Installation (ask first)
 

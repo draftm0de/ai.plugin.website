@@ -583,23 +583,21 @@ def _plan_set_domain(opts, plan):
         plan.add("conflict", Failure('ADDRESS_NOT_MANAGED', site=site, path=component["path"]))
         return
     index = components.index(component)
-    values = {"name": site, "site": site, "type": component["type"], "path": component["path"], "title": component.get("title", site),
-              "aliases": ", ".join(component.get("aliases", [])), "port": component.get("port", manifest.effective_ports(components)[index]),
-              "site_config": f"  site: 'https://{domain}',\n", "site_value": json.dumps(f"https://{domain}"),
-              "domain_line": f"Domain: {domain}", "lead_line": f'<p class="page-header__lead">{domain}</p>'}
-    values.update({f"{k}_json": json.dumps(v) for k, v in list(values.items())})
-    values["aliases_json"] = json.dumps(component.get("aliases", []))
-    rendered = template_files(opts.context, plan.type_cfg, values)
-    new_record = copy.deepcopy(record)
+    new_record, texts = copy.deepcopy(record), {}
     writes = []
     for rel in (consistency.CONFIG, consistency.LIB):
         path = plan.site_dir / rel
-        if rel not in managed or not path.is_file() or path.is_symlink() or sha_file(path) != managed[rel]:
+        current = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+        new = _with_address(rel, current.decode("utf-8"), f"https://{domain}") if current is not None else None
+        if new is None:
             plan.add("conflict", Failure('ADDRESS_FILE_CHANGED', path=f"{component['path']}/{rel}"))
             continue
-        writes.append(Write(path, rendered[rel], "file", "address of the site"))
-        new_record["sites"][site]["files"][rel] = ownership.sha256(rendered[rel])
-        plan.change(f"{component['path']}/{rel}", "modify", "site address from the new domain")
+        texts[rel] = new
+        writes.append(Write(path, new.encode("utf-8"), "file", "address of the site"))
+        # a file the person had not touched stays recorded as setup's own; a changed one keeps counting as changed
+        if managed.get(rel) == ownership.sha256(current):
+            new_record["sites"][site]["files"][rel] = ownership.sha256(new.encode("utf-8"))
+        plan.change(f"{component['path']}/{rel}", "modify", "only the site address is filled in")
     if plan.problems:
         return
     expected = {}
@@ -613,15 +611,36 @@ def _plan_set_domain(opts, plan):
     if errors:
         plan.add("invalid", shared_manifest.invalid(manifest_file, errors))
         return
-    planned = consistency.check_texts(domain, rendered[consistency.CONFIG].decode("utf-8"), rendered[consistency.LIB].decode("utf-8"))
+    planned = consistency.check_texts(domain, texts[consistency.CONFIG], texts[consistency.LIB])
     if planned["conflicts"] or planned["unverifiable"]:
         plan.add("invalid", Failure('PLANNED_INCONSISTENT', site=site, detail="\n".join(planned["conflicts"] + planned["unverifiable"])))
         return
     writes.append(Write(root / ownership.MANAGED, ownership.dumps(new_record), "file", "ownership record"))
-    plan.change(ownership.MANAGED, "modify", "hashes of the two changed files")
+    plan.change(ownership.MANAGED, "modify", "hashes of the changed files that were untouched")
     writes.append(Write(manifest_file, (json.dumps(after, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), "file", f"domain of {site}"))
     plan.change(".project/specs/website.json", "modify", f"adds domain {domain} to {site}")
     plan.component, plan.writes = expected, writes
+
+
+LIB_ADDRESS_RE = re.compile(r"(?m)^(export[ \t]+(?:const|let|var)[ \t]+SITE\b[^=\r\n]*=[ \t]*)null\b")
+CONFIG_OBJECT_RE = re.compile(r"(?m)^export[ \t]+default[ \t]+(?:defineConfig[ \t]*\([ \t]*)?\{")
+
+
+def _with_address(rel: str, text: str, url: str):
+    """`text` with only the web address filled in, every other byte as it was; None where that place is not unambiguous."""
+    if rel == consistency.LIB:
+        new, found = LIB_ADDRESS_RE.subn(lambda m: m.group(1) + json.dumps(url), text)
+        reader = consistency.lib_site
+    else:
+        line_end = "\r\n" if "\r\n" in text else "\n"
+
+        def insert(match):
+            rest = text[match.end():]
+            tail = "" if rest.startswith(("\n", "\r")) else line_end
+            return f"{match.group(0)}{line_end}  site: '{url}',{tail}"
+        new, found = CONFIG_OBJECT_RE.subn(insert, text)
+        reader = consistency.astro_site
+    return new if found == 1 and reader(new) == ("site", url) else None
 
 
 def make_plan(opts) -> Plan:

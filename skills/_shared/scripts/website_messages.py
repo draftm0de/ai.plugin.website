@@ -265,10 +265,10 @@ CATALOGUE = {
         "Please set the address in {path}/astro.config.mjs and {path}/src/lib/site.ts yourself and add the domain to the website list",
         "Bitte trage die Adresse selbst in {path}/astro.config.mjs und {path}/src/lib/site.ts ein und ergänze die Domain in der Website-Liste"),
     'ADDRESS_FILE_CHANGED': _entry(
-        "{path} was changed after setup wrote it or is missing; it is not replaced",
-        "{path} nach dem Schreiben durch setup geändert wurde oder fehlt; sie wird nicht ersetzt",
-        "Please set the address there yourself and add the domain to the website list",
-        "Bitte trage die Adresse selbst dort ein und ergänze die Domain in der Website-Liste"),
+        "the line for the web address cannot be found clearly in {path}, so nothing was guessed",
+        "die Zeile f\u00fcr die Internetadresse in {path} nicht eindeutig zu finden ist und nichts geraten wird",
+        "Please ask me to look at that file and to enter the address",
+        "Bitte lass mich die Datei ansehen und die Adresse eintragen"),
     'PLANNED_INCONSISTENT': _entry(
         "the files setup would write for {site} do not agree with each other",
         "die Dateien, die setup für {site} schreiben würde, nicht zueinander passen",
