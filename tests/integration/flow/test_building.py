@@ -42,6 +42,29 @@ def snapshot(root):
     return {p.relative_to(site(root)).as_posix(): p.read_bytes() for p in (site(root) / "src").rglob("*") if p.is_file()}
 
 
+class FinishTests(unittest.TestCase):
+    def test_a_build_that_changes_only_the_shared_layout_is_done_when_the_start_page_was_part_of_it(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        same = {"src/pages/index.astro": f.index_path(root).read_text(), "src/pages/ruecken/index.astro": PAGE,
+                "src/layouts/BaseLayout.astro": (site(root) / "src/layouts/BaseLayout.astro").read_text() + "<!-- menu -->\n"}
+        building.apply(CONTEXT, root, SITE, f.stage(same))
+        self.assertEqual(building.finish(CONTEXT, root, SITE)["state"], "implemented")
+
+    def test_nothing_changed_or_no_start_page_is_not_done(self):
+        for files in ({"src/pages/index.astro": None}, {"src/pages/ruecken/index.astro": PAGE}):
+            root = hybrid_approved()
+            flowstate.implement_start(CONTEXT, root, SITE)
+            staged = {name: (f.index_path(root).read_text() if text is None else text) for name, text in files.items()}
+            building.apply(CONTEXT, root, SITE, f.stage(staged))
+            if "src/pages/index.astro" in staged:
+                (site(root) / "src/pages/ruecken").mkdir(parents=True)
+                (site(root) / "src/pages/ruecken/index.astro").write_text(PAGE)
+            with self.assertRaises(Failure) as stop:
+                building.finish(CONTEXT, root, SITE)
+            self.assertEqual(stop.exception.code, "PAGE_UNCHANGED", files)
+
+
 class KeptInStepTests(unittest.TestCase):
     """The language of the pages and the sitemap follow the brief and the page plan; the model never writes them."""
 

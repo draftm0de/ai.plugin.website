@@ -70,7 +70,7 @@ class SkillContractTests(unittest.TestCase):
 
     def test_navigation_gets_a_submenu_for_a_group_of_subpages_and_implement_keeps_it(self):
         rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
-        for part in ("**Submenu.**", "overview page", "`aria-expanded`", "Phone:"):
+        for part in ("**Submenu.**", "overview page", "`:focus-within`", "Escape or by click is not promised", "Phone:"):
             self.assertIn(part, rules)
         reference = (SKILLS / "implement/references/implement.md").read_text(encoding="utf-8")
         for part in ("with its submenu", "kept_in_step", "never write `lang="):

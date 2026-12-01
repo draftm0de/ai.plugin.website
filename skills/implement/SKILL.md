@@ -55,7 +55,7 @@ A stop of the helper carries the finished message: write it unchanged; `code` an
 2. The approval is the order to build; do not ask for it again. `implement-start`: it copies the pictures and fonts, and returns the approved pages (`variant_file`, `templates`), the page plan, and the files that exist (`existing`). A stop because something changed: show the person what differs and continue with `--accept-current-page` only after they say the approved design may replace it.
 3. Read **all** existing pages, layouts and styles first. Prepare the new files in an empty folder outside the website, under their paths in the site, as `references/implement.md` says.
 4. Where existing content has no place in the new design, ask before leaving it out.
-5. `implement-apply --staged <folder>`: writes all or nothing and keeps the originals.
+5. `implement-apply --staged <folder>`: writes all or nothing and keeps the originals. Always stage the start page too, even when its own text stays as it is (for example when only a shared layout changes); without it `implement-finish` does not record the build.
 6. `implement-check`. Fix what fails, apply again and check again; after two failed repairs stop and report.
 7. `implement-finish`, then look at every page of the plan with the `preview` skill and a browser at desktop and phone width, using `../design/resources/layout-check.js` as `design` does. `record-checks` with `passed` only for what was really looked at.
 8. Report `not_kept_in_step` if `implement-apply` listed files (the language or sitemap could not be adjusted). Report the pages written, where the originals are kept, which open facts and sample texts are still on the pages.

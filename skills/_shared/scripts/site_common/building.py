@@ -213,7 +213,8 @@ def check(context, root: Path, site: str) -> dict:
 def finish(context, root: Path, site: str) -> dict:
     record, _, component, impl = _active(context, root, site)
     files = impl.get("files", {})
-    if INDEX not in files or files[INDEX] == impl["base_sha256"]:
+    changed = [name for name, digest_ in files.items() if name not in SYNCED and digest_ != impl["base_files"].get(name)]
+    if INDEX not in files or not changed:      # the start page is part of every build, also when its own text stays as it is
         raise Failure('PAGE_UNCHANGED', path=str(Path(root) / component["path"] / INDEX), detail="the start page was not written; nothing is recorded as done")
     if current(root, component, files) != files:
         raise Failure('PAGE_CHANGED', stopped=True, path=str(Path(root) / component["path"] / INDEX),
