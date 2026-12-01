@@ -32,7 +32,7 @@ Pictures: your own photos come first. Otherwise the assistant creates fitting de
 
 ### Viewing
 
-Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts and load nothing from other servers; pictures and fonts lie beside them. The freely licensed fonts Archivo, Fraunces and Manrope are shipped. When needed, the assistant downloads further freely licensed Google Fonts as files into your project and tells you which.
+Open `index.html` in the revision folder. If your host does not open local files, the assistant can serve the folder locally on `127.0.0.1`. Prototypes contain no scripts and load nothing from other servers; pictures and fonts lie beside them. The freely licensed fonts Archivo, Fraunces and Manrope are shipped. When needed, the assistant downloads further freely licensed Google Fonts as files into your project and tells you which; only the font name is sent.
 
 ## Example
 
@@ -45,5 +45,5 @@ Invented example, not a recorded run:
 ## Reads and writes
 
 - **Reads:** the confirmed brief, the remembered project knowledge and the flow state.
-- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction), `flow.json` and, when you let the colours be chosen freely, the brief with its history. Registered revisions stay unchanged. Nothing is written under `sites/`.
+- **Writes:** `.drafts/<site-id>/images/` (pictures), `.drafts/<site-id>/designs/` (directions, variants, comparison page, checksums, feedback; not in Git, for which the flow creates `.drafts/.gitignore` on the first write), `.project/sites/<site-id>/knowledge.json` (remembered facts and chosen direction), `flow.json` and, when you let the colours be chosen freely, the brief with its history. Registered revisions stay unchanged. Nothing is written under `sites/`.
 - **On first use:** your operator language in `.project/operator.json`.

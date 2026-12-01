@@ -36,6 +36,6 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 ## Liest und schreibt
 
-- **Liest:** das Manifest, die gewählte Site und das gespeicherte Briefing.
+- **Liest:** das Manifest, die gewählte Site, das gespeicherte Briefing und das gemerkte Projektwissen (`knowledge.json`).
 - **Schreibt:** `.project/sites/<site-id>/brief.json`, jede gespeicherte Fassung unter `brief-history/` und den Ablaufstand `flow.json`. Keine Datei der Website.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

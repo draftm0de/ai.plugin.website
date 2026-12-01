@@ -30,6 +30,10 @@ Call: `/website-manager:start` (Codex: `$website-manager:start`).
 
 It reports contradictions and damaged data and does not repair them. If you changed the start page yourself after the approval, it does not overwrite it but asks once whether your version is the new starting point.
 
+### Earlier folders
+
+While the earlier folder `.project/website/` exists, `start`, `setup`, `preview`, `review` and the skills with a check before their work (`brief`, `design`, `edit`) stop with a message. While `.project/sites/<site-id>/design/` exists, those skills and `start` stop. They read, write and move nothing in it; you move it yourself (drafts belong in `.drafts/<site-id>/designs/`, everything else in `.project/sites/<site-id>/`).
+
 ### Implementing the approved start page
 
 Your approval in [`design`](design.md) is the order; it does not ask again. It translates the approved prototype into `src/pages/index.astro`, with the protections of [`edit`](edit.md), and copies its pictures and fonts to `public/design/` of the website. Open facts stay marked as open, sample texts of the draft as sample text. The visual check counts as passed only if the page was really looked at.

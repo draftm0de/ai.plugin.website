@@ -8,7 +8,7 @@
 
 Mit **Website Manager** legst du statische Astro-Websites an, siehst sie lokal an, prüfst sie auf Auffindbarkeit (SEO) und Barrierefreiheit und gestaltest ihre Startseite. Du sagst im Chat, was du willst; Kenntnisse in Astro brauchst du nicht. Das Plugin ist für Claude und Codex gedacht.
 
-**Veröffentlichen ist nicht verfügbar** (`publish` ist ein Platzhalter). Das Plugin steht im Marketplace `draftmode-ai-plugins`; die Installation von dort ist noch nicht geprüft. Hostabnahme in Claude und Codex, Modellverhalten und tatsächliche Sichtprüfungen stehen aus (NOT RUN). Echte npm-Läufe sind nur für einen früheren Stand an einer erfundenen Site belegt (Node v26.12.1, npm 11.20.0, macOS arm64). Ein Nachweis für Claude gilt nie für Codex und umgekehrt. Es gibt keine echten Screenshots; die Beispiele in dieser Doku sind erfunden.
+**Veröffentlichen ist nicht verfügbar** (`publish` ist ein Platzhalter). Das Plugin steht im Marketplace `draftmode-ai-plugins`; die Installation von dort ist noch nicht geprüft. Hostabnahme in Claude und Codex, Modellverhalten und tatsächliche Sichtprüfungen stehen aus (NOT RUN). Echte npm-Läufe sind nur an einer erfundenen Site belegt (Node v26.12.1, npm 11.20.0, macOS arm64); weitere Versionen und Plattformen sowie die Node-Untergrenze 22.23.4 von `review` sind offen. Ein Nachweis für Claude gilt nie für Codex und umgekehrt. Es gibt keine echten Screenshots; die Beispiele in dieser Doku sind erfunden.
 
 Lizenz: MIT ([Lizenz](docs/license.md)). Änderungen: [CHANGELOG](CHANGELOG.md).
 

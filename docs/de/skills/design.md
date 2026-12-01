@@ -32,7 +32,7 @@ Bilder: Deine eigenen Fotos haben Vorrang. Sonst erzeugt der Assistent über Cod
 
 ### Ansehen
 
-Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte und laden nichts von fremden Servern; Bilder und Schriften liegen bei ihnen. Mitgeliefert sind die frei lizenzierten Schriften Archivo, Fraunces und Manrope. Weitere frei lizenzierte Schriften von Google Fonts lädt der Assistent bei Bedarf als Datei in dein Projekt und sagt dir, welche.
+Öffne `index.html` im Revisionsordner. Wenn dein Host keine lokalen Dateien öffnet, kann der Assistent den Ordner lokal auf `127.0.0.1` bereitstellen. Prototypen enthalten keine Skripte und laden nichts von fremden Servern; Bilder und Schriften liegen bei ihnen. Mitgeliefert sind die frei lizenzierten Schriften Archivo, Fraunces und Manrope. Weitere frei lizenzierte Schriften von Google Fonts lädt der Assistent bei Bedarf als Datei in dein Projekt und sagt dir, welche; übertragen wird dabei nur der Schriftname.
 
 ## Beispiel
 
@@ -45,5 +45,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** das bestätigte Briefing, das gemerkte Projektwissen und den Ablaufstand.
-- **Schreibt:** `.drafts/<site-id>/images/` (Bilder), `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung), `flow.json` und, wenn du Farben frei wählen ließest, das Briefing mit seinem Verlauf. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
+- **Schreibt:** `.drafts/<site-id>/images/` (Bilder), `.drafts/<site-id>/designs/` (Richtungen, Varianten, Vergleichsseite, Prüfwerte, Feedback; nicht in Git, dafür legt der Ablauf beim ersten Schreiben `.drafts/.gitignore` an), `.project/sites/<site-id>/knowledge.json` (Gemerktes und gewählte Richtung), `flow.json` und, wenn du Farben frei wählen ließest, das Briefing mit seinem Verlauf. Registrierte Revisionen bleiben unverändert. Unter `sites/` wird nichts geschrieben.
 - **Beim ersten Mal:** deine Bedienersprache in `.project/operator.json`.

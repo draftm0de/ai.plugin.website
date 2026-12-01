@@ -30,6 +30,10 @@ Aufruf: `/website-manager:start` (Codex: `$website-manager:start`).
 
 Widersprüche und beschädigte Daten meldet er und repariert sie nicht. Hast du die Startseite nach der Freigabe selbst geändert, überschreibt er sie nicht, sondern fragt einmal, ob dein Stand der neue Ausgangspunkt ist.
 
+### Frühere Ordner
+
+Gibt es noch den früheren Ordner `.project/website/`, stoppen `start`, `setup`, `preview`, `review` und die Skills mit Prüfung vor der Arbeit (`brief`, `design`, `edit`) mit einer Meldung. Gibt es noch `.project/sites/<site-id>/design/`, stoppen diese Skills und `start`. Sie lesen, schreiben und verschieben nichts darin; du ziehst selbst um (Entwürfe gehören nach `.drafts/<site-id>/designs/`, alles andere nach `.project/sites/<site-id>/`).
+
 ### Umsetzung der freigegebenen Startseite
 
 Deine Freigabe in [`design`](design.md) ist der Auftrag; er fragt nicht noch einmal. Er übersetzt den freigegebenen Prototyp nach `src/pages/index.astro`, mit den Schutzregeln von [`edit`](edit.md), und kopiert dessen Bilder und Schriften nach `public/design/` der Website. Offene Fakten bleiben als offen markiert, Beispieltexte des Entwurfs als Beispieltext. Die Sichtprüfung gilt nur als bestanden, wenn die Seite wirklich angesehen wurde.

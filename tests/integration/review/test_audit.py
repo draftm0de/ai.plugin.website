@@ -269,6 +269,17 @@ class DoneIsRemoved(h.AuditCase):
         self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-002"])
         self.assertNotIn(b"SEO-001", self.stored().split(b'"findings"')[1])
 
+    def test_a_finding_ends_when_its_own_check_was_complete_even_if_the_other_check_was_not(self):
+        self.set_content([{"url": "/", "description": ""}, {"url": "/b.html", "description": h.LONG, "alt_missing": True}], commit=True)
+        self.audit()
+        self.assertEqual(sorted(f["id"] for f in self.state()["findings"]), ["A11Y-001", "SEO-001"])
+        self.set_content([{"url": "/", "description": ""}, {"url": "/b.html", "description": h.LONG}], commit=True)
+        (self.site / "src" / "GARBLE_SEO").write_text("")                      # the output of the SEO check cannot be read: that check is incomplete
+        r = self.audit(minutes=1)
+        self.assertEqual((r["status"], r["checks"]["seo"]["complete"], r["checks"]["a11y"]["complete"]), ("incomplete", False, True))
+        self.assertEqual(r["changes"]["resolved"], ["A11Y-001"])
+        self.assertEqual([f["id"] for f in self.state()["findings"]], ["SEO-001"])
+
     def test_a_problem_that_returns_is_a_new_finding_with_a_new_id(self):
         self.audit()
         self.decide(["SEO-001"], "approved")
@@ -398,25 +409,6 @@ class Editorial(h.AuditCase):
         return {"criterion": "editorial.home-lead", "location": "/", "title": "Home lead could name the audience",
                 "evidence": "reviewer reading of the page", "proposal": {"summary": "Name the audience in the first sentence", "kind": "opinion",
                 "verify": {"file": "sites/fx.test/src/content.json", "present": "for operators"}}}
-
-    def spelling(self, current):
-        return {"criterion": "editorial.spelling", "location": "/", "title": f"Mistake: {current}", "evidence": "read",
-                "proposal": {"summary": "Correct it", "kind": "draft", "current": current, "proposed": current + "!",
-                             "verify": {"file": "sites/fx.test/src/content.json", "absent": current}}}
-
-    def test_two_mistakes_of_one_kind_on_a_page_stay_two_suggestions(self):
-        both = [self.spelling(h.LONG[:20]), self.spelling(h.SHORT_A)]
-        self.audit(editorial=both)
-        listed = [f for f in self.state()["findings"] if f["family"] == "editorial"]
-        self.assertEqual(sorted(wl.current_text(f) for f in listed), sorted([h.LONG[:20], h.SHORT_A]))
-        self.decide(["ED-001"], "wont-do")
-        r = self.audit(minutes=1, editorial=both + [self.spelling(h.SHORT_B)])
-        self.assertEqual((r["changes"]["rejected"], len([f for f in self.state()["findings"] if f["family"] == "editorial"])), (["ED-001"], 3))
-
-    def test_a_suggestion_whose_text_is_not_in_the_file_is_refused_before_the_build(self):
-        with self.assertRaises(Failure) as stop:
-            self.audit(editorial=[self.spelling("a text that stands nowhere")])
-        self.assertEqual((stop.exception.code, self.npm_calls(), self.stored()), ("EDITORIAL_TEXT_NOT_FOUND", [], None))
 
     def spelling(self, current):
         return {"criterion": "editorial.spelling", "location": "/", "title": f"Mistake: {current}", "evidence": "read",
