@@ -1,6 +1,8 @@
 // Read-only snapshot of the shown page for `audit.py browser`. Changes nothing and decides nothing: scripts/browser.py judges.
 // Run as one expression in the host's browser; it returns a JSON string.
-(() => {
+// It keeps its own text in the tab's session storage, so that every later run is the short call eval(sessionStorage.getItem('wm-collect')).
+(function wmCollect() {
+  try { sessionStorage.setItem('wm-collect', '(' + wmCollect + ')()'); } catch { /* no storage: the whole script is passed again */ }
   const signature = (element) => {
     const part = (node) => {
       if (node.id) return '#' + node.id;

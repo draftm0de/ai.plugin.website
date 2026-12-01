@@ -153,12 +153,16 @@ class SkillTextTests(unittest.TestCase):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
                        "it alone starts or reuses a server",
                        "add `--screenreader` only when the person asked", "ends with how to ask review for it",
-                       "colour scheme set to `light`, once set to `dark`", "never report the other one as seen"):
+                       "colour scheme set to `light`, once set to `dark`", "never report the other one as seen",
+                       "it keeps itself in the tab", "never the whole text again", "eval(sessionStorage.getItem('wm-focus'))"):
             self.assertIn(needle, TEXT, needle)
         self.assertIn("prefers-color-scheme: dark", (SKILL / "resources/collect.js").read_text(encoding="utf-8"))
         for name in ("collect.js", "focus.js"):
             script = (SKILL / "resources" / name).read_text(encoding="utf-8")
             self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|localStorage|document\.cookie|\.click\(|\.remove\(|\.setAttribute\(|innerHTML", name)
+            key = "wm-" + name[:-3]                      # run once, then again by a short call (R38)
+            self.assertEqual(re.findall(r"sessionStorage\.setItem\('([^']+)'", script), [key], name)
+            self.assertIn(f"eval(sessionStorage.getItem('{key}'))", script, name)
 
     def test_read_first_links_resolve(self):
         self.assertIn("`references/review.md`", TEXT)
