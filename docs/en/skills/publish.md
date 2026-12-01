@@ -14,7 +14,7 @@ Call: `/website-manager:publish` (Codex: `$website-manager:publish`).
 
 1. The assistant says that publishing is not available.
 2. It names in general what is missing: a central workflow, a log on the server and the call per site.
-3. For a local quality check it points to [`optimize`](optimize.md). That is not a publishing check.
+3. For a local quality check it points to [`review`](review.md). That is not a publishing check.
 
 ## Example
 
@@ -22,7 +22,7 @@ Invented example, not a recorded run:
 
 > **You:** `/website-manager:publish` demo.example
 >
-> **Assistant:** Publishing is not available. If you want to check the site locally for SEO and accessibility: `/website-manager:optimize` (Codex: `$website-manager:optimize`).
+> **Assistant:** Publishing is not available. If you want to check the site locally for SEO and accessibility: `/website-manager:review` (Codex: `$website-manager:review`).
 
 ## Reads and writes
 

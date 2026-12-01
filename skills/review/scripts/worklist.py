@@ -1,4 +1,4 @@
-"""The optimize work list: state, reconciliation with a new audit, decisions, storage format.
+"""The review work list: state, reconciliation with a new audit, decisions, storage format.
 
 `optimize.json` is the only record of a website (R12, R13). It holds only what is not done: a finding that a
 complete check no longer reports is removed entirely, no history is kept, and a problem that returns later is a
@@ -251,7 +251,7 @@ def reconcile(state: dict, run: dict, *, now, proposals=None, editorial=None, ap
         trusted = run.get("status") not in ("incomplete", "readonly-violated")
         for f in list(state["findings"]):
             v = f.get("proposal", {}).get("verify")
-            # without a named property, the approved change optimize just made is what ends a suggestion
+            # without a named property, the approved change review just made is what ends a suggestion
             implemented = f["id"] in applied and f["status"] == "approved"
             if f["family"] != "editorial" or not (v or implemented):
                 continue
@@ -390,12 +390,12 @@ def parse(text: str, site: str) -> dict:
 
 def validate(state, site: str) -> list:
     if not isinstance(state, dict) or state.get("format") != project_layout.FORMAT:
-        return ["not a website-manager-optimize work list"]
+        return ["not a website-manager-review work list"]
     if state.get("version") != project_layout.VERSION:
         return [f"unsupported version {state.get('version')}"]
     if state.get("site") != site:
         return [f"belongs to site '{state.get('site')}', not '{site}'"]
-    if "claims" in state or "confirmed_claims" in state:            # a content optimize no longer keeps; never converted
+    if "claims" in state or "confirmed_claims" in state:            # a content review no longer keeps; never converted
         return [f"unsupported version {state.get('version')} with statements to confirm"]
     if not isinstance(state.get("findings"), list) or not isinstance(state.get("counters"), dict) or "last_run" not in state:
         return ["the work list lacks required fields"]

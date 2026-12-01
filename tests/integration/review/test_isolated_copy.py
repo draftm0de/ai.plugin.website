@@ -1,4 +1,4 @@
-"""The optimize runtime started the way a host starts it: from an extracted copy (only skills/optimize and skills/_shared)
+"""The review runtime started the way a host starts it: from an extracted copy (only skills/review and skills/_shared)
 under a path with spaces, from another working directory, `python3 -B`/`-I`, without PYTHONPATH. Resources (the plugin schema)
 come from the copy; the copy stays byte-identical; no state is written into it. Fictional project, fake npm."""
 import json
@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 from tests.support.projects import tree_snapshot
 
 
@@ -19,11 +19,11 @@ class IsolatedCopy(h.AuditCase):
         base = Path(tempfile.mkdtemp()).resolve() / "My Plugin Copy" / "skills"
         base.mkdir(parents=True)
         ignore = shutil.ignore_patterns("__pycache__")
-        shutil.copytree(h.SKILL, base / "optimize", ignore=ignore)
+        shutil.copytree(h.SKILL, base / "review", ignore=ignore)
         shutil.copytree(h.SHARED, base / "_shared", ignore=ignore)
         self.addCleanup(shutil.rmtree, base.parent.parent, True)
         self.copy = base.parent
-        self.script = base / "optimize" / "scripts" / "audit.py"
+        self.script = base / "review" / "scripts" / "audit.py"
         self.resolver = base / "_shared" / "scripts" / "which_site.py"
         self.elsewhere = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.elsewhere, True)
@@ -82,7 +82,7 @@ class IsolatedCopy(h.AuditCase):
         for argv in (("audit", "--root", str(self.root), "--npm", str(self.npm)), ("show", "--root", str(self.root))):
             code, out = self.call(*argv)
             self.assertEqual(code, 1, out)
-            self.assertTrue(out.startswith("The optimize action could not be completed, because the plugin installation is incomplete: "), out)
+            self.assertTrue(out.startswith("The review action could not be completed, because the plugin installation is incomplete: "), out)
             self.assertIn(str(self.copy / "skills" / "_shared" / "resources"), out)
             self.assertNotIn("Traceback", out)
         self.assertEqual(tree_snapshot(self.root), before)

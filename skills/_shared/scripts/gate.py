@@ -17,7 +17,7 @@ from site_common.context import context_from  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
 from website_messages import run_command  # noqa: E402
 
-CALLERS = ("brief", "design", "preview", "edit", "optimize")      # the writing skills; the first speaks for a call that names none
+CALLERS = ("brief", "design", "preview", "edit", "review")      # the writing skills; the first speaks for a call that names none
 
 
 def configure(p):

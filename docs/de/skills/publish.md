@@ -14,7 +14,7 @@ Aufruf: `/website-manager:publish` (Codex: `$website-manager:publish`).
 
 1. Der Assistent sagt, dass Veröffentlichen nicht verfügbar ist.
 2. Er nennt allgemein, was fehlt: ein zentraler Ablauf, ein Protokoll auf dem Server und der Aufruf je Site.
-3. Für eine lokale Qualitätsprüfung verweist er auf [`optimize`](optimize.md). Das ist keine Veröffentlichungsprüfung.
+3. Für eine lokale Qualitätsprüfung verweist er auf [`review`](review.md). Das ist keine Veröffentlichungsprüfung.
 
 ## Beispiel
 
@@ -22,7 +22,7 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 
 > **Du:** `/website-manager:publish` demo.example
 >
-> **Assistent:** Veröffentlichen ist nicht verfügbar. Wenn du die Seite lokal auf SEO und Barrierefreiheit prüfen willst: `/website-manager:optimize` (Codex: `$website-manager:optimize`).
+> **Assistent:** Veröffentlichen ist nicht verfügbar. Wenn du die Seite lokal auf SEO und Barrierefreiheit prüfen willst: `/website-manager:review` (Codex: `$website-manager:review`).
 
 ## Liest und schreibt
 

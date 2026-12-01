@@ -10,14 +10,14 @@ Die bereits vorhandenen Änderungen zur Bedienersprache bleiben erhalten.
 
 - Setup verwendet den ausgewählten Ordner (`--root`, sonst Arbeitsverzeichnis),
   unabhängig von übergeordneten Repositorys. Kein `git init`, Remote oder Commit.
-- Gemeinsame projektlokale Ignore-Auswertung für Setup und Optimize; kein Git-Index,
+- Gemeinsame projektlokale Ignore-Auswertung für Setup und Review; kein Git-Index,
   keine globalen Ignore-Dateien. Build-Ausgaben müssen weiterhin deklariert sein.
-- Dateisnapshots schützen Edit und Optimize, auch für nicht versionierte Dateien.
+- Dateisnapshots schützen Edit und Review, auch für nicht versionierte Dateien.
   Hinzugefügte, gelöschte und geänderte Quellen sind sichtbar. Symlinks werden als
   Linkobjekt erfasst und niemals verfolgt; ignorierte/private Daten werden ausgelassen.
 - Edit behält Original-Backup, erwarteten Hash und atomare Schreibvorgänge. Alte
   Sitzungen ohne Dateisnapshot werden vor Schreibzugriff abgelehnt, nicht migriert.
-- Optimize-Apply benötigt eine freigegebene, unveränderte mechanische Änderung in
+- Review-Apply benötigt eine freigegebene, unveränderte mechanische Änderung in
   einer nicht ignorierten Projektdatei. Manifest, Besitzprotokoll, Worklist und
   Bericht-Formatkennungen bleiben unverändert; neue Berichte nennen Dateihashes
   statt eines nicht vorhandenen Commits. Bestehende Berichte werden nicht geändert.
@@ -42,7 +42,7 @@ Am 2026-11-20 bestanden:
   **22 Tests, OK**.
 - Die Git-freien Akzeptanzfälle decken Setup-Plan/Create/Adopt/Verify, Wiederholung,
   Auswahl eines Ordners innerhalb eines übergeordneten Repositorys, fehlendes Git
-  auf PATH, Edit-Backup/Konflikte/Abschluss, Ablehnung alter Sessions, Optimize-Audit/
+  auf PATH, Edit-Backup/Konflikte/Abschluss, Ablehnung alter Sessions, Review-Audit/
   Decide/Apply und neue/geänderte/entfernte Quellen ab. Die Snapshot-Tests prüfen
   Ignore-Regeln, private Daten, Symlinks einschließlich Austausch während des Laufs
   und Dateirechte. Preview verwendet weiterhin fiktive Projekte ohne Repository.

@@ -1,4 +1,4 @@
-"""Read and check .project/specs/website.json against the plugin's own schema (shared by preview, optimize and edit)."""
+"""Read and check .project/specs/website.json against the plugin's own schema (shared by preview, review and edit)."""
 import json
 from pathlib import Path
 

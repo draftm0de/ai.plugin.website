@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
-SKILLS = ["brief", "design", "edit", "optimize", "preview", "publish", "setup", "start"]
+SKILLS = ["brief", "design", "edit", "preview", "publish", "review", "setup", "start"]
 # the pages of the Plugin Manager structure, relative to docs/<language>/
 PAGE_NAMES = ["concepts.md", "development.md", "files.md", "installation.md", "skills.md"] + [f"skills/{s}.md" for s in SKILLS]
 USER_PAGES = ["README.md", "README.en.md"] + [f"docs/{lang}/{n}" for lang in ("de", "en") for n in PAGE_NAMES]
@@ -77,7 +77,7 @@ class Metadata(unittest.TestCase):
         self.assertEqual(host["name"], "website-manager")
         self.assertEqual(host["displayName"], "Website Manager")
         self.assertEqual(sorted(p.name for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").is_file()),
-                         ["brief", "design", "edit", "optimize", "preview", "publish", "setup", "start"])
+                         ["brief", "design", "edit", "preview", "publish", "review", "setup", "start"])
         for catalog in ("marketplace.json", ".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"):
             self.assertFalse((ROOT / catalog).exists(), catalog)
 

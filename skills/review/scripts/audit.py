@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Website plugin, skill `optimize`: audit, decisions, bounded apply. Driver; prints JSON.
+"""Website plugin, skill `review`: audit, decisions, bounded apply. Driver; prints JSON.
 
   audit.py audit  [--site S] [--proposals FILE] [--editorial FILE] [--applied ID ...] [--npm PATH]
   audit.py propose --proposals FILE      (store drafts for existing findings; no audit run)
@@ -48,7 +48,7 @@ from site_common.errors import EXIT_OK, Ask  # noqa: E402
 CHECKS = (("seo", "seo:check"), ("a11y", "a11y:check"))
 NODE_MIN = (22, 23, 4)
 SECRET_RE = re.compile(r"(?i)\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTH)[A-Z0-9_]*)\s*[=:]\s*\S+")
-MANUAL = ("contrast of text on images and gradients", "whether keyboard use and zoom also feel right to a person (their automatic checks are done by optimize, not by the person)", "a screen reader reading the page aloud",
+MANUAL = ("contrast of text on images and gradients", "whether keyboard use and zoom also feel right to a person (their automatic checks are done by review, not by the person)", "a screen reader reading the page aloud",
           "whether your texts are correct (read them once)", "hero-image alt decisions",
           "redirects, HTTPS/HSTS, headers and the 404 status at the live server (not tested here; the site's requirement note is <site>/rules/serving.md where present)", "Search Console / Bing Webmaster registration, DNS")
 NOT_COVERED = ("No Lighthouse run, no live crawling, no ranking or traffic measurement, no GEO criteria (not implemented). "
@@ -721,11 +721,11 @@ def main(argv=None, out=None, err=None, context=None) -> int:
         failure = result.pop("failure", None)
         if failure:
             _say_kept(failure, language)
-            result["message"] = website_messages.message(failure, language, context.plugin, "optimize")
+            result["message"] = website_messages.message(failure, language, context.plugin, "review")
         stream.write(sites.as_json(result) + "\n")
         return result.get("exit_code", EXIT_OK)
 
-    return website_messages.run_command("optimize", argv, context.plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
+    return website_messages.run_command("review", argv, context.plugin, configure, body, out or sys.stdout, err or sys.stderr, Ask)
 
 
 if __name__ == "__main__":

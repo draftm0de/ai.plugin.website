@@ -36,14 +36,6 @@ Changes the start page of a set-up website on a concrete order: shape the first 
 
 📖 [/website-manager:edit – More](skills/edit.md)
 
-### optimize
-
-`/website-manager:optimize` · Codex: `$website-manager:optimize`
-
-Improves search visibility (SEO) and accessibility of one website based on audit findings. You see every finding, and only what you approve changes your site. There is no ranking promise; GEO (optimisation for AI answers) is not available.
-
-📖 [/website-manager:optimize – More](skills/optimize.md)
-
 ### preview
 
 `/website-manager:preview` · Codex: `$website-manager:preview`
@@ -59,6 +51,14 @@ Shows a website of your project locally in the browser. The skill starts the dev
 Tells you honestly that publishing is **not available**. The skill publishes nothing and never claims that a publication is possible, prepared or done. `publish` is a placeholder.
 
 📖 [/website-manager:publish – More](skills/publish.md)
+
+### review
+
+`/website-manager:review` · Codex: `$website-manager:review`
+
+Reviews one website: search visibility (SEO), accessibility, texts, missing details and what it stores or loads from other providers. You see every finding, and only what you approve changes your site. There is no ranking promise; GEO (optimisation for AI answers) is not available.
+
+📖 [/website-manager:review – More](skills/review.md)
 
 ### setup
 

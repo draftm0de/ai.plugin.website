@@ -1,12 +1,12 @@
 """`decide` and `apply`: what an approval releases and what is refused, and the protection of the files `apply` may touch.
 
-All on fictional throw-away repositories with the fake npm of `tests/support/optimize_helpers.py`; nothing is installed.
+All on fictional throw-away repositories with the fake npm of `tests/support/review_helpers.py`; nothing is installed.
 Cases marked BD-n cover protection corrections.
 """
 import os
 from unittest import mock
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 from messages_base import Failure
 import worklist as wl
 from tests.support.message_output import without_detail
@@ -193,7 +193,7 @@ class EditTarget(h.AuditCase):
         self.refused("APPLY_FILE_NOT_TEXT")
         code, out = self.cli("apply", "SEO-001", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), out)
+        self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
 
     def test_bd9_a_failed_replace_restores_the_files_and_leaves_no_temp_file_in_the_site(self):
@@ -229,7 +229,7 @@ class EditTarget(h.AuditCase):
             self.skipTest("directory permissions are not enforced for this user")
         code, out = self.cli("audit", "--npm", str(self.npm))
         self.assertEqual(code, 1)
-        self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), out)
+        self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), out)
         self.assertNotIn("Traceback", out)
         self.assertFalse((folder / ".optimize.lock").exists())
 

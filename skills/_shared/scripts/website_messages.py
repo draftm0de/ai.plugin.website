@@ -513,7 +513,7 @@ CATALOGUE = {
         "{path} der frühere Ablageort für die Arbeitsdateien deiner Websites ist und nicht mehr gelesen wird",
         "Please move its content to {new} yourself and remove the earlier folder",
         "Bitte verschiebe seinen Inhalt selbst nach {new} und entferne den früheren Ordner"),
-    # ---- optimize
+    # ---- review
     'REPORT_LINK': _entry(
         "{path} is a symbolic link, and the working files must stay inside the project",
         "{path} ein symbolischer Link ist und die Arbeitsdateien im Projekt bleiben müssen",
@@ -536,8 +536,8 @@ CATALOGUE = {
     'WORKLIST_EDITED': _entry(
         "the work list {path} was edited by hand; no decision was overwritten",
         "die Arbeitsliste {path} von Hand bearbeitet wurde; keine Entscheidung wurde überschrieben",
-        "Please restore the file and change decisions only through optimize",
-        "Bitte stelle die Datei wieder her und ändere Entscheidungen nur über optimize"),
+        "Please restore the file and change decisions only through review",
+        "Bitte stelle die Datei wieder her und ändere Entscheidungen nur über review"),
     'WORKLIST_INVALID': _entry(
         "the content of the work list {path} is not valid", "der Inhalt der Arbeitsliste {path} ungültig ist",
         "Please restore it from your own copy or move it aside to start a new list", "Bitte stelle sie aus deiner eigenen Kopie wieder her oder verschiebe sie, um eine neue Liste zu beginnen"),
@@ -549,7 +549,7 @@ CATALOGUE = {
         "Please move that file aside to start a new list; it is never converted",
         "Bitte verschiebe diese Datei, um eine neue Liste zu beginnen; sie wird nie umgewandelt"),
     'WORKLIST_LOCKED': _entry(
-        "another optimize run holds {path}", "ein anderer optimize-Lauf {path} belegt",
+        "another review run holds {path}", "ein anderer review-Lauf {path} belegt",
         "Please wait for that run; if none is active because it was ended, remove that file by hand",
         "Bitte warte auf diesen Lauf; läuft keiner mehr, weil er beendet wurde, entferne diese Datei von Hand"),
     'WORKLIST_CHANGED': _entry(
@@ -1050,8 +1050,8 @@ def question(code, language, facts) -> str:
 
 # The screen reader check runs only on request (R38): the hint every run without it carries.
 SCREENREADER_HINT = {
-    "en": "If you want me to check the screen reader, write /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). To listen yourself, open the page and press Cmd+F5 on a Mac or Ctrl+Windows+Enter on Windows; the same keys switch it off.",
-    "de": "Soll ich das Vorleseprogramm pr\u00fcfen, schreib /{plugin}:optimize {site} screenreader (in Codex: ${plugin}:optimize {site} screenreader). Zum Selbstanh\u00f6ren \u00f6ffne die Seite und dr\u00fccke am Mac Cmd+F5, unter Windows Strg+Windows+Eingabe; dieselben Tasten schalten es wieder aus.",
+    "en": "If you want me to check the screen reader, write /{plugin}:review {site} screenreader (in Codex: ${plugin}:review {site} screenreader). To listen yourself, open the page and press Cmd+F5 on a Mac or Ctrl+Windows+Enter on Windows; the same keys switch it off.",
+    "de": "Soll ich das Vorleseprogramm pr\u00fcfen, schreib /{plugin}:review {site} screenreader (in Codex: ${plugin}:review {site} screenreader). Zum Selbstanh\u00f6ren \u00f6ffne die Seite und dr\u00fccke am Mac Cmd+F5, unter Windows Strg+Windows+Eingabe; dieselben Tasten schalten es wieder aus.",
 }
 
 

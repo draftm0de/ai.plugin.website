@@ -21,7 +21,7 @@ from site_common.context import context_from  # noqa: E402
 from site_common.errors import Ask  # noqa: E402
 from website_messages import changed, run_command  # noqa: E402
 
-CALLERS = ("optimize", "edit", "preview")      # the skills that run the resolver; the first is the default
+CALLERS = ("review", "edit", "preview")      # the skills that run the resolver; the first is the default
 
 RULES_DIR = "rules"
 BRAND_DIR = ".project/brand"   # rules of the brand, valid for every channel

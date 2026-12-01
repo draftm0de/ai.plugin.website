@@ -15,7 +15,7 @@ Before any question or action, read and follow `../_shared/references/operator-l
 
 1. Say plainly that publishing is **not available**. Never say a publication is possible, prepared or done.
 2. Say in general terms what is missing (above).
-3. For a local quality check of a site point to the `optimize` skill, `/website-manager:optimize` (Codex `$website-manager:optimize`) (build, SEO and accessibility audit). That is not a publishing check and says nothing about whether a site could be published.
+3. For a local quality check of a site point to the `review` skill, `/website-manager:review` (Codex `$website-manager:review`) (build, SEO and accessibility audit). That is not a publishing check and says nothing about whether a site could be published.
 
 ## What it must not do
 

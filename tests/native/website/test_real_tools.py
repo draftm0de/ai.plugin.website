@@ -1,4 +1,4 @@
-"""REAL npm/Node/Astro end-to-end run of setup -> optimize -> edit -> preview on a fictional site (demo.example).
+"""REAL npm/Node/Astro end-to-end run of setup -> review -> edit -> preview on a fictional site (demo.example).
 
 NOT part of any default layer; NOT RUN unless started through `python3 -B scripts/run_external_tests.py --approved`
 (module flag `tests.native.ENABLED`, never an environment variable). Network: the npm registry (site dependencies).
@@ -105,12 +105,12 @@ class RealToolchainTests(unittest.TestCase):
         self.git("add", "-A")
         self.commit("fixture: setup create")
 
-        # optimize: controlled SEO error (test setup: duplicate h1), real audit, approve exactly that finding, apply, recheck
+        # review: controlled SEO error (test setup: duplicate h1), real audit, approve exactly that finding, apply, recheck
         original = page.read_text()
         self.assertEqual(original.count(LEAD), 1)
         page.write_text(original.replace(LEAD, DUP))
         self.commit("fixture TEST SETUP: duplicate h1")
-        rc, data, done = self.run_py("optimize", "audit.py", "audit", "--site", DOMAIN)
+        rc, data, done = self.run_py("review", "audit.py", "audit", "--site", DOMAIN)
         self.assertEqual((rc, data["status"]), (1, "errors"), done.stdout + done.stderr)
         self.assertEqual((data["build_exit"], data["checks"]["seo"]["exit"], data["checks"]["a11y"]["exit"]), (0, 1, 0))
         self.assertEqual(data["readonly_violations"], [])
@@ -121,16 +121,16 @@ class RealToolchainTests(unittest.TestCase):
         self.assertIn(finding, data["changes"]["new"])
         proposals.write_text(json.dumps({finding: {"summary": "Keep exactly one h1", "kind": "rule", "current": DUP, "proposed": LEAD,
                                                    "edit": {"file": f"sites/{DOMAIN}/src/pages/index.astro", "find": DUP, "replace": LEAD}}}))
-        self.assertEqual(self.run_py("optimize", "audit.py", "propose", "--site", DOMAIN, "--proposals", str(proposals))[0], 0)
-        self.assertEqual(self.run_py("optimize", "audit.py", "decide", finding, "--status", "approved", "--reason", "fixture", "--site", DOMAIN)[0], 0)
-        rc, data, done = self.run_py("optimize", "audit.py", "apply", finding, "--site", DOMAIN)
+        self.assertEqual(self.run_py("review", "audit.py", "propose", "--site", DOMAIN, "--proposals", str(proposals))[0], 0)
+        self.assertEqual(self.run_py("review", "audit.py", "decide", finding, "--status", "approved", "--reason", "fixture", "--site", DOMAIN)[0], 0)
+        rc, data, done = self.run_py("review", "audit.py", "apply", finding, "--site", DOMAIN)
         self.assertEqual((rc, data["changes"].get("resolved")), (0, [finding]), done.stdout + done.stderr)
         self.assertEqual(page.read_text(), original)
         self.assertEqual(data["checks"]["seo"]["exit"], 0)
         changed = [l[3:] for l in self.git("status", "--porcelain").splitlines()]
         self.assertEqual([c for c in changed if not c.startswith(".project/sites/")], [f"sites/{DOMAIN}/src/pages/index.astro"])
         self.git("add", "-A")
-        self.commit("fixture: optimize apply")
+        self.commit("fixture: review apply")
 
         # edit: one fictional text, real check, finish without --visual-done leaves the visual check open
         rc, data, done = self.run_py("edit", "edit.py", "begin", "--root", str(self.site), "--site", DOMAIN)

@@ -1,4 +1,4 @@
-"""Contracts of the `optimize` skill: skill text,
+"""Contracts of the `review` skill: skill text,
 call patterns and pre-approvals derived from each other, communication block, shipped-runtime hygiene and the
 "not available" boundary. Structural/text checks only: they prove no product behaviour and no host acceptance."""
 import ast
@@ -12,9 +12,9 @@ from pathlib import Path
 from tests.support import style_contract
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILL = ROOT / "skills" / "optimize"
+SKILL = ROOT / "skills" / "review"
 TEXT = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-REFERENCE = (SKILL / "references" / "optimize.md").read_text(encoding="utf-8")
+REFERENCE = (SKILL / "references" / "review.md").read_text(encoding="utf-8")
 
 
 def sha_bytes(data):
@@ -28,7 +28,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_the_skill_ships_no_templates_and_no_contract_or_test_files(self):
         found = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*") if p.is_file()}
-        self.assertEqual(found, {"SKILL.md", "references/optimize.md", "resources/collect.js", "resources/focus.js", "scripts/audit.py", "scripts/browser.py", "scripts/findings.py",
+        self.assertEqual(found, {"SKILL.md", "references/review.md", "resources/collect.js", "resources/focus.js", "scripts/audit.py", "scripts/browser.py", "scripts/findings.py",
                                  "scripts/run_report.py", "scripts/store.py", "scripts/thirdparty.py", "scripts/worklist.py"})
 
 
@@ -78,8 +78,8 @@ class RuntimeHygieneTests(unittest.TestCase):
         self.assertEqual(list(SKILL.rglob("*.pyc")), [])
 
     def test_tests_use_only_fictional_site_names(self):
-        for path in (ROOT / "tests").rglob("*optimize*"):
-            if path.is_file() and path.suffix == ".py" and path.name != "test_optimize_contract.py":      # this file lists the words
+        for path in (ROOT / "tests").rglob("*review*"):
+            if path.is_file() and path.suffix == ".py" and path.name != "test_review_contract.py" and "preview" not in path.name:      # this file lists the words
                 text = path.read_text(encoding="utf-8")
                 for word in ("draftmode.io", "fux-law", "familien-recht", "www.draftmode"):
                     self.assertNotIn(word, text, (path.name, word))
@@ -90,7 +90,7 @@ class SkillTextTests(unittest.TestCase):
         return TEXT.split("---")[1]
 
     def test_frontmatter_name_matches_the_folder_and_has_a_description(self):
-        self.assertRegex(self.front(), r"(?m)^name: optimize$")
+        self.assertRegex(self.front(), r"(?m)^name: review$")
         self.assertRegex(self.front(), r"(?m)^description: \S")
 
     def test_allowed_tools_are_exactly_the_narrow_patterns_of_the_call_forms(self):
@@ -142,7 +142,7 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn("Claude-specific", TEXT)
 
     def test_the_skill_reads_the_shared_style_after_the_language_rules(self):
-        style_contract.reads_style(self, "optimize")
+        style_contract.reads_style(self, "review")
 
     def test_the_skill_reports_before_it_asks_and_writes_the_browser_summary(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -152,7 +152,7 @@ class SkillTextTests(unittest.TestCase):
     def test_the_skill_checks_in_the_browser_without_judging_or_filling_gaps(self):
         for needle in ("resources/collect.js", "resources/focus.js", "never judge or reword a measurement yourself", "a missing part is never filled in or assumed",
                        "it alone starts or reuses a server",
-                       "add `--screenreader` only when the person asked", "ends with how to ask optimize for it",
+                       "add `--screenreader` only when the person asked", "ends with how to ask review for it",
                        "colour scheme set to `light`, once set to `dark`", "never report the other one as seen"):
             self.assertIn(needle, TEXT, needle)
         self.assertIn("prefers-color-scheme: dark", (SKILL / "resources/collect.js").read_text(encoding="utf-8"))
@@ -161,9 +161,9 @@ class SkillTextTests(unittest.TestCase):
             self.assertNotRegex(script, r"fetch\(|XMLHttpRequest|localStorage|document\.cookie|\.click\(|\.remove\(|\.setAttribute\(|innerHTML", name)
 
     def test_read_first_links_resolve(self):
-        self.assertIn("`references/optimize.md`", TEXT)
+        self.assertIn("`references/review.md`", TEXT)
         self.assertIn("`../_shared/references/interfaces.md`", TEXT)
-        self.assertTrue((SKILL / "references/optimize.md").is_file())
+        self.assertTrue((SKILL / "references/review.md").is_file())
         self.assertTrue((SKILL / ".." / "_shared/references/interfaces.md").resolve().is_file())
 
     def test_skill_never_installs_and_does_not_offer_planned_functions(self):

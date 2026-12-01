@@ -40,7 +40,7 @@ Abkürzungen: **Det** = deterministischer Nachweis vorhanden (Datei · Klasse), 
 | `native/setup/test_real_npm.py` `test_s1_...` | Fall 1/8 technisch: echtes `npm install`, Build und `check` einer neuen Site, Lockfile angelegt, identische Wiederholung | Domain, Flow, Git-Freiheit (die Fixture ist ein Git-Repository) |
 | `native/setup/test_real_npm.py` `test_s16_...` | Fall 7 nur für `setup`: defekte erzeugte Datei, Reparatur, `verify`, `create` danach = Konflikt | Flow-Konflikte (Briefing, Design, Umsetzung) |
 | `native/setup/test_real_npm.py` `RealNpmProcessTests` | Exitcodes von npm ohne Netz | alles Fachliche |
-| `native/website/test_real_tools.py` `test_end_to_end` | Fall 6/8 technisch am Rand: echtes `setup create/verify`, `optimize`, eine `edit`-Sitzung (`begin`, `replace`, `check`, `finish`), `preview start/inspect/stop` mit echtem Astro | Flow (`flow.py`), Briefing, Design, Freigabe, `implement-finish`, `set-domain`, Domain-Fälle, Sichtprüfung |
+| `native/website/test_real_tools.py` `test_end_to_end` | Fall 6/8 technisch am Rand: echtes `setup create/verify`, `review`, eine `edit`-Sitzung (`begin`, `replace`, `check`, `finish`), `preview start/inspect/stop` mit echtem Astro | Flow (`flow.py`), Briefing, Design, Freigabe, `implement-finish`, `set-domain`, Domain-Fälle, Sichtprüfung |
 
 Einschränkungen, die ausdrücklich gelten:
 - **Git:** beide Tests benutzen ein Git-Repository (`git init`, Commits) als Fixture. Das belegt **keinen** gitlosen Ablauf. Fall 1 (ohne Git) bleibt deshalb eine eigene manuelle Abnahme (Schritt A.1, Pfad ohne `git`).

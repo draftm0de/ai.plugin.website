@@ -5,7 +5,7 @@ import json
 import os
 import unittest
 
-from tests.support import optimize_helpers as h
+from tests.support import review_helpers as h
 from messages_base import Failure
 import store
 import worklist as wl
@@ -80,7 +80,7 @@ class StillStopsOnRealDamage(Base):
         for args in (("audit", "--npm", str(self.npm)), ("show",), ("decide", "SEO-001", "--status", "approved"), ("apply", "SEO-001", "--npm", str(self.npm))):
             code, out = self.cli(*args)
             self.assertEqual(code, 1, (args, out))
-            self.assertTrue(without_detail(out).startswith("The optimize action could not be completed, because "), (args, out))
+            self.assertTrue(without_detail(out).startswith("The review action could not be completed, because "), (args, out))
             self.assertNotIn("Traceback", out)
         self.assertEqual(self.path.read_bytes(), damaged, "the damaged list is never overwritten")
         self.assertEqual(len(self.npm_calls()), calls)

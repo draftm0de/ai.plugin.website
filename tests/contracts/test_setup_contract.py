@@ -48,7 +48,7 @@ class SetupRuntimeContractTests(unittest.TestCase):
     def test_setup_does_not_depend_on_other_skills_or_the_repository_root(self):
         for path in (SKILL / "scripts").glob("*.py"):
             text = path.read_text()
-            self.assertNotRegex(text, r"skills/(preview|optimize|edit|publish)", path.name)
+            self.assertNotRegex(text, r"skills/(preview|review|edit|publish)", path.name)
             self.assertNotIn("parents[3]", text, path.name)
             self.assertNotRegex(text, r"ROOT / \"scripts\"", path.name)
 

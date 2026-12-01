@@ -5,7 +5,7 @@ Output samples are fictional. The message formats of the real check scripts that
 """
 import unittest
 
-from tests.support import optimize_helpers  # noqa: F401  (puts the skill's scripts and site_common on sys.path)
+from tests.support import review_helpers  # noqa: F401  (puts the skill's scripts and site_common on sys.path)
 import findings as fx
 
 

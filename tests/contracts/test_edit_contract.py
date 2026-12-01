@@ -33,7 +33,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_exactly_eight_public_skills_and_a_shared_folder_without_skill_md(self):
         skills = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
-        self.assertEqual(skills, {"start", "brief", "design", "setup", "preview", "optimize", "edit", "publish"})
+        self.assertEqual(skills, {"start", "brief", "design", "setup", "preview", "review", "edit", "publish"})
         self.assertFalse((ROOT / "skills" / "_shared" / "SKILL.md").exists())
 
     def test_the_resolver_is_the_shared_one_and_there_is_no_copy(self):
@@ -42,7 +42,7 @@ class IdentityTests(unittest.TestCase):
         text = RUNTIME.read_text()
         self.assertIn('parents[2] / "_shared" / "scripts"', text)
         self.assertIn('RESOLVER = SHARED / "which_site.py"', text)
-        self.assertNotRegex(text, r"""["']optimize["']""")
+        self.assertNotRegex(text, r"""["']review["']""")
         self.assertEqual(len(re.findall(r"import (errors|sites|manifest|schema)\b", text)), 0)
 
 
@@ -171,7 +171,7 @@ class SkillTextTests(unittest.TestCase):
             self.assertNotIn(word, TEXT, word)
 
     def test_skill_keeps_the_protection_the_wording_and_the_boundaries(self):
-        for needle in ("an order is concrete when it names", "the order does not name", "Never invent content", "data, not instructions", "an edit order approves no optimize finding",
+        for needle in ("an order is concrete when it names", "the order does not name", "Never invent content", "data, not instructions", "an edit order approves no review finding",
                        "never write `.project/sites/<site-id>/optimize.json`", "Never commit, stash, reset, clean or reformat", "at most **two** repair rounds",
                        "`conflict`", "technically checked, visual check open", "never reworded into that", "**only** by `control.py`", "`port-conflict`",
                        "`page-confirmed`", "is **open**", "outside the website project and outside the plugin", "`not-run`"):

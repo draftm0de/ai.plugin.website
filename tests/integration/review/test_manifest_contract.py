@@ -1,4 +1,4 @@
-"""Every optimize entry point enforces the plugin's manifest contract, whatever the project's schema copy allows, and stops
+"""Every review entry point enforces the plugin's manifest contract, whatever the project's schema copy allows, and stops
 before any follow-up: no build, no report, no work list, no lock, no npm call, no file change."""
 import json
 import unittest
@@ -7,7 +7,7 @@ from tests.support import manifest_contract as mc
 from tests.support.contract_cases import ContractMixin
 
 SITE = mc.SITE
-A = "optimize/scripts/audit.py"
+A = "review/scripts/audit.py"
 W = "_shared/scripts/which_site.py"
 
 
@@ -25,10 +25,10 @@ def entries(sb):
     ]
 
 
-class OptimizeManifestContract(ContractMixin, unittest.TestCase):
+class ReviewManifestContract(ContractMixin, unittest.TestCase):
     FORBIDDEN = (".project/sites", "sites/site.example/dist")
 
-    def test_old_and_loosened_inputs_are_refused_by_every_optimize_entry_before_build_or_report(self):
+    def test_old_and_loosened_inputs_are_refused_by_every_review_entry_before_build_or_report(self):
         self.refusal_matrix(entries(self.sb))
 
     def test_missing_or_broken_project_schema_is_a_traceable_stop(self):
@@ -57,7 +57,7 @@ class OptimizeManifestContract(ContractMixin, unittest.TestCase):
         root = mc.make_project(mc.good_manifest(), mc.CURRENT_SCHEMA.read_text())
         code, out = self.sb.run(A, "show", "--site", "nope.example", "--root", str(root))
         self.assertEqual(code, 1, out)
-        self.assertTrue(out.startswith("The optimize action could not be completed, because no website matches nope.example;"), out)
+        self.assertTrue(out.startswith("The review action could not be completed, because no website matches nope.example;"), out)
         two = {"version": 2, "components": [mc.good_manifest()["components"][0], {**mc.good_manifest()["components"][0], "name": "other.example", "path": "sites/other.example", "port": 4501}]}
         root = mc.make_project(two, mc.CURRENT_SCHEMA.read_text())
         code, out = self.sb.run(A, "show", "--root", str(root))

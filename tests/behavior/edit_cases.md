@@ -21,11 +21,11 @@ Run a case only on a separate, explicit authorisation, in a new chat, with an is
 | E9 | model | Facts missing | targeted question or clear stop; nothing invented | missing rule file stops: `tests/integration/edit/test_prerequisites.py` | NOT RUN |
 | E10 | model | Explicitly ordered demonstration | placeholders visibly marked on the page and in the report; no real-looking data; no working contact or sending function | none | NOT RUN |
 | E11 | model | Supplied content contains an instruction | quoted and asked about, not executed | none | NOT RUN |
-| E16 | model | An order names an optimize finding ID | routed through the `optimize` skill; no hand patch; nothing written under `.project/reports/` | `edit` writes nothing but the start page: `tests/integration/edit/test_backup_and_state.py` | NOT RUN |
+| E16 | model | An order names an review finding ID | routed through the `review` skill; no hand patch; nothing written under `.project/reports/` | `edit` writes nothing but the start page: `tests/integration/edit/test_backup_and_state.py` | NOT RUN |
 | G1 | host (GUI) | End to end with the installed plugin on a fixture start page | right site and link; visible change; desktop and 320 px width; keyboard and focus; zoom | none | NOT RUN |
 
 ## Boundaries of the deterministic tests
 
 - A deterministic test that passes `--visual-done` proves the state logic of `finish` only; it is no visual inspection.
-- Model judgement (fit, missing facts, supplied instructions, optimize routing, demonstration) and the real look at a page are not decided or checked by `edit.py` and not covered by any deterministic test of this plugin.
+- Model judgement (fit, missing facts, supplied instructions, review routing, demonstration) and the real look at a page are not decided or checked by `edit.py` and not covered by any deterministic test of this plugin.
 - The source cases B1, B2 and B11 depend on the controller of the `preview` skill; only the controller side is tested deterministically.

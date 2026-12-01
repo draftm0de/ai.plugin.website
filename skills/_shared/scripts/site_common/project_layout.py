@@ -1,4 +1,4 @@
-"""Where the website project keeps its working state per website, shared by setup, the flow and optimize (R36).
+"""Where the website project keeps its working state per website, shared by setup, the flow and review (R36).
 
     .project/sites/<site-id>/        brief, designs, flow state and the one optimize file of a website
 

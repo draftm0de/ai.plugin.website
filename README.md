@@ -77,11 +77,11 @@ Zeigt deine Site lokal: Server starten, abfragen, beenden und die gelieferte Sei
 
 📖 [:preview – Mehr dazu](docs/de/skills/preview.md)
 
-### :optimize
+### :review
 
 Prüft SEO und Barrierefreiheit, führt eine Arbeitsliste und setzt nur um, was du freigibst.
 
-📖 [:optimize – Mehr dazu](docs/de/skills/optimize.md)
+📖 [:review – Mehr dazu](docs/de/skills/review.md)
 
 ### :edit
 

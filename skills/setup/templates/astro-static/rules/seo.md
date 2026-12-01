@@ -1,7 +1,7 @@
 # SEO rules
 
 Goal: every page is crawlable, understandable and shareable. The rules apply to all new and changed pages.
-Verify with `npm run build && npm run check` (the `optimize` skill of the Website plugin). Together with `rules/accessibility.md` these rules are binding.
+Verify with `npm run build && npm run check` (the `review` skill of the Website plugin). Together with `rules/accessibility.md` these rules are binding.
 
 ## 1. What is built in (do not remove)
 

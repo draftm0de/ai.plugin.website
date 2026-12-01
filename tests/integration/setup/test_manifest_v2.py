@@ -17,7 +17,7 @@ SKILLS = sp.ROOT / "skills"
 RESOLVER = SKILLS / "_shared/scripts/which_site.py"
 PREVIEW = SKILLS / "preview/scripts/preview.py"
 CONTROL = SKILLS / "preview/scripts/control.py"
-AUDIT = SKILLS / "optimize/scripts/audit.py"
+AUDIT = SKILLS / "review/scripts/audit.py"
 EDIT = SKILLS / "edit/scripts/edit.py"
 SETUP = SKILLS / "setup/scripts/site_setup.py"
 
@@ -46,7 +46,7 @@ ENTRIES = {
     "resolver": lambda root, state: run(RESOLVER, "--root", str(root)),
     "preview": lambda root, state: run(PREVIEW, "--root", str(root)),
     "control-start": lambda root, state: run(CONTROL, "start", "--root", str(root), "--timeout", "3", state=state),
-    "optimize": lambda root, state: run(AUDIT, "audit", "--root", str(root), "--npm", "/nonexistent/npm"),
+    "review": lambda root, state: run(AUDIT, "audit", "--root", str(root), "--npm", "/nonexistent/npm"),
     "edit": lambda root, state: run(EDIT, "preflight", "--root", str(root)),
     "setup-verify": lambda root, state: run(SETUP, "verify", "physio-wien", "--root", str(root)),
 }

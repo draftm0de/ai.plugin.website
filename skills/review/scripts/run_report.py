@@ -1,4 +1,4 @@
-"""The finished report of an optimize run (R37): what the person reads, built here so that nothing is left out, in the
+"""The finished report of an review run (R37): what the person reads, built here so that nothing is left out, in the
 words of someone who is no technician (R41): no IDs, file names, selectors or technical values.
 
 It reads the work list and the results this run printed; it writes nothing and judges nothing. The wording is German or
