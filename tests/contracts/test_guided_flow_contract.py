@@ -67,6 +67,12 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(part, skill)
         self.assertIn("never texts, pictures, logos", reference)
 
+    def test_design_measures_its_pages_with_the_layout_check(self):
+        rules = (SKILLS / "design/references/rules.md").read_text(encoding="utf-8")
+        for part in ("layout-check.js", "headings of cards in one row stand on one line", "was not measured"):
+            self.assertIn(part, rules)
+        self.assertTrue((SKILLS / "design/resources/layout-check.js").is_file())
+
     def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
         images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
         for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):
