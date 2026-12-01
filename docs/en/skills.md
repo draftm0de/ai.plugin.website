@@ -36,6 +36,14 @@ Changes the start page of a set-up website on a concrete order: shape the first 
 
 📖 [/website-manager:edit – More](skills/edit.md)
 
+### implement
+
+`/website-manager:implement` · Codex: `$website-manager:implement`
+
+Transfers an approved design with all pages to your real website and carries over existing content. Nothing is published.
+
+📖 [/website-manager:implement – More](skills/implement.md)
+
 ### preview
 
 `/website-manager:preview` · Codex: `$website-manager:preview`

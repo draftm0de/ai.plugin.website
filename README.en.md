@@ -49,7 +49,7 @@ If you first want to see what would happen: “Show me what creating demo.exampl
 
 ### :start
 
-Guided entry: says where your website stands and leads you to the next step up to the implemented start page.
+Guided entry: says where your website stands and leads you to the next step up to the implemented website.
 
 📖 [:start – More](docs/en/skills/start.md)
 
@@ -70,6 +70,12 @@ Clarifies purpose, audience, offer, tone and colours with you before anything is
 Shows three directions to choose from, works one out into a start page draft, improves it with your feedback and records your approval.
 
 📖 [:design – More](docs/en/skills/design.md)
+
+### :implement
+
+Transfers the approved design to your website and carries over existing content.
+
+📖 [:implement – More](docs/en/skills/implement.md)
 
 ### :preview
 

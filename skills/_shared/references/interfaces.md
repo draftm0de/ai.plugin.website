@@ -27,6 +27,7 @@ Vocabulary: **implemented** = present in this repository's runtime; **planned** 
 | npm cache and logs | the person's home | outside | any npm command |
 | review work list (one file per site, no run reports) | `.project/sites/<site>/optimize.json` | yes | `review`; `setup` creates it empty and never overwrites it |
 | edit change | exactly `src/pages/index.astro` of a site of type `astro-static`; no other file (R14) | yes | `edit` on an explicit order; never `.project/sites/<site>/optimize.json`, ownership record, manifest, rules, brand or check scripts, `package.json`, lockfile |
+| implementation of an approved design | pages, layouts, components and styles under `sites/<site>/src/`, pictures and fonts under `public/design/`, originals under `.drafts/<site>/backup/` (R51) | yes | `implement` only, through `flow.py implement-apply` |
 | review `apply` change | the single non-ignored project source file named by an approved, non-stale mechanical finding (search text occurs exactly once) | yes | `review apply` only (R13) |
 | edit backup | `<TMPDIR>/website-manager/<project hash>/edit-<site>-<UTC>/` | outside | `edit` |
 | preview ownership record and log | `<TMPDIR>/website-manager/<project hash>/` | outside | `preview` |

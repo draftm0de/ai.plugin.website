@@ -9,7 +9,7 @@ from pathlib import Path
 from tests.support import setup_paths as sp
 from tests.support import setup_helpers as h
 import static_setup
-from site_common import flowstate
+from site_common import building, flowstate
 from tests.support.context import CONTEXT
 
 FLOW = sp.ROOT / "skills/_shared/scripts/flow.py"
@@ -113,52 +113,21 @@ def cli(root, *args, tmp=None):
     return done.returncode, done.stdout + done.stderr
 
 
-def use_edit_tmp(case):
-    """Give the test its own TMPDIR, as the edit skill keeps its sessions below it; the process and the edit subprocesses agree on it."""
-    import os
-    import shutil
-    import tempfile as tf
-    if getattr(case, "_edit_tmp", None):
-        return case._edit_tmp
-    tmp = Path(tf.mkdtemp()).resolve()
-    old = tf.tempdir
-    tf.tempdir = str(tmp)
-    case._edit_tmp = tmp
-
-    def restore():
-        tf.tempdir = old
-        shutil.rmtree(tmp, True)
-    case.addCleanup(restore)
-    return tmp
+def stage(files):
+    """A staging folder holding {path in the site: text}."""
+    folder = Path(tempfile.mkdtemp()).resolve()
+    for relative, text in files.items():
+        (folder / relative).parent.mkdir(parents=True, exist_ok=True)
+        (folder / relative).write_text(text, encoding="utf-8")
+    return str(folder)
 
 
-def edit_session(case, root, append=None, write=True, check=False):
-    """A REAL edit session: `edit.py begin`, then (optionally) `edit.py write` of the current page plus `append`. Returns the state folder."""
-    import json as js
-    import os
-    tmp = use_edit_tmp(case)
-    site = root / "sites" / SITE
-    (site / "node_modules").mkdir(exist_ok=True)
-    if not (site / "package-lock.json").exists():
-        (site / "package-lock.json").write_text('{"lockfileVersion": 3}\n')
-    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp)}
-    script = sp.ROOT / "skills/edit/scripts/edit.py"
+def changed_index(root, append="\n<!-- design implemented -->\n"):
+    return {"src/pages/index.astro": index_path(root).read_text() + append}
 
-    def call(*args):
-        done = subprocess.run([sys.executable, "-I", "-B", str(script), *args], capture_output=True, text=True, env=env, timeout=60)
-        assert done.returncode == 0, (args, done.stdout, done.stderr)
-        return js.loads(done.stdout)
-    folder = call("begin", "--root", str(root), "--site", SITE)["state_folder"]
-    if write:
-        content = tmp / "content.astro"
-        content.write_text(index_path(root).read_text() + (append or "\n<!-- design implemented -->\n"))
-        call("write", "--state", folder, "--content-file", str(content))
-    if check:        # a check-only session: the fake npm stands in for build and check
-        from tests.support.edit_helpers import FAKE_NPM
-        npm = tmp / "bin" / "npm"
-        npm.parent.mkdir(exist_ok=True)
-        npm.write_text(FAKE_NPM)
-        npm.chmod(0o755)
-        env["FAKE_NPM_LOG"] = str(tmp / "npm.log")
-        call("check", "--state", folder, "--npm", str(npm))
-    return folder
+
+def build(root, append="\n<!-- design implemented -->\n", **more):
+    """A real implementation of the approved design: start, write the staged files, finish."""
+    flowstate.implement_start(CONTEXT, root, SITE)
+    building.apply(CONTEXT, root, SITE, stage(dict(changed_index(root, append), **more)))
+    return building.finish(CONTEXT, root, SITE)

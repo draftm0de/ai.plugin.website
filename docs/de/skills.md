@@ -36,6 +36,14 @@ Entwickelt aus dem bestätigten Briefing den Entwurf deiner Startseite: zuerst d
 
 📖 [/website-manager:edit – Mehr dazu](skills/edit.md)
 
+### implement
+
+`/website-manager:implement` · Codex: `$website-manager:implement`
+
+Überträgt ein freigegebenes Design mit allen Seiten auf deine echte Website und übernimmt dabei vorhandene Inhalte. Veröffentlicht wird nichts.
+
+📖 [/website-manager:implement – Mehr dazu](skills/implement.md)
+
 ### preview
 
 `/website-manager:preview` · Codex: `$website-manager:preview`

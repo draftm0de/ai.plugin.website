@@ -827,11 +827,18 @@ CATALOGUE = {
         "it is not decided yet which pages the website has", "noch nicht entschieden ist, welche Seiten die Website hat",
         "Please decide between one page, a start page with further pages, or several pages first",
         "Bitte entscheide zuerst zwischen einer einzigen Seite, einer Startseite mit Unterseiten oder mehreren Seiten"),
-    'IMPLEMENT_PAGES_UNAVAILABLE': _entry(
-        "building a website with several pages is not available yet; your approval is kept",
-        "der Bau einer Website mit mehreren Seiten noch nicht verfügbar ist; deine Freigabe bleibt erhalten",
-        "Please either wait for that step, or have a design with only the start page made",
-        "Bitte warte entweder auf diesen Schritt, oder lass einen Entwurf nur mit der Startseite machen"),
+    'NPM_MISSING': _entry(
+        "npm, which builds the website, is not installed on this computer", "npm, womit die Website gebaut wird, auf diesem Rechner nicht installiert ist",
+        "Please install Node with npm", "Bitte installiere Node mit npm"),
+    'STAGE_INVALID': _entry(
+        "{path} holds no files that could be written", "{path} keine Dateien enthält, die geschrieben werden könnten",
+        "Please have the pages prepared again", "Bitte lass die Seiten erneut vorbereiten"),
+    'STAGE_OUTSIDE': _entry(
+        "{path} lies outside the pages, layouts and styles of the website", "{path} außerhalb der Seiten, Vorlagen und Stile der Website liegt",
+        "Please change that file yourself if you really want that", "Bitte ändere diese Datei selbst, falls du das wirklich willst"),
+    'PAGES_MISSING': _entry(
+        "these pages of the page plan do not exist yet: {value}", "diese Seiten aus dem Seitenplan noch fehlen: {value}",
+        "Please have them written as well", "Bitte lass auch sie schreiben"),
     'PALETTE_NEEDED': _entry(
         "the colours of the chosen look are not named", "die Farben des gewählten Entwurfs nicht genannt sind",
         "Please say which colours should apply", "Bitte sage, welche Farben gelten sollen"),
@@ -893,28 +900,6 @@ CATALOGUE = {
         "the implementation is not recorded as done, so no checks are recorded",
         "die Umsetzung noch nicht als erledigt erfasst ist und deshalb keine Prüfungen erfasst werden",
         "Please finish the implementation first", "Bitte schließe zuerst die Umsetzung ab"),
-    'EDIT_SESSION_NEEDED': _entry(
-        "the edit session that wrote the page is missing", "die edit-Sitzung fehlt, die die Seite geschrieben hat",
-        "Please name its backup folder before edit finishes that session", "Bitte nenne ihren Sicherungsordner, bevor edit die Sitzung beendet"),
-    'EDIT_SESSION_FOLDER': _entry(
-        "{path} is not the backup folder of an edit session", "{path} kein Sicherungsordner einer edit-Sitzung ist",
-        "Please implement the design again with a new edit session",
-        "Bitte setze den Entwurf mit einer neuen edit-Sitzung erneut um"),
-    'EDIT_SESSION_FOREIGN': _entry(
-        "the edit session {path} does not belong to this project", "die edit-Sitzung {path} nicht zu diesem Projekt gehört",
-        "Please name the session of this project", "Bitte nenne die Sitzung dieses Projekts"),
-    'EDIT_SESSION_DAMAGED': _entry(
-        "the record of the edit session {path} is missing, a link or damaged",
-        "die Aufzeichnung der edit-Sitzung {path} fehlt, ein Link oder beschädigt ist",
-        "Please implement the design again with a new edit session", "Bitte setze den Entwurf mit einer neuen edit-Sitzung erneut um"),
-    'EDIT_SESSION_NOT_PROOF': _entry(
-        "the edit session {path} does not show that it implemented this design",
-        "die edit-Sitzung {path} nicht zeigt, dass sie diesen Entwurf umgesetzt hat",
-        "Please check the page yourself; a manual change is not an implementation",
-        "Bitte prüfe die Seite selbst; eine Änderung von Hand ist keine Umsetzung"),
-    'CHECK_OTHER_CONTENT': _entry(
-        "the check result does not belong to the current content of {path}", "das Prüfergebnis nicht zum aktuellen Inhalt von {path} gehört",
-        "Please run the checks again", "Bitte führe die Prüfungen erneut aus"),
     'VISUAL_VALUE': _entry(
         "'{value}' is not a result of the visual check",
         "'{value}' kein Ergebnis der Sichtprüfung ist",
@@ -923,9 +908,6 @@ CATALOGUE = {
     'VISUAL_NEEDS_NOTE': _entry(
         "a passed visual check needs a note of what was looked at", "eine bestandene Sichtprüfung eine Notiz braucht, was angesehen wurde",
         "Please say what was looked at", "Bitte sage, was angesehen wurde"),
-    'INPUT_NOT_OBJECT': _entry(
-        "{path} does not contain the expected kind of data", "{path} nicht die erwarteten Daten enthält",
-        "Please provide the file again", "Bitte stelle die Datei erneut bereit"),
 }
 
 QUESTIONS = {

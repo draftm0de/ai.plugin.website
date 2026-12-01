@@ -16,8 +16,10 @@
     flow.py design-feedback --site S --text T              append feedback to the latest revision
     flow.py design-approve  --site S --revision N --variant V --statement T
     flow.py implement-start  --site S [--accept-current-page]
-    flow.py implement-finish --site S --edit-state DIR  (state folder of the edit session that wrote the page)
-    flow.py record-checks    --site S [--technical-evidence F] [--visual open|passed|failed] [--visual-note T]
+    flow.py implement-apply  --site S --staged DIR      write the staged files into the website, with backup
+    flow.py implement-check  --site S                   build and check the website with the written files
+    flow.py implement-finish --site S
+    flow.py record-checks    --site S [--visual open|passed|failed] [--visual-note T]
 
 Every command takes `--skill` (start, brief or design: the skill a message speaks about) and `--language`.
 A `status` that cannot simply go on (`resolve-*`, `report-damaged-state`) also carries `code` and the finished `message`.
@@ -33,15 +35,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import website_messages  # noqa: E402
 from messages_base import Failure  # noqa: E402
-from site_common import flowstate, sites  # noqa: E402
+from site_common import building, flowstate, sites  # noqa: E402
 from site_common.project_layout import require_current_layout  # noqa: E402
 from site_common.context import context_from  # noqa: E402
 from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 
-SKILLS = ("start", "brief", "design")     # the skills that run the flow; the first is the default
+SKILLS = ("start", "brief", "design", "implement")     # the skills that run the flow; the first is the default
 COMMANDS = ("status", "brief-save", "brief-confirm", "directions-check", "colours-set", "direction-choose", "plan-set",
             "knowledge-add", "knowledge-remove", "design-new", "design-register", "design-feedback", "design-approve",
-            "implement-start", "implement-finish", "record-checks")
+            "implement-start", "implement-apply", "implement-check",
+            "implement-finish", "record-checks")
 
 
 def configure(p):
@@ -73,10 +76,9 @@ def configure(p):
             s.add_argument("--text", default="")
         if name == "implement-start":
             s.add_argument("--accept-current-page", action="store_true")
-        if name == "implement-finish":
-            s.add_argument("--edit-state", required=True, help="the state folder that `edit.py begin` returned for this implementation")
+        if name == "implement-apply":
+            s.add_argument("--staged", required=True)
         if name == "record-checks":
-            s.add_argument("--technical-evidence")
             s.add_argument("--visual", default="open")
             s.add_argument("--visual-note", default="")
 
@@ -167,14 +169,13 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
         return flowstate.design_approve(context, root, site, args.revision, args.variant, args.statement)
     if args.command == "implement-start":
         return flowstate.implement_start(context, root, site, args.accept_current_page)
+    if args.command == "implement-apply":
+        return building.apply(context, root, site, args.staged)
+    if args.command == "implement-check":
+        return building.check(context, root, site)
     if args.command == "implement-finish":
-        return flowstate.implement_finish(context, root, site, args.edit_state)
-    evidence = None
-    if args.technical_evidence:
-        evidence = _read_json(args.technical_evidence)
-        if not isinstance(evidence, dict):
-            raise Failure('INPUT_NOT_OBJECT', path=str(args.technical_evidence))
-    return flowstate.record_checks(context, root, site, evidence, args.visual, args.visual_note)
+        return building.finish(context, root, site)
+    return flowstate.record_checks(context, root, site, args.visual, args.visual_note)
 
 
 def caller(argv) -> str:

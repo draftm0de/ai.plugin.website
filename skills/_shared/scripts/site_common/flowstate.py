@@ -137,6 +137,12 @@ def write_atomic(root: Path, path: Path, data: bytes):
         raise
 
 
+def remove_new_file(root: Path, path: Path):
+    """Take back a file the running operation created itself (R51 rollback)."""
+    _no_links(root, path)
+    Path(path).unlink(missing_ok=True)
+
+
 @contextmanager
 def _tracked():
     """For an operation that writes several files: what was already written goes with a failure (`written`)."""
@@ -344,7 +350,14 @@ def validate_record(record: dict, site: str) -> list:
         if not (isinstance(approval["statement"], str) and approval["statement"].strip()):
             errors.append("design.approval.statement must be a non-empty string")
     impl = record.get("implementation")
-    if impl is not None and _exact(impl, ("status", "approval_revision", "variant", "variant_sha256", "base_sha256", "result_sha256", "edit_session"), "implementation", errors):
+    extra = tuple(key for key in ("base_files", "files", "checked") if isinstance(impl, dict) and key in impl)
+    if impl is not None and _exact(impl, ("status", "approval_revision", "variant", "variant_sha256", "base_sha256", "result_sha256", "edit_session") + extra, "implementation", errors):
+        for key in ("base_files", "files"):
+            if key in impl and not (isinstance(impl[key], dict) and all(isinstance(k, str) and _sha(v) for k, v in impl[key].items())):
+                errors.append(f"implementation.{key} must map files to sha256 values")
+        if "checked" in impl and not (isinstance(impl["checked"], dict) and set(impl["checked"]) == {"files", "state"}
+                                      and _sha(impl["checked"]["files"]) and impl["checked"]["state"] in ("passed", "failed")):
+            errors.append("implementation.checked must be {files, state}")
         if impl["status"] not in ("started", "done"):
             errors.append("implementation.status must be started or done")
         rev = revisions.get(impl["approval_revision"]) if _int(impl["approval_revision"], 1) else None
@@ -358,7 +371,7 @@ def validate_record(record: dict, site: str) -> list:
         if impl["status"] == "started" and (impl["result_sha256"] is not None or impl["edit_session"] is not None):
             errors.append("a started implementation has no result_sha256 and no edit_session")
         session = impl["edit_session"]
-        if impl["status"] == "done":
+        if impl["status"] == "done" and "files" not in impl:      # built through an edit session before R51
             if not (isinstance(session, dict) and set(session) == {"folder", "original_sha256", "writes"}
                     and isinstance(session["folder"], str) and _sha(session["original_sha256"]) and _int(session["writes"], 1)):
                 errors.append("a done implementation needs edit_session {folder, original_sha256, writes>=1}")
@@ -741,12 +754,22 @@ def _derive_implementation(root, site, record, design_state, result) -> dict:
         if current != impl["base_sha256"]:
             state["page_changed_since_start"] = True      # edit result or change by the person: not decided without an edit result
         return state
-    if current != impl["result_sha256"]:
+    from . import building
+    files = impl.get("files")
+    if current != impl["result_sha256"] or (files and component and building.current(root, component, files) != files):
         state["state"] = "user-changed"
-        state["reason"] = "src/pages/index.astro differs from the page this flow wrote; it is not overwritten"
+        state["reason"] = "a file differs from the one this flow wrote; it is not overwritten"
         return state
     state["state"] = "done"
     return state
+
+
+def _built_sha(root, component, impl) -> str:
+    """What recorded checks are bound to: all written files, else the start page."""
+    from . import building
+    if impl.get("files"):
+        return building.digest(building.current(root, component, impl["files"]))
+    return _index_sha(root, component)
 
 
 def _derive_checks(root, site, record, impl_state, result) -> dict:
@@ -755,7 +778,7 @@ def _derive_checks(root, site, record, impl_state, result) -> dict:
     if impl_state.get("state") != "done" or not checks:
         return base
     component = result["setup"].get("component")
-    if not component or checks["for_sha256"] != _index_sha(root, component):
+    if not component or checks["for_sha256"] != _built_sha(root, component, record["implementation"]):
         return {**base, "outdated": True}
     return {"technical": checks["technical"], "visual": checks["visual"]}
 
@@ -1411,9 +1434,11 @@ def _publish_images(root: Path, component: dict, approval: dict, site: str) -> l
     """Copy the pictures of the approved page into the website. Only new files: a different file of that name stops."""
     from . import media
     folder = revision_dir(root, site, approval["revision"])
-    page = read_bytes(root, folder / f"{approval['variant']}.html").decode("utf-8", "replace")
+    references = set()
+    for path in [folder / f"{approval['variant']}.html", *sorted(folder.glob(f"{approval['variant']}.*.html"))]:
+        references.update(page_references(read_bytes(root, path).decode("utf-8", "replace")))
     plan = []
-    for reference in page_references(page):
+    for reference in sorted(references):
         raw = _asset(root, folder, reference)
         if raw is None:
             raise Failure('DESIGN_VARIANTS_DIFFER', detail=f"the image {reference} of the approved page is missing or changed")
@@ -1441,134 +1466,55 @@ def _publish_images(root: Path, component: dict, approval: dict, site: str) -> l
 
 
 def implement_start(context, root: Path, site: str, accept_current_page: bool = False) -> dict:
+    """Start (or resume) writing the approved design: records what every writable file of the site is now."""
+    from . import building
     record = _require_writable(root, site)
     approval, component = _valid_approval(context, root, site, record)
-    approved = record["design"]["revisions"][approval["revision"] - 1]["variants"][approval["variant"]]
-    if approved.get("templates"):
-        raise Failure('IMPLEMENT_PAGES_UNAVAILABLE', detail="building a website with several pages is not available yet; the approval is kept")
     current = _index_sha(root, component)
     impl = record["implementation"]
+    folder = revision_dir(root, site, approval["revision"])
+    variant = record["design"]["revisions"][approval["revision"] - 1]["variants"][approval["variant"]]
+    plan = knowledge_load(root, site).get("plan")
 
-    def images():
-        return _publish_images(root, component, approval, site)
+    def told(state, **more):
+        images = _publish_images(root, component, approval, site)
+        templates = {kind: str((folder / f"{approval['variant']}.{kind}.html").relative_to(root)) for kind in sorted(variant.get("templates", {}))}
+        return dict({"state": state, "images": images, "variant_file": str((folder / f"{approval['variant']}.html").relative_to(root)),
+                     "templates": templates, "plan": plan, "existing": sorted(building.snapshot(root, component))}, **more)
     same = impl and impl["approval_revision"] == approval["revision"] and impl["variant_sha256"] == approval["variant_sha256"]
     if same and impl["status"] == "done":
-        if current == impl["result_sha256"]:
+        if _derive_implementation(root, site, record, {"state": "approved"}, {"setup": {"component": component}, "stale": []})["state"] == "done":
             return {"state": "already-implemented", "revision": approval["revision"], "variant": approval["variant"]}
-        raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but src/pages/index.astro was changed afterwards. It is not overwritten; "
-                   "the person decides whether the current page or the approved design wins.")
-    if same and impl["status"] == "started":
-        variant_file = str((revision_dir(root, site, approval["revision"]) / f"{approval['variant']}.html").relative_to(root))
-        if current == impl["base_sha256"]:
-            return {"state": "resumed", "base_sha256": current, "variant_file": variant_file, "images": images()}
-        if accept_current_page:      # the person agreed that the current page is the new starting point; the design approval stays valid
-            impl["base_sha256"] = current
-            save_record(root, site, record)
-            return {"state": "started", "base_sha256": current, "variant_file": variant_file, "rebased": True, "images": images()}
-        return {"state": "resumed-changed", "base_sha256": impl["base_sha256"], "current_sha256": current, "variant_file": variant_file,
-                "detail": "src/pages/index.astro differs from the start state. If an `edit` session wrote it, record that session with "
-                           "implement-finish --edit-state <folder of that edit session>. Otherwise it may be the person's own change: "
-                           "ask whether it is the new starting point (then implement-start --accept-current-page). Nothing was overwritten."}
-    if current != approval["index_sha256_at_approval"] and not accept_current_page:
+        if not accept_current_page:
+            raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the approved design was implemented, but a written file was changed afterwards. "
+                          "Nothing is overwritten; the person decides whether the current files or the approved design win.")
+    elif same and impl["status"] == "started" and "base_files" in impl and not accept_current_page:
+        return told("resumed")
+    elif not same and current != approval["index_sha256_at_approval"] and not accept_current_page:
         raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro was changed after the approval (by the person or another tool). It is not overwritten. "
-                   "Show the person the difference; continue with --accept-current-page only after they agree.")
-    published = images()
+                      "Show the person the difference; continue with --accept-current-page only after they agree.")
+    result = told("started")      # the pictures are copied before anything is recorded
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
-                                "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None}
+                                "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None,
+                                "base_files": building.snapshot(root, component)}
     record["checks"] = None
     save_record(root, site, record)
-    folder = revision_dir(root, site, approval["revision"])
-    return {"state": "started", "images": published, "base_sha256": current,
-            "variant_file": str((folder / f"{approval['variant']}.html").relative_to(root)),
-            "prototype_dir": str(folder.relative_to(root))}
+    return result
 
 
 EDIT_FILE = "src/pages/index.astro"
 
 
-def _edit_session_proof(context, root: Path, component: dict, impl: dict, folder, current: str) -> dict:
-    """Read the state of an `edit` session (the folder `edit.py begin` returned) and check that it is the session of THIS implementation:
-    same project and site, started from the recorded start state, at least one write of its own, and the last write is the current page.
-    Plain consistency checks of edit's own record, no cryptography: edit.py is the only writer of that record. Read-only."""
-    path = Path(folder)
-    if not path.is_absolute() or os.path.islink(path) or not path.is_dir():
-        raise Failure('EDIT_SESSION_FOLDER', path=str(folder), detail=f"--edit-state {folder} is not an edit session folder (absolute path of the folder `edit.py begin` returned).")
-    area = Path(os.path.realpath(context.temp_area / sha256(str(Path(root).resolve()).encode())[:12]))
-    if Path(os.path.realpath(path)).parent != area:
-        raise Failure('EDIT_SESSION_FOREIGN', path=str(folder), detail="that edit session does not belong to this project (it is not in the project's own session area).")
-    index = path / "index.json"
-    try:
-        info = os.lstat(index)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 4 * 1024 * 1024:
-            raise OSError("not a regular file")
-        state = json.loads(index.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise Failure('EDIT_SESSION_DAMAGED', path=str(folder), detail="the edit session record is missing, a link or damaged; nothing was recorded.")
-    if not isinstance(state, dict):
-        raise Failure('EDIT_SESSION_DAMAGED', path=str(folder), detail="the edit session record is damaged; nothing was recorded.")
-    problems = []
-    if state.get("root") != str(Path(root).resolve()):
-        problems.append("it belongs to another project folder")
-    if state.get("site") != component["name"] or state.get("site_path") != component["path"]:
-        problems.append("it belongs to another site")
-    if state.get("file") != EDIT_FILE:
-        problems.append("it does not edit the start page")
-    if state.get("original_sha") != impl["base_sha256"]:
-        problems.append("it was not started from the recorded start state of this implementation (the page was changed in between, "
-                        "or this is a later session on content that is not the recorded start)")
-    writes = state.get("writes")
-    if not isinstance(writes, list) or not writes or not all(isinstance(w, str) for w in writes):
-        problems.append("it contains no write of its own (a check alone proves nothing)")
-    elif writes[-1] != current or state.get("expected_sha") != current:
-        problems.append("its last write is not the current content of the page (the page was changed after the edit session)")
-    if problems:
-        raise Failure('EDIT_SESSION_NOT_PROOF', path=str(folder), detail="the edit session does not prove this implementation: " + "; ".join(problems) + ". Nothing was recorded, nothing overwritten. "
-                   "A manual change of the page is not an implementation of the approved design; ask the person.")
-    return {"folder": path.name, "original_sha256": state["original_sha"], "writes": len(writes)}
-
-
-def implement_finish(context, root: Path, site: str, edit_state: str = None) -> dict:
-    """Record the implementation as done, bound to this implementation, project, site, start hash and a proven write of an `edit` session."""
-    record = _require_writable(root, site)
-    approval, component = _valid_approval(context, root, site, record)
-    impl = record["implementation"]
-    if not impl or impl["approval_revision"] != approval["revision"] or impl["variant_sha256"] != approval["variant_sha256"]:
-        raise Failure('IMPLEMENTATION_NOT_STARTED', detail="no implementation is started for the current approval")
-    current = _index_sha(root, component)
-    if impl["status"] == "done":
-        if impl["result_sha256"] == current:
-            return {"state": "unchanged", "result_sha256": current}
-        raise Failure('PAGE_CHANGED', stopped=True, path=str(root / component["path"] / EDIT_FILE), detail="the implementation was recorded as done for different content; the page changed afterwards and is not overwritten.")
-    if current == impl["base_sha256"]:
-        raise Failure('PAGE_UNCHANGED', path=str(root / component["path"] / EDIT_FILE), detail="src/pages/index.astro is unchanged since the start; nothing was implemented, so it is not recorded as done.")
-    if not edit_state:
-        raise Failure('EDIT_SESSION_NEEDED', detail="an `edit` session of this implementation is needed (--edit-state: the folder `edit.py begin` returned; finish this record "
-                   "before `edit.py finish`, which removes that folder).")
-    session = _edit_session_proof(context, root, component, impl, edit_state, current)
-    impl.update(status="done", result_sha256=current, edit_session=session)
-    record["checks"] = None
-    save_record(root, site, record)
-    return {"state": "implemented", "result_sha256": current, "edit_session": session}
-
-
-def record_checks(context, root: Path, site: str, technical_evidence: dict = None, visual: str = "open", visual_note: str = "") -> dict:
-    """technical: only from an `edit.py check` result bound to the current page content. visual: reported by the person/agent."""
+def record_checks(context, root: Path, site: str, visual: str = "open", visual_note: str = "") -> dict:
+    """technical: from `implement-check`, bound to the written files. visual: reported by the person/agent."""
     record = _require_writable(root, site)
     derived = derive(context, root, site)
     if derived["implementation"].get("state") != "done":
         raise Failure('IMPLEMENTATION_NOT_DONE', detail="the implementation is not recorded as done; checks are not recorded")
-    current = _index_sha(root, derived["setup"]["component"])
-    technical = "open"
-    if technical_evidence is not None:
-        build, check = technical_evidence.get("build", {}), technical_evidence.get("check", {})
-        if technical_evidence.get("checked_sha") != current:
-            raise Failure('CHECK_OTHER_CONTENT', path=str(root / derived["setup"]["component"]["path"] / EDIT_FILE), detail="the check result does not belong to the current content of src/pages/index.astro; run the checks again")
-        if technical_evidence.get("state") == "checked" and build.get("exit") == 0 and check.get("exit") == 0:
-            technical = "passed"
-        elif technical_evidence.get("state") == "failed":
-            technical = "failed"
-        else:
-            technical = "open"
+    impl = record["implementation"]
+    current = _built_sha(root, derived["setup"]["component"], impl)
+    checked = impl.get("checked")
+    technical = checked["state"] if checked and checked["files"] == current else "open"
     if visual not in ("open", "passed", "failed"):
         raise Failure('VISUAL_VALUE', value=visual, detail="visual must be open, passed or failed")
     if visual == "passed" and not visual_note.strip():

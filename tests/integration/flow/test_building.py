@@ -1,0 +1,148 @@
+"""R51: writing an approved design into the website. Real functions on fictional projects; `npm` is a fake shell script."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.support import flow_helpers as f
+from tests.support.context import CONTEXT
+from site_common import building, flowstate
+from messages_base import Failure
+
+SITE = f.SITE
+HYBRID = {"structure": "hybrid", "pages": [{"path": "/", "title": "Start", "template": "start"},
+                                           {"path": "/ruecken/", "title": "Rücken", "template": "detail"}]}
+PAGE = "---\n---\n<h1>Rücken</h1>\n"
+
+
+def status(root):
+    return flowstate.derive(CONTEXT, root, SITE)
+
+
+def site(root):
+    return root / "sites" / SITE
+
+
+def hybrid_approved():
+    root = f.confirmed_project()
+    flowstate.plan_set(root, SITE, HYBRID, "Hybrid.")
+    flowstate.design_new(CONTEXT, root, SITE)
+    folder = f.write_variants(root, 1, names=("A",))
+    (folder / "A.detail.html").write_text(f.page_b())
+    flowstate.design_register(root, SITE, 1)
+    flowstate.design_approve(CONTEXT, root, SITE, 1, "A", "Revision 1 A bauen")
+    return root
+
+
+def snapshot(root):
+    return {p.relative_to(site(root)).as_posix(): p.read_bytes() for p in (site(root) / "src").rglob("*") if p.is_file()}
+
+
+class ApplyTests(unittest.TestCase):
+    def test_all_pages_are_written_and_originals_are_kept(self):
+        root = hybrid_approved()
+        original = f.index_path(root).read_bytes()
+        started = flowstate.implement_start(CONTEXT, root, SITE)
+        self.assertEqual(list(started["templates"]), ["detail"])
+        self.assertIn("src/pages/index.astro", started["existing"])
+        self.assertEqual(started["plan"]["structure"], "hybrid")
+        result = building.apply(CONTEXT, root, SITE, f.stage(dict(f.changed_index(root), **{"src/pages/ruecken/index.astro": PAGE})))
+        self.assertEqual((site(root) / "src/pages/ruecken/index.astro").read_text(), PAGE)
+        self.assertEqual((root / result["backup"] / "src/pages/index.astro").read_bytes(), original)
+        building.apply(CONTEXT, root, SITE, f.stage(f.changed_index(root, "<!-- fix -->\n")))      # a repair keeps the first original
+        self.assertEqual((root / result["backup"] / "src/pages/index.astro").read_bytes(), original)
+        self.assertEqual(building.finish(CONTEXT, root, SITE)["state"], "implemented")
+        self.assertEqual(building.finish(CONTEXT, root, SITE)["state"], "unchanged")
+        self.assertEqual(status(root)["implementation"]["state"], "done")
+
+    def test_a_page_of_the_plan_that_is_missing_is_named(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        building.apply(CONTEXT, root, SITE, f.stage(f.changed_index(root)))
+        with self.assertRaises(Failure) as stop:
+            building.finish(CONTEXT, root, SITE)
+        self.assertEqual((stop.exception.code, stop.exception.facts["value"]), ("PAGES_MISSING", "/ruecken/"))
+
+    def test_a_change_by_the_person_stops_and_nothing_is_written(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        layout = site(root) / "src/layouts/BaseLayout.astro"
+        layout.write_text(layout.read_text() + "<!-- mine -->\n")
+        before = snapshot(root)
+        staged = f.stage(dict(f.changed_index(root), **{"src/layouts/BaseLayout.astro": "neu"}))
+        with self.assertRaises(Failure) as stop:
+            building.apply(CONTEXT, root, SITE, staged)
+        self.assertEqual(stop.exception.code, "PAGE_CHANGED")
+        self.assertEqual(snapshot(root), before)
+
+    def test_only_pages_layouts_components_and_styles_are_written(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        before = snapshot(root)
+        for relative in ("package.json", "src/lib/site.ts", "astro.config.mjs", "src/pages/robots.txt.ts", "public/x.png"):
+            with self.subTest(relative), self.assertRaises(Failure) as stop:
+                building.apply(CONTEXT, root, SITE, f.stage(dict(f.changed_index(root), **{relative: "x"})))
+            self.assertEqual(stop.exception.code, "STAGE_OUTSIDE")
+        link = Path(f.stage(f.changed_index(root)))
+        (link / "src/pages/x.astro").symlink_to(__file__)
+        with self.assertRaises(Failure):
+            building.apply(CONTEXT, root, SITE, str(link))
+        self.assertEqual(snapshot(root), before)
+
+    def test_a_failed_write_restores_what_was_written(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        before = snapshot(root)
+        staged = f.stage(dict(f.changed_index(root), **{"src/pages/ruecken/index.astro": PAGE}))
+        real = flowstate.write_atomic
+
+        def failing(base, path, data):
+            if path.as_posix().endswith("ruecken/index.astro"):
+                raise OSError("disk full")
+            real(base, path, data)
+        with mock.patch.object(flowstate, "write_atomic", failing), self.assertRaises(OSError):
+            building.apply(CONTEXT, root, SITE, staged)
+        self.assertEqual(snapshot(root), before)
+
+    def test_a_later_change_of_any_written_file_is_reported(self):
+        root = hybrid_approved()
+        flowstate.implement_start(CONTEXT, root, SITE)
+        building.apply(CONTEXT, root, SITE, f.stage(dict(f.changed_index(root), **{"src/pages/ruecken/index.astro": PAGE})))
+        building.finish(CONTEXT, root, SITE)
+        (site(root) / "src/pages/ruecken/index.astro").write_text("mine")
+        derived = status(root)
+        self.assertEqual((derived["implementation"]["state"], derived["next_step"]), ("user-changed", "resolve-user-change"))
+        with self.assertRaises(Failure) as stop:
+            flowstate.implement_start(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "PAGE_CHANGED")
+        self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE, accept_current_page=True)["state"], "started")
+        self.assertEqual((site(root) / "src/pages/ruecken/index.astro").read_text(), "mine")
+
+
+class CheckTests(unittest.TestCase):
+    def check(self, root, script):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        npm = folder / "npm"
+        npm.write_text("#!/bin/sh\n" + script + "\n")
+        npm.chmod(0o755)
+        done = subprocess.run([sys.executable, "-I", "-B", str(f.FLOW), "implement-check", "--site", SITE, "--root", str(root)],
+                              capture_output=True, text=True, timeout=60, env={"PATH": f"{folder}:/usr/bin:/bin", "TMPDIR": os.environ.get("TMPDIR", "/tmp")})
+        return json.loads(done.stdout)["state"]
+
+    def test_the_technical_result_is_bound_to_the_written_files(self):
+        root = f.approved_project()
+        f.build(root)
+        self.assertEqual(self.check(root, '[ "$2" = build ] && exit 0; exit 3'), "failed")
+        flowstate.record_checks(CONTEXT, root, SITE, "passed", "angesehen")
+        self.assertEqual(status(root)["checks"]["technical"], "failed")
+        self.assertEqual(self.check(root, "exit 0"), "passed")
+        flowstate.record_checks(CONTEXT, root, SITE, "passed", "angesehen")
+        self.assertEqual((status(root)["checks"]["technical"], status(root)["next_step"]), ("passed", "done"))
+
+
+if __name__ == "__main__":
+    unittest.main()

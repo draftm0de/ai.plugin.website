@@ -30,4 +30,4 @@ One design per **kind** of page, not per page: `start` for `/`, for example `det
 Show -> `design-feedback` -> `design-new` -> new files -> `design-register` -> show again. Combine variants or adapt the chosen one as the feedback says. Only a statement that names the shown revision and layout is an approval ("Yes, revision 2, variant A"). "B is nicer" is feedback. If a newer revision exists, an older approval no longer applies (`stale`).
 
 ## After an approval
-`design.state` = `approved` and the flow continues with the implementation (`start`, `references/entry.md`). If the brief changes later, variants and the approval are marked stale and kept.
+`design.state` = `approved` and the flow continues with the `implement` skill. If the brief changes later, variants and the approval are marked stale and kept.

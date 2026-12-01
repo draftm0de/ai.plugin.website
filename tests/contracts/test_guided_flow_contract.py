@@ -74,6 +74,14 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(part, rules)
         self.assertTrue((SKILLS / "design/resources/layout-check.js").is_file())
 
+    def test_implement_keeps_existing_content_and_writes_only_through_the_flow(self):
+        skill = text("implement")
+        reference = (SKILLS / "implement/references/implement.md").read_text(encoding="utf-8")
+        for part in ("implement-apply", "ask before leaving it out", "layout-check.js"):
+            self.assertIn(part, skill)
+        for part in ("Existing content comes first", "never fill them", "only through `implement-apply`"):
+            self.assertIn(part, reference)
+
     def test_design_asks_before_generating_pictures_and_draws_no_stand_ins(self):
         images = (SKILLS / "design/references/images.md").read_text(encoding="utf-8")
         for part in ("explicit yes", "own photos", "Never draw people", "data-demo-image", "personal data"):

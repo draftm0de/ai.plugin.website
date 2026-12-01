@@ -6,7 +6,7 @@
 
 ## Beschreibung
 
-Der geführte Einstieg: Er sagt dir, wo dein Websiteprojekt steht, und führt dich zum nächsten Schritt. So kommst du von „Ich brauche eine Website“ bis zur umgesetzten Startseite, ohne die einzelnen Skills zu kennen. Veröffentlichen ist nicht verfügbar.
+Der geführte Einstieg: Er sagt dir, wo dein Websiteprojekt steht, und führt dich zum nächsten Schritt. So kommst du von „Ich brauche eine Website“ bis zur umgesetzten Website, ohne die einzelnen Skills zu kennen. Veröffentlichen ist nicht verfügbar.
 
 ## Ablauf
 
@@ -14,7 +14,7 @@ Aufruf: `/website-manager:start` (Codex: `$website-manager:start`).
 
 1. Der Assistent liest den Stand deines Projekts, ohne etwas zu ändern. Ein vorhandenes, unbekanntes oder widersprüchliches Projekt gilt nie als leer.
 2. Er sagt dir in ein, zwei Sätzen, wo das Projekt steht und was als Nächstes kommt.
-3. Er führt den Schritt aus: [`setup`](setup.md), [`brief`](brief.md), [`design`](design.md), danach die Umsetzung der freigegebenen Startseite und die Prüfungen.
+3. Er führt den Schritt aus: [`setup`](setup.md), [`brief`](brief.md), [`design`](design.md), dann [`implement`](implement.md) mit den Prüfungen.
 4. Angaben aus deinem ersten Auftrag (Sitename, Domain, Branche, Ort, Sprache) übernimmt er und fragt nicht noch einmal danach. Eine Domain erfindet er nie.
 5. Ein späterer Aufruf macht dort weiter, wo das Projekt steht. Nichts Erledigtes wird wiederholt.
 
@@ -26,17 +26,13 @@ Aufruf: `/website-manager:start` (Codex: `$website-manager:start`).
 | Briefing | fehlt, in Arbeit, bestätigt |
 | Design | fehlt, Varianten liegen vor, wird überarbeitet, freigegeben, veraltet |
 | Umsetzung | fehlt, begonnen, fertig, veraltet, von dir geändert |
-| Technische und visuelle Prüfung | offen, bestanden, fehlgeschlagen (gilt nur für den aktuellen Inhalt der Startseite) |
+| Technische und visuelle Prüfung | offen, bestanden, fehlgeschlagen (gilt nur für die zuletzt geschriebenen Dateien) |
 
 Widersprüche und beschädigte Daten meldet er und repariert sie nicht. Hast du die Startseite nach der Freigabe selbst geändert, überschreibt er sie nicht, sondern fragt einmal, ob dein Stand der neue Ausgangspunkt ist.
 
-### Umsetzung der freigegebenen Startseite
+### Umsetzung des freigegebenen Designs
 
-Deine Freigabe in [`design`](design.md) ist der Auftrag; er fragt nicht noch einmal. Er übersetzt den freigegebenen Prototyp nach `src/pages/index.astro`, mit den Schutzregeln von [`edit`](edit.md), und kopiert dessen Bilder und Schriften nach `public/design/` der Website. Offene Fakten bleiben als offen markiert. Die Sichtprüfung gilt nur als bestanden, wenn die Seite wirklich angesehen wurde.
-
-### Start durch einen Satz
-
-Der Aufruf mit Skillname ist der sichere Weg. Ob dein Host den Skill schon durch einen Satz wie „Erstelle mir eine Website“ startet, ist nicht belegt (NOT RUN). Ein einzelnes Wort startet ihn nicht garantiert.
+Die Umsetzung macht [`implement`](implement.md). Deine Freigabe in [`design`](design.md) ist der Auftrag; er fragt nicht noch einmal.
 
 ## Beispiel
 
@@ -49,5 +45,5 @@ Erfundenes Beispiel, kein aufgezeichneter Lauf:
 ## Liest und schreibt
 
 - **Liest:** das Manifest `.project/specs/website.json`, die gewählte Site und den Ablaufstand unter `.project/sites/<site-id>/`. Die Statusabfrage selbst schreibt nichts.
-- **Schreibt:** den Ablaufstand unter `.project/sites/<site-id>/`; bei der Umsetzung `src/pages/index.astro` (wie [`edit`](edit.md)). Alles andere schreibt der jeweils aufgerufene Skill.
+- **Schreibt:** den Ablaufstand unter `.project/sites/<site-id>/`. Alles andere schreibt der jeweils aufgerufene Skill.
 - **Beim ersten Mal:** die Sprache, in der er mit dir spricht, in `.project/operator.json`. Das ist nicht die Sprache der Website.

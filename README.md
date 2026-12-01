@@ -49,7 +49,7 @@ Willst du zuerst nur sehen, was passieren würde: „Zeig mir, was das Anlegen v
 
 ### :start
 
-Geführter Einstieg: sagt, wo deine Website steht, und führt dich zum nächsten Schritt bis zur umgesetzten Startseite.
+Geführter Einstieg: sagt, wo deine Website steht, und führt dich zum nächsten Schritt bis zur umgesetzten Website.
 
 📖 [:start – Mehr dazu](docs/de/skills/start.md)
 
@@ -70,6 +70,12 @@ Klärt mit dir Zweck, Zielgruppe, Angebot, Ton und Farben, bevor etwas gestaltet
 Zeigt drei Richtungen zur Auswahl, arbeitet eine zum Entwurf der Startseite aus, verbessert ihn mit deinem Feedback und hält deine Freigabe fest.
 
 📖 [:design – Mehr dazu](docs/de/skills/design.md)
+
+### :implement
+
+Überträgt das freigegebene Design auf deine Website und übernimmt vorhandene Inhalte.
+
+📖 [:implement – Mehr dazu](docs/de/skills/implement.md)
 
 ### :preview
 

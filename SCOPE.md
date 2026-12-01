@@ -6,12 +6,13 @@ Stand: 2026-11-30. Dieses Dokument beschreibt das bestätigte Soll des Plugins, 
 
 ## Zweck
 
-Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „Website Manager“) erstellt, verwaltet und pflegt statische Astro-Websites in einem Website-Projekt (`sites/<site-id>/`) mit acht Skills:
+Das Plugin **Website Manager** (Plugin-Name `website-manager`, Anzeigename „Website Manager“) erstellt, verwaltet und pflegt statische Astro-Websites in einem Website-Projekt (`sites/<site-id>/`) mit neun Skills:
 
 - `start`: geführter Einstieg
 - `setup`: anlegen, übernehmen, planen, prüfen, Domain nachtragen
 - `brief`: inhaltliche Richtung
-- `design`: Startseiten-Prototypen und Freigabe
+- `design`: Richtungen, Seitenplan, Vorlagen und Freigabe
+- `implement`: freigegebenes Design auf die Website übertragen
 - `preview`: lokal ansehen
 - `review`: SEO- und Barrierefreiheits-Audit mit einer Arbeitsliste
 - `edit`: Startseite gestalten oder einen Text ändern
@@ -33,11 +34,12 @@ Zielhosts sind Claude und Codex. Dieses Repository ist die alleinige Entwicklung
 ## R1: Plugin-Identität und Skills
 
 Status: confirmed
-Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die acht Skill-Ordner `start`, `setup`, `brief`, `design`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`.
+Acceptance: `plugin.json` trägt den Namen `website-manager` und den Anzeigenamen „Website Manager“; unter `skills/` liegen genau die neun Skill-Ordner `start`, `setup`, `brief`, `design`, `implement`, `preview`, `review`, `edit` und `publish`, jeder mit `SKILL.md`, dessen Frontmatter-Name dem Ordnernamen entspricht; `skills/_shared` hat keine `SKILL.md`.
 Source: skills/setup/SKILL.md
 Source: skills/preview/SKILL.md
 Source: skills/review/SKILL.md
 Source: skills/edit/SKILL.md
+Source: skills/implement/SKILL.md
 Source: skills/publish/SKILL.md
 Test: tests/contracts/test_structure.py
 Test: tests/contracts/test_shared_runtime_contract.py
@@ -435,7 +437,7 @@ Test: tests/integration/flow/test_flow_state.py
 ## R32: design und revisionsgebundene Freigabe
 
 Status: confirmed
-Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit ausführlichen Beispieltexten statt Lorem ipsum, die auch erfunden sein dürfen und sichtbar als Beispieltext gekennzeichnet sind (auch auf der gebauten Seite); erfundene Kunden- oder Patientenstimmen gibt es nicht; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe setzt der Ablauf die Startseite ohne zweite Bestätigung um; der Schreibumfang bleibt `src/pages/index.astro` mit Originalsicherung, Hashprüfung und Konflikterkennung von `edit`; zusätzlich werden nur die Bilder und Schriften der freigegebenen Seite als neue Dateien nach `public/design/` der Site kopiert (R47, R48). Weitere Schreibpfade sind nicht freigegeben.
+Acceptance: `design` arbeitet aus dem bestätigten Briefing und der gewählten Richtung (R43) einen Startseiten-Prototyp aus, weitere Varianten nur auf Wunsch und dann klar unterschiedlich (ein bloßer Farbwechsel zählt nicht), mit ausführlichen Beispieltexten statt Lorem ipsum, die auch erfunden sein dürfen und sichtbar als Beispieltext gekennzeichnet sind (auch auf der gebauten Seite); erfundene Kunden- oder Patientenstimmen gibt es nicht; Fakten wie Preise, Qualifikationen, Jahre, Zahlen und Ergebnisse stehen nur als gekennzeichnete offene Angaben. Prototypen liegen unter `.drafts/<site-id>/designs/rNNN/` (R42) außerhalb von `sites/` (kein Teil der Website, die Startseite bleibt unberührt), sind lokal vergleichbar (Vergleichsseite) und unveränderlich je Revision. Feedback führt zu einer neuen Revision. Eine Freigabe bindet Revision, Variante, Variantenhash und Briefinghash und braucht die ausdrückliche Aussage der Person; eine bloße Präferenz ist keine Freigabe; eine neuere Revision macht eine ältere Freigabe veraltet. Eine nach Freigabe oder Umsetzung anderweitig geänderte Startseite stoppt `design` nicht, weil `design` die Seite nicht schreibt: Es sagt das und nennt vor einer neuen Freigabe, dass der Bau auch diese Änderungen ersetzt; der Ablauf (`start`) meldet den Konflikt weiterhin und überschreibt nichts. Nach der Freigabe baut `implement` die Seiten ohne zweite Bestätigung (R51).
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
@@ -446,7 +448,7 @@ Test: tests/integration/flow/test_design_drafts.py
 ## R35: Gate vor schreibenden Skills
 
 Status: confirmed
-Acceptance: `brief`, `design`, `preview`, `edit` und `review` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `start` und `publish` fragen das Gate nicht.
+Acceptance: `brief`, `design`, `implement`, `preview`, `edit` und `review` fragen vor ihrer Arbeit ein gemeinsames, nur lesendes Gate (`skills/_shared/scripts/gate.py` mit `skills/_shared/flows/gate.md`; `preview` vor `start`, nicht vor `status`, `stop` und `inspect`). Offen ist es, wenn die gewählte Site in einem gültigen Manifest mit Schemakopie steht, ihr Ordner existiert und ihre Domain-Konfiguration nicht widerspricht. Sonst stoppt der Skill, schreibt nichts (die Bedienersprache nach R27 wird davor gespeichert) und gibt die fertige Meldung aus: ist das Projekt oder die Site nicht eingerichtet, verweist sie auf `/website-manager:setup` (Codex `$website-manager:setup`); nicht unterstützte Formate (R4) und Widersprüche (R29) nennen weiterhin ihren konkreten Grund. `setup`, `start` und `publish` fragen das Gate nicht.
 Source: skills/_shared/scripts/gate.py
 Source: skills/_shared/scripts/site_common/flowstate.py
 Source: skills/_shared/flows/gate.md
@@ -589,11 +591,23 @@ Test: tests/integration/flow/test_images.py
 ## R50: Seitenplan und Vorlagen
 
 Status: confirmed
-Acceptance: Nach der gewählten Richtung empfiehlt `design` einen Aufbau (Onepager, Hybrid, Multipage) mit Begründung und Seitenliste; die Person ändert und entscheidet, und der Plan wird nur mit ihrer Aussage je Website gespeichert. Ohne gespeicherten Plan beginnt keine Revision. Ein unstimmiger Plan wird abgelehnt (Startseite `/` genau einmal mit der Vorlage `start`, eindeutige Pfade, Onepager nur mit Startseite, sonst weitere Seiten). Je Seitenart, nicht je Seite, braucht jede Variante eine Vorlage (`A.<art>.html`) mit denselben Regeln wie die Startseite, gemeinsamer Navigation und Fußzeile und Verweisen untereinander; die Vorlagen gehören zur unveränderlichen Revision und zur Freigabe, und die Vergleichsseite verlinkt sie. Rechtstexte werden nicht erfunden. Das Bauen mehrerer Seiten ist noch nicht verfügbar: die Freigabe bleibt, es wird nichts geschrieben.
+Acceptance: Nach der gewählten Richtung empfiehlt `design` einen Aufbau (Onepager, Hybrid, Multipage) mit Begründung und Seitenliste; die Person ändert und entscheidet, und der Plan wird nur mit ihrer Aussage je Website gespeichert. Ohne gespeicherten Plan beginnt keine Revision. Ein unstimmiger Plan wird abgelehnt (Startseite `/` genau einmal mit der Vorlage `start`, eindeutige Pfade, Onepager nur mit Startseite, sonst weitere Seiten). Je Seitenart, nicht je Seite, braucht jede Variante eine Vorlage (`A.<art>.html`) mit denselben Regeln wie die Startseite, gemeinsamer Navigation und Fußzeile und Verweisen untereinander; die Vorlagen gehören zur unveränderlichen Revision und zur Freigabe, und die Vergleichsseite verlinkt sie. Rechtstexte werden nicht erfunden. Gebaut wird mit `implement` (R51).
 Source: skills/design/SKILL.md
 Source: skills/design/references/design.md
 Source: skills/_shared/scripts/site_common/flowstate.py
 Test: tests/integration/flow/test_design_drafts.py
+
+## R51: implement – Freigabe auf die Website übertragen
+
+Status: confirmed
+Acceptance: `implement` überträgt ein gültig freigegebenes Design mit allen Seiten des Seitenplans auf die Site. Vorhandene Inhalte haben Vorrang vor Beispieltexten; Inhalt ohne Platz wird nicht stillschweigend weggelassen, sondern erfragt. Geschrieben werden nur Seiten, Layouts, Komponenten und Stile unter `src/` sowie die Bilder und Schriften nach `public/design/`. Alle Dateien eines Aufrufs werden geschrieben oder keine. Jede ersetzte Datei muss noch dem Stand beim Start (oder dem zuletzt von `implement` geschriebenen) entsprechen, sonst wird nichts geschrieben; die ursprüngliche Fassung bleibt unter `.drafts/<site-id>/backup/` erhalten. Der technische Prüfstand kommt aus `npm run build` und `npm run check` und gilt nur für die geschriebenen Fassungen. Abgeschlossen ist die Umsetzung erst, wenn die Startseite geändert wurde und jede Seite des Plans eine Datei hat. Spätere Änderungen einer geschriebenen Datei werden gemeldet und nicht überschrieben. Das Modellverhalten beim Übersetzen und Übernehmen der Inhalte ist nicht belegt (NOT RUN).
+Source: skills/implement/SKILL.md
+Source: skills/implement/references/implement.md
+Source: skills/_shared/scripts/site_common/building.py
+Source: skills/_shared/scripts/flow.py
+Test: tests/integration/flow/test_building.py
+Test: tests/integration/flow/test_flow_state.py
+Test: tests/contracts/test_guided_flow_contract.py
 
 ## Bekannte Einschränkung: edit und setup
 

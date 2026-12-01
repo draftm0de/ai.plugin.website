@@ -83,9 +83,7 @@ class DraftsPlaceTests(unittest.TestCase):
 
     def test_a_built_design_stays_finished_without_its_drafts(self):
         root = f.approved_project()
-        flowstate.implement_start(CONTEXT, root, SITE)
-        folder = f.edit_session(self, root)
-        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        f.build(root)
         shutil.rmtree(root / ".drafts")
         derived = status(root)
         self.assertEqual((derived["design"]["state"], derived["implementation"]["state"]), ("approved", "done"))
@@ -153,9 +151,7 @@ class SampleTextTests(unittest.TestCase):
 class ChangedPageTests(unittest.TestCase):
     def test_a_page_changed_after_building_stops_the_flow_but_not_new_drafts(self):
         root = f.approved_project()
-        flowstate.implement_start(CONTEXT, root, SITE)
-        folder = f.edit_session(self, root)
-        flowstate.implement_finish(CONTEXT, root, SITE, folder)
+        f.build(root)
         page = f.index_path(root)
         page.write_text(page.read_text() + "\n<!-- changed later -->\n")
         changed = page.read_bytes()
@@ -226,17 +222,6 @@ class PagePlanTests(unittest.TestCase):
         self.assertEqual(status(root)["design"]["state"], "variants")
         (folder / "A.detail.html").write_text(f.page_b(extra="<p>neu</p>"))
         self.assertEqual(status(root)["design"]["state"], "damaged")
-
-    def test_several_pages_are_approved_but_not_built_yet_and_nothing_is_written(self):
-        root, folder = self.hybrid()
-        (folder / "A.detail.html").write_text(f.page_b())
-        flowstate.design_register(root, SITE, 1)
-        flowstate.design_approve(CONTEXT, root, SITE, 1, "A", "Revision 1 A bauen")
-        page = f.index_path(root).read_bytes()
-        with self.assertRaises(Failure) as stop:
-            flowstate.implement_start(CONTEXT, root, SITE)
-        self.assertEqual(stop.exception.code, "IMPLEMENT_PAGES_UNAVAILABLE")
-        self.assertEqual(f.index_path(root).read_bytes(), page)
 
 
 class ColourTests(unittest.TestCase):
