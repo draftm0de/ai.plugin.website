@@ -6,6 +6,7 @@ Only inside the site folder `sites/<site-id>/`, only through `implement-apply`:
 - Pictures and fonts of the approved design are copied by `implement-start` to `public/design/`.
 - Two files the script keeps in step itself, which you never stage: `src/lib/site.ts` (`LANG` and `LOCALE` become the website language of the brief) and `src/pages/sitemap.xml.ts` (every page of the plan that is built and not marked `noindex` is added; existing entries stay). `implement-apply` reports them as `kept_in_step`; a file whose expected line is missing is left alone and listed as `not_kept_in_step`: tell the person.
 Nothing else: not `package.json`, the Astro configuration, other files of `src/lib/`, rules or scripts. No new dependency.
+Before the first write `implement-start` and `implement-apply` check, read only, that `npm`, `package.json` with `build` and `check`, `node_modules` and a lockfile exist (`implement-preflight` does only this check). Nothing is installed; a missing prerequisite stops with its message and nothing is written.
 Every replaced file must be what it was at the start; otherwise nothing is written. The first original of each file is kept under `.drafts/<site-id>/backup/r<revision>/`.
 
 ## Existing content comes first

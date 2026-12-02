@@ -14,8 +14,9 @@ Aufruf: `/website-manager:implement` (Codex: `$website-manager:implement`). Vora
 
 1. Der Assistent liest deine vorhandenen Seiten und bereitet die neuen vor. Echte Inhalte haben Vorrang vor Beispieltexten.
 2. Hat etwas Vorhandenes im neuen Design keinen Platz, fragt er.
-3. Er schreibt alle Seiten auf einmal. Die ersetzten Dateien bleiben als Sicherung erhalten. Hast du inzwischen etwas geändert, auch nach einer früheren Umsetzung, wird nichts geschrieben, bis du entschieden hast.
-4. Er baut und prüft die Website und sieht sich die Seiten am Desktop und am Handy an.
+3. Bevor er etwas schreibt, prüft er, ob die Website gebaut werden kann (Node mit npm, installierte Pakete, Lockfile). Fehlt etwas, stoppt er, nennt dir den Befehl und ändert nichts. Installiert wird nie von selbst.
+4. Er schreibt alle Seiten auf einmal. Die ersetzten Dateien bleiben als Sicherung erhalten. Hast du inzwischen etwas geändert, auch nach einer früheren Umsetzung, wird nichts geschrieben, bis du entschieden hast.
+5. Er baut und prüft die Website und sieht sich die Seiten am Desktop und am Handy an.
 
 ## Beispiel
 

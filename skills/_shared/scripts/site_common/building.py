@@ -6,6 +6,7 @@ the code itself, never by the model: the language of the pages (`src/lib/site.ts
 what it was when the implementation started (or what this implementation wrote last); a new file must not exist. Before a
 file is replaced for the first time its original is kept under `.drafts/<site-id>/backup/r<revision>/`. All files of one
 call are written or none."""
+import json
 import re
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ LOCALE_LINE = re.compile(r"^(export const LOCALE = )'[^']*'", re.M)
 PATHS_LIST = re.compile(r"(const paths: \{ path: string; lastmod\?: string \}\[\] = )\[(.*?)\];", re.S)
 ENTRY = re.compile(r"path:\s*'([^']*)'")
 CHECK_SECONDS = 900
+LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
+NEEDED_COMMANDS = ("build", "check")
 
 
 def snapshot(root: Path, component: dict) -> dict:
@@ -58,6 +61,31 @@ def current(root: Path, component: dict, files: dict) -> dict:
         raw = flowstate.read_bytes(root, site / relative)
         out[relative] = None if raw is None else flowstate.sha256(raw)
     return out
+
+
+def preflight(context, root: Path, site: str) -> dict:
+    """What `implement-check` needs, tested before anything is written: npm, `package.json` with the commands `build` and `check`,
+    installed packages and a lockfile. Reads only; nothing is installed. The first missing prerequisite is the failure."""
+    component = flowstate.require_complete(context, root, site, "setup is not complete for this site; nothing is written.")["component"]
+    folder = Path(root) / component["path"]
+    if not shutil.which("npm"):
+        raise Failure('NPM_MISSING', detail="npm is not installed or not on the PATH")
+    try:
+        raw = flowstate.read_bytes(root, folder / "package.json")
+        package = json.loads(raw.decode("utf-8")) if raw is not None else None
+    except (Failure, OSError, ValueError):
+        package = None
+    if not isinstance(package, dict):
+        raise Failure('EDIT_PACKAGE_UNUSABLE', path=str(folder / "package.json"))
+    scripts = package.get("scripts") if isinstance(package.get("scripts"), dict) else {}
+    for name in NEEDED_COMMANDS:
+        if name not in scripts:
+            raise Failure('EDIT_NEEDS_COMMAND', path=str(folder / "package.json"), value=name)
+    if not (folder / "node_modules").is_dir():
+        raise Failure('EDIT_NEEDS_PACKAGES', path=str(folder), site=component["path"])
+    if not any((folder / name).is_file() for name in LOCKFILES):
+        raise Failure('EDIT_NEEDS_LOCKFILE', path=str(folder), site=component["path"])
+    return {"state": "ready", "site": site}
 
 
 def page_files(path: str) -> tuple:
@@ -179,7 +207,7 @@ def apply(context, root: Path, site: str, staged: str) -> dict:
         raise
     impl["files"] = dict(written_before, **{relative: flowstate.sha256(raw) for relative, raw in plan.items()})
     impl.pop("checked", None)
-    impl.update(status="started", result_sha256=None, edit_session=None)
+    impl.update(status="started", result_sha256=None)
     record["checks"] = None
     flowstate.save_record(root, site, record)
     return {"state": "written", "files": sorted(plan), "backup": str(backup.relative_to(root)), "kept_in_step": sorted(extra), "not_kept_in_step": skipped}

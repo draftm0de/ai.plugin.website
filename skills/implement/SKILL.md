@@ -41,7 +41,7 @@ Existence check: `test -f "${CLAUDE_SKILL_DIR}/../_shared/scripts/gate.py"`.
 ## Call
 
 ```
-python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status | implement-start [--accept-current-page] | implement-check | implement-finish --skill implement --language <operator language>
+python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" status | implement-preflight | implement-start [--accept-current-page] | implement-check | implement-finish --skill implement --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" implement-apply --staged <folder> --skill implement --language <operator language>
 python3 -B "${CLAUDE_SKILL_DIR}/../_shared/scripts/flow.py" record-checks --visual passed|failed|open --visual-note "<what was looked at>" --skill implement --language <operator language>
 ```
@@ -52,7 +52,7 @@ A stop of the helper carries the finished message: write it unchanged; `code` an
 ## Steps
 
 1. `status`. Without a valid approval say that a design has to be approved first (`design`) and stop. `done` -> say so.
-2. The approval is the order to build; do not ask for it again. `implement-start`: it copies the pictures and fonts, and returns the approved pages (`variant_file`, `templates`), the page plan, and the files that exist (`existing`). A stop because something changed: show the person what differs and continue with `--accept-current-page` only after they say the approved design may replace it.
+2. The approval is the order to build; do not ask for it again. `implement-start` first checks, without writing, that `npm`, the `build` and `check` commands, the installed packages and the lockfile exist (`implement-apply` does the same): if something is missing the helper stops with the finished message; write it unchanged, nothing was changed and nothing is installed. Then it copies the pictures and fonts, and returns the approved pages (`variant_file`, `templates`), the page plan, and the files that exist (`existing`). A stop because something changed: show the person what differs and continue with `--accept-current-page` only after they say the approved design may replace it.
 3. Read **all** existing pages, layouts and styles first. Prepare the new files in an empty folder outside the website, under their paths in the site, as `references/implement.md` says.
 4. Where existing content has no place in the new design, ask before leaving it out.
 5. `implement-apply --staged <folder>`: writes all or nothing and keeps the originals. Always stage the start page too, even when its own text stays as it is (for example when only a shared layout changes); without it `implement-finish` does not record the build.

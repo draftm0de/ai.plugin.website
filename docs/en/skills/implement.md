@@ -14,8 +14,9 @@ Call: `/website-manager:implement` (Codex: `$website-manager:implement`). It nee
 
 1. The assistant reads your existing pages and prepares the new ones. Real content comes before sample text.
 2. If something existing has no place in the new design, it asks.
-3. It writes all pages at once. Replaced files are kept as backup. If you changed something in the meantime, also after an earlier build, nothing is written until you have decided.
-4. It builds and checks the website and looks at the pages at desktop and phone width.
+3. Before writing anything it checks that the website can be built (Node with npm, installed packages, lockfile). If something is missing it stops, tells you the command and changes nothing. It never installs anything itself.
+4. It writes all pages at once. Replaced files are kept as backup. If you changed something in the meantime, also after an earlier build, nothing is written until you have decided.
+5. It builds and checks the website and looks at the pages at desktop and phone width.
 
 ## Example
 
