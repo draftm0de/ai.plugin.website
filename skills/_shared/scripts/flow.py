@@ -15,6 +15,7 @@
     flow.py design-register --site S --revision N          validate and register the variants of that revision
     flow.py design-feedback --site S --text T              append feedback to the latest revision
     flow.py design-approve  --site S --revision N --variant V --statement T
+    flow.py implement-preflight --site S      (read only; implement-start and implement-apply run it first)
     flow.py implement-start  --site S [--accept-current-page]
     flow.py implement-apply  --site S --staged DIR      write the staged files into the website, with backup
     flow.py implement-check  --site S                   build and check the website with the written files
@@ -44,7 +45,7 @@ from site_common.errors import EXIT_ASK, EXIT_OK, EXIT_STOP, Ask  # noqa: E402
 SKILLS = ("start", "brief", "design", "implement")     # the skills that run the flow; the first is the default
 COMMANDS = ("status", "brief-save", "brief-confirm", "directions-check", "colours-set", "direction-choose", "plan-set",
             "knowledge-add", "knowledge-remove", "design-new", "design-register", "design-feedback", "design-approve",
-            "implement-start", "implement-apply", "implement-check",
+            "implement-preflight", "implement-start", "implement-apply", "implement-check",
             "implement-finish", "record-checks")
 
 
@@ -170,6 +171,10 @@ def run(context, args, language="en", skill=SKILLS[0]) -> dict:
         return flowstate.design_feedback(root, site, args.text)
     if args.command == "design-approve":
         return flowstate.design_approve(context, root, site, args.revision, args.variant, args.statement)
+    if args.command == "implement-preflight":
+        return building.preflight(context, root, site)
+    if args.command in ("implement-start", "implement-apply"):
+        building.preflight(context, root, site)      # read only: a missing prerequisite stops before anything is written
     if args.command == "implement-start":
         return flowstate.implement_start(context, root, site, args.accept_current_page)
     if args.command == "implement-apply":

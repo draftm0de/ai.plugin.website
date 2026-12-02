@@ -1,6 +1,7 @@
 """R69: writing an approved design into the website. Real functions on fictional projects; `npm` is a fake shell script."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -205,6 +206,80 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(stop.exception.code, "PAGE_CHANGED")
         self.assertEqual(flowstate.implement_start(CONTEXT, root, SITE, accept_current_page=True)["state"], "started")
         self.assertEqual((site(root) / "src/pages/ruecken/index.astro").read_text(), "mine")
+
+
+class PreflightTests(unittest.TestCase):
+    """R69: what the check needs is tested before anything is written; nothing is installed and nothing is changed."""
+
+    def approved_and_installed(self):
+        """An approved project whose site has what the check needs (the fixture setup installs nothing)."""
+        root = f.approved_project()
+        (site(root) / "node_modules").mkdir()
+        (site(root) / "package-lock.json").write_text("{}\n")
+        return root
+
+    def fake_npm(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        (folder / "npm").write_text("#!/bin/sh\nexit 0\n")
+        (folder / "npm").chmod(0o755)
+        return {"PATH": f"{folder}:/usr/bin:/bin", "TMPDIR": os.environ.get("TMPDIR", "/tmp")}
+
+    def run_flow(self, root, command, *more, env=None):
+        done = subprocess.run([sys.executable, "-I", "-B", str(f.FLOW), command, "--site", SITE, "--root", str(root), *more],
+                              capture_output=True, text=True, timeout=60, env=env or self.fake_npm())
+        return done.returncode, json.loads(done.stdout)
+
+    def tree(self, root):
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def test_a_prepared_site_is_ready(self):
+        root = self.approved_and_installed()
+        with mock.patch("site_common.building.shutil.which", return_value="/usr/bin/npm"):
+            self.assertEqual(building.preflight(CONTEXT, root, SITE), {"state": "ready", "site": SITE})
+
+    def test_each_missing_prerequisite_stops_with_its_own_code(self):
+        def no_modules(root):
+            shutil.rmtree(site(root) / "node_modules")
+
+        def no_lock(root):
+            (site(root) / "package-lock.json").unlink()
+
+        def no_check(root):
+            package = json.loads((site(root) / "package.json").read_text())
+            del package["scripts"]["check"]
+            (site(root) / "package.json").write_text(json.dumps(package))
+
+        def broken(root):
+            (site(root) / "package.json").write_text("{")
+        for label, damage, code in (("packages", no_modules, "EDIT_NEEDS_PACKAGES"), ("lockfile", no_lock, "EDIT_NEEDS_LOCKFILE"),
+                                    ("command", no_check, "EDIT_NEEDS_COMMAND"), ("package.json", broken, "EDIT_PACKAGE_UNUSABLE")):
+            with self.subTest(label):
+                root = self.approved_and_installed()
+                damage(root)
+                with mock.patch("site_common.building.shutil.which", return_value="/usr/bin/npm"), self.assertRaises(Failure) as stop:
+                    building.preflight(CONTEXT, root, SITE)
+                self.assertEqual(stop.exception.code, code)
+
+    def test_missing_npm_stops(self):
+        root = self.approved_and_installed()
+        with mock.patch("site_common.building.shutil.which", return_value=None), self.assertRaises(Failure) as stop:
+            building.preflight(CONTEXT, root, SITE)
+        self.assertEqual(stop.exception.code, "NPM_MISSING")
+
+    def test_start_and_apply_stop_before_writing_anything(self):
+        root = self.approved_and_installed()
+        shutil.rmtree(site(root) / "node_modules")
+        before = self.tree(root)
+        for command, more in (("implement-preflight", ()), ("implement-start", ()), ("implement-apply", ("--staged", f.stage(f.changed_index(root))))):
+            with self.subTest(command):
+                code, report = self.run_flow(root, command, *more)
+                self.assertEqual((code, report["state"], report["code"]), (1, "stop", "EDIT_NEEDS_PACKAGES"), report)
+                self.assertIn("npm ci", report["message"])
+                self.assertEqual(self.tree(root), before)
+
+    def test_a_prepared_site_passes_the_command_line(self):
+        root = self.approved_and_installed()
+        self.assertEqual(self.run_flow(root, "implement-preflight"), (0, {"state": "ready", "site": SITE}))
 
 
 class CheckTests(unittest.TestCase):

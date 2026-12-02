@@ -111,6 +111,19 @@ class NestedStateValidationTests(unittest.TestCase):
                 raw = mutate(root, change)
                 self.check_unreadable(root, raw)
 
+    def test_an_implementation_of_an_older_format_is_refused_with_its_reason_and_kept(self):
+        session = {"folder": "/old/session", "original_sha256": "a" * 64, "writes": 1}
+        for label, change, reason in (
+                ("the old edit_session key", lambda d: d["implementation"].update(edit_session=session), "unknown key 'edit_session'"),
+                ("done without the written files", lambda d: d["implementation"].pop("files"), "without the list of written files"),
+                ("no files at the start", lambda d: d["implementation"].pop("base_files"), "missing key 'base_files'")):
+            with self.subTest(label):
+                root = f.approved_project()
+                f.build(root)
+                raw = mutate(root, change)
+                self.check_unreadable(root, raw)
+                self.assertTrue(any(reason in problem for problem in status(root)["problems"]), status(root)["problems"])
+
     def test_a_brief_with_non_integer_revision_or_schema_version_is_damaged(self):
         root = f.project()
         flowstate.brief_save(root, SITE, f.brief())

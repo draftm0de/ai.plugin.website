@@ -350,8 +350,8 @@ def validate_record(record: dict, site: str) -> list:
         if not (isinstance(approval["statement"], str) and approval["statement"].strip()):
             errors.append("design.approval.statement must be a non-empty string")
     impl = record.get("implementation")
-    extra = tuple(key for key in ("base_files", "files", "checked") if isinstance(impl, dict) and key in impl)
-    if impl is not None and _exact(impl, ("status", "approval_revision", "variant", "variant_sha256", "base_sha256", "result_sha256", "edit_session") + extra, "implementation", errors):
+    extra = tuple(key for key in ("files", "checked") if isinstance(impl, dict) and key in impl)
+    if impl is not None and _exact(impl, ("status", "approval_revision", "variant", "variant_sha256", "base_sha256", "result_sha256", "base_files") + extra, "implementation", errors):
         for key in ("base_files", "files"):
             if key in impl and not (isinstance(impl[key], dict) and all(isinstance(k, str) and _sha(v) for k, v in impl[key].items())):
                 errors.append(f"implementation.{key} must map files to sha256 values")
@@ -368,13 +368,10 @@ def validate_record(record: dict, site: str) -> list:
             errors.append("implementation.base_sha256 must be a sha256 or null")
         if impl["status"] == "done" and not _sha(impl["result_sha256"]):
             errors.append("a done implementation needs result_sha256")
-        if impl["status"] == "started" and (impl["result_sha256"] is not None or impl["edit_session"] is not None):
-            errors.append("a started implementation has no result_sha256 and no edit_session")
-        session = impl["edit_session"]
-        if impl["status"] == "done" and "files" not in impl:      # built through an edit session before R69
-            if not (isinstance(session, dict) and set(session) == {"folder", "original_sha256", "writes"}
-                    and isinstance(session["folder"], str) and _sha(session["original_sha256"]) and _int(session["writes"], 1)):
-                errors.append("a done implementation needs edit_session {folder, original_sha256, writes>=1}")
+        if impl["status"] == "started" and impl["result_sha256"] is not None:
+            errors.append("a started implementation has no result_sha256")
+        if impl["status"] == "done" and "files" not in impl:
+            errors.append("a done implementation without the list of written files (files) comes from an older format and is not read; the record is not changed")
     checks = record.get("checks")
     if checks is not None and _exact(checks, ("for_sha256", "technical", "visual", "visual_note"), "checks", errors):
         if not _sha(checks["for_sha256"]):
@@ -768,11 +765,9 @@ def _derive_implementation(root, site, record, design_state, result) -> dict:
 
 
 def _built_sha(root, component, impl) -> str:
-    """What recorded checks are bound to: all written files, else the start page."""
+    """What recorded checks are bound to: all written files."""
     from . import building
-    if impl.get("files"):
-        return building.digest(building.current(root, component, impl["files"]))
-    return _index_sha(root, component)
+    return building.digest(building.current(root, component, impl["files"]))
 
 
 def _derive_checks(root, site, record, impl_state, result) -> dict:
@@ -1537,7 +1532,7 @@ def implement_start(context, root: Path, site: str, accept_current_page: bool = 
                           "Show the person the difference; continue with --accept-current-page only after they agree.")
     result = told("started")      # the pictures are copied before anything is recorded
     record["implementation"] = {"status": "started", "approval_revision": approval["revision"], "variant": approval["variant"],
-                                "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None, "edit_session": None,
+                                "variant_sha256": approval["variant_sha256"], "base_sha256": current, "result_sha256": None,
                                 "base_files": building.snapshot(root, component)}
     record["checks"] = None
     save_record(root, site, record)
